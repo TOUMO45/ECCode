@@ -502,3 +502,29 @@ at its merges with both built slices kept, and its integration ends at 60 calls 
   integration with its gate for 0.8M: a whole run at those rates would be about 12M, still 5 to 7
   times FREE. A run made entirely with the final code is needed for the real figure.
 - *Human interaction:* no question to a human in any of the three runs.
+
+**A35, 2026-11-26 00:00 UTC: run c1, a whole PIPELINE run on the final code; the question is cost.
+Written before the run starts.**
+- *Quality rule, unchanged from A28 as corrected in A34.* Same brief (`suites/wb-express-brief20`), same
+  model (`zai-org/GLM-5.3-Flash`), same grader (`scripts/regrade.js`, compared with `scripts/compare.js`).
+  FREE's fair scores 73 and 59 of 91 are the noise band. PIPELINE improves only above both (74 or more);
+  inside the band it is no different; below both it is worse. b4's 85 is not a bar for c1: it is one run.
+- *The question of this run is cost:* tokens, model calls and wall time for one whole run, start to
+  report, made entirely with the final code, against b4's 20.74M tokens, 1,086 calls and 21.4 hours, and
+  against FREE's 2.25M / 86 calls / 59 min (b1) and 1.59M / 57 calls / 108 min (b2). Tokens are the sum
+  of the `usage` of answered calls (the ledger); the provider counts about 10% more (A34). Reported also:
+  tokens per slice with its tester against A34's 0.87M-1.45M, per integration with its gate against 0.8M,
+  and whether Verify (whole-product check, review, fixes, comparison, report) ran and what it cost.
+- *Code.* `plugin/lean` at 3ec99d3b, restored in a new machine from the source archive (no history: the
+  local commit is "start"). The clearing order and the 64,000-character budget of 3ec99d3b have their
+  first live run here. 89 runner tests pass on this machine (after installing bubblewrap, which the
+  isolated shell needs; without it 11 tests are skipped).
+- *Command.* `run-wbx3.sh wb-express-brief20 glm-5.3-flash pipeline zai-org/GLM-5.3-Flash c1` with
+  `--max-minutes 1440 --max-calls 2000`, a new ledger `dahl-ledger-3.jsonl`, stop at 85% of 100M, a new
+  API key.
+- *What counts as the run.* One start. A resume from the checkpoint after a machine restart or a provider
+  outage is the same run, and its tokens and time are summed. If a fault of the pipeline is fixed
+  mid-run, the fix is recorded here before the resume and the result is reported in parts by the code
+  that built each, as in A31; the cost figure is then not "the final code" for the parts before the fix.
+- *Limits known now.* One run, one model, one project: no statement about variance of PIPELINE. The free
+  endpoint's speed varies, so wall time is reported with the time spent waiting for the provider.
