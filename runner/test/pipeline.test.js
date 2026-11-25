@@ -1,0 +1,383 @@
+'use strict';
+// PIPELINE (lib/pipeline.js): checked planning steps, then one step per slice.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const pipeline = require('../lib/pipeline');
+const fake = require('../lib/adapters/fake');
+const sandbox = require('../lib/sandbox');
+
+const HARNESS = path.resolve(__dirname, '..', 'bin', 'harness.js');
+
+const SPEC = [
+  '# Spec', '## Goal', 'A calculator module.',
+  '## Acceptance criteria', '- AC1: add(a, b) returns the sum', '- AC2: sub(a, b) returns the difference',
+  '## Non-goals', '- a user interface', '## Assumptions', '- numbers are finite',
+].join('\n') + '\n';
+const DESIGN = [
+  '# Design', '## Stack', 'Node, CommonJS', '## How it runs', 'require("./calc")', '## Data model', 'none',
+  '## Routes and pages', '- calc.add: sum (AC1)', '- calc.sub: difference (AC2)', '## Files', '- calc.js: the module',
+].join('\n') + '\n';
+const PLAN = JSON.stringify({ slices: [{ id: 'S1', title: 'add', criteria: ['AC1'], files: ['calc.js'] }, { id: 'S2', title: 'sub', criteria: ['AC2'], files: ['calc.js'] }] });
+
+test('the spec check: sections, criteria in the form "- AC1: ...", no id twice', () => {
+  assert.deepStrictEqual(pipeline.checkSpec(SPEC), []);
+  assert.deepStrictEqual(pipeline.criteriaOf(SPEC).map((a) => a.id), ['AC1', 'AC2']);
+  assert.match(pipeline.checkSpec('# Spec\n## Goal\nx\n').join(' '), /Acceptance criteria.*missing/);
+  assert.match(pipeline.checkSpec(SPEC.replace('AC2:', 'AC1:')).join(' '), /AC1 appears twice/);
+});
+
+test('the design check: every criterion served by a route or page', () => {
+  const ac = pipeline.criteriaOf(SPEC);
+  assert.deepStrictEqual(pipeline.checkDesign(DESIGN, ac), []);
+  assert.match(pipeline.checkDesign(DESIGN.replace('(AC2)', ''), ac).join(' '), /not served .*AC2/);
+});
+
+test('the plan check: valid JSON, every criterion exactly once, small slices', () => {
+  const ac = pipeline.criteriaOf(SPEC);
+  assert.deepStrictEqual(pipeline.checkPlan(PLAN, ac).problems, []);
+  assert.match(pipeline.checkPlan('{', ac).problems.join(' '), /not valid JSON/);
+  assert.match(pipeline.checkPlan(JSON.stringify({ slices: [{ id: 'S1', title: 'a', criteria: ['AC1'] }] }), ac).problems.join(' '), /no slice builds AC2/);
+  assert.match(pipeline.checkPlan(JSON.stringify({ slices: [{ id: 'S1', title: 'a', criteria: ['AC1', 'AC2'] }, { id: 'S2', title: 'b', criteria: ['AC2'] }] }), ac).problems.join(' '), /more than one slice builds AC2/);
+});
+
+test('the whole path: spec, design, plan (one fix), then one gated step per slice with the earlier slices named', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  let planWrites = 0;
+  const runStep = async ({ task, label, gate }) => {
+    calls.push({ label, task, gate: !!gate });
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label.startsWith('plan')) fs.writeFileSync(path.join(dir, 'plan.json'), planWrites++ === 0 ? JSON.stringify({ slices: [{ id: 'S1', title: 'add', criteria: ['AC1'] }] }) : PLAN);
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), JSON.stringify({ findings: [
+      { id: 'R1', severity: 'high', category: 'bug', file: 'calc.js', line: 1, failing_case: 'sub(1, 2) returns 3', fix: 'subtract' },
+      { id: 'R2', severity: 'low', category: 'quality', file: 'calc.js', failing_case: 'no JSDoc', fix: 'add it' },
+    ] }));
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Compared with\n- mathjs\n## Gaps\n- no multiply\n## Suggested enhancements\n- multiply (high value, S)\n');
+    return { stop: 'done', gate: gate ? { resolved: true, qaTests: 1 } : null };
+  };
+  const gates = [];
+  const p = await pipeline.runPipeline({ root, brief: 'Build a calculator: add and sub.', runStep, makeSliceGate: (s) => { gates.push(s); return () => null; } });
+  assert.strictEqual(p.stop, 'done');
+  assert.deepStrictEqual(calls.map((c) => c.label), ['spec', 'design', 'plan', 'plan-fix1', 'slice-S1', 'slice-S2', 'verify', 'review', 'fix', 'compare']);
+  assert.match(calls[3].task, /no slice builds AC2/, 'the fix step is told what failed');
+  assert.match(calls[0].task, /Build a calculator/);
+  assert.match(calls[4].task, /slice 1 of 2 now: S1 "add"/);
+  assert.match(calls[5].task, /Already built: S1 "add"/);
+  assert.ok(calls[4].gate && calls[5].gate, 'each slice ends at the gate');
+  assert.deepStrictEqual(gates.map((g) => g.id), ['S1', 'S2', 'V-whole', 'V-review-fixes']);
+  assert.match(gates[1].text, /AC2: sub\(a, b\) returns the difference/, 'the tester gets the slice\'s criteria in the spec\'s words');
+  assert.match(gates[2].text, /whole product.*AC1.*AC2/, 'the whole product is tested before it is called done');
+  // The review's serious findings are fixed under a gate that tests their failing cases; the low one is reported open.
+  assert.match(calls[8].task, /R1 \[high, bug\] calc.js:1: sub\(1, 2\) returns 3/);
+  assert.doesNotMatch(calls[8].task, /R2/);
+  assert.match(gates[3].text, /R1: after the fix, sub\(1, 2\) returns 3 no longer happens/);
+  assert.deepStrictEqual(p.verify.review, { ok: true, findings: 2, serious: 1, reason: null });
+  const report = fs.readFileSync(path.join(dir, 'build-report.md'), 'utf8');
+  for (const want of [/## Acceptance criteria/, /AC1 \(S1\): add\(a, b\) returns the sum — acceptance tests pass/, /## Whole-product verification/, /R1 \[high, bug\].*fix step: acceptance tests pass/, /R2 \[low, quality\].*open \(low\)/, /## Assumptions\n- numbers are finite/, /multiply \(high value, S\)/]) assert.match(report, want);
+});
+
+test('the review check: findings need a failing case, a severity and a fix; at most ten', () => {
+  assert.deepStrictEqual(pipeline.checkReview('{"findings": []}'), { findings: [], problems: [] });
+  assert.match(pipeline.checkReview('{"findings": [{"id": "R1", "severity": "urgent"}]}').problems.join(' '), /severity/);
+  assert.match(pipeline.checkReview('nope').problems.join(' '), /not valid JSON/);
+});
+
+test('a planning step that cannot pass its check stops the item before any code is written', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-')));
+  const labels = [];
+  const p = await pipeline.runPipeline({ root, brief: 'b', runStep: async ({ label }) => { labels.push(label); return { stop: 'done' }; }, maxFixes: 1 });
+  assert.strictEqual(p.stop, 'plan_failed');
+  assert.match(p.reason, /spec: still failing/);
+  assert.deepStrictEqual(labels, ['spec', 'spec-fix1']);
+});
+
+test('the harness runs PIPELINE end to end with a scripted model: one result line, the steps in it', { skip: !sandbox.bwrapWorks() }, () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-h-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator module calc.js: add and sub.');
+  const write = (f, text) => fake.bash(`mkdir -p .eccode/plan && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const plan1 = JSON.stringify({ slices: [{ id: 'S1', title: 'add and sub', criteria: ['AC1', 'AC2'], files: ['calc.js'] }] });
+  const test1 = "const test = require('node:test'); const assert = require('node:assert'); const c = require('../calc'); test('AC1 add sums', () => assert.strictEqual(c.add(2, 3), 5)); test('AC2 sub subtracts', () => assert.strictEqual(c.sub(5, 3), 2));";
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', plan1), fake.say('DONE'),
+    // The slice: built, then the gate's tester writes its tests, the referee finds them valid.
+    fake.bash("printf 'exports.add = (a, b) => a + b;\\nexports.sub = (a, b) => a - b;\\n' > calc.js"), fake.say('DONE'),
+    fake.bash(`mkdir -p .eccode-qa && cat > .eccode-qa/calc.test.js <<'EOF'\n${test1}\nEOF`), fake.say('DONE'),
+    fake.say('END'),
+    // Verify the whole product: the builder checks, the tester writes a journey test, the referee finds it valid.
+    fake.say('DONE: started it, tried AC1 and AC2, nothing to fix.'),
+    fake.bash(`mkdir -p .eccode-qa && cat > .eccode-qa/journey.test.js <<'EOF'\n${test1.replace(/AC1 add sums/, 'journey add then sub').replace(/AC2 sub subtracts/, 'journey sub')}\nEOF`), fake.say('DONE'),
+    fake.say('END'),
+    // The review finds nothing; the comparison is written.
+    write('.eccode/plan/review.json', '{"findings": []}'), fake.say('DONE'),
+    write('.eccode/plan/alternatives.md', '## Compared with\n- mathjs\n## Gaps\n- no multiply\n## Suggested enhancements\n- multiply'), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 120000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(line.harness.stop, 'done');
+  assert.strictEqual(line.harness.pipeline.stop, 'done');
+  assert.deepStrictEqual(line.harness.pipeline.steps.map((s) => s.label), ['spec', 'design', 'plan', 'slice-S1', 'verify', 'review', 'compare']);
+  assert.strictEqual(line.harness.pipeline.verify.whole.gate.resolved, true);
+  assert.match(fs.readFileSync(path.join(root, '.eccode', 'plan', 'build-report.md'), 'utf8'), /## Code review\n- no findings/);
+  assert.deepStrictEqual(line.harness.pipeline.slices.map((s) => [s.id, s.stop, s.gate && s.gate.resolved]), [['S1', 'done', true]]);
+  assert.strictEqual(line.harness.pipeline.criteria, 2);
+  assert.strictEqual(line.harness.toolCalls, 6, "the builder steps' tool calls add up (the tester's are its own)");
+  assert.match(fs.readFileSync(path.join(root, 'calc.js'), 'utf8'), /a \+ b/);
+});
+
+test('waves: the skeleton alone, then up to N slices at once, "after" respected', () => {
+  const S = (id, after) => ({ id, title: id, criteria: [], after });
+  assert.deepStrictEqual(pipeline.waves([S('S1'), S('S2'), S('S3'), S('S4'), S('S5', ['S2']), S('S6')], 3).map((w) => w.map((x) => x.id)), [['S1'], ['S2', 'S3', 'S4'], ['S5', 'S6']]);
+  assert.deepStrictEqual(pipeline.waves([S('S1'), S('S2'), S('S3')], 1).map((w) => w.map((x) => x.id)), [['S1'], ['S2'], ['S3']]);
+  // A slice never shares a wave with one that touches the same file.
+  const F = (id, files, after) => ({ id, title: id, criteria: [], files, after });
+  assert.deepStrictEqual(pipeline.waves([F('S1', ['app.js']), F('S2', ['db.js', 'products.js']), F('S3', ['products.js']), F('S4', ['auth.js']), F('S5', ['profile.js'], ['S4'])], 3).map((w) => w.map((x) => x.id)), [['S1'], ['S2', 'S4'], ['S3', 'S5']]);
+});
+
+test('the plan check: "after" names only earlier slices', () => {
+  const ac = [{ id: 'AC1' }, { id: 'AC2' }];
+  const bad = JSON.stringify({ slices: [{ id: 'S1', title: 'a', criteria: ['AC1'], after: ['S2'] }, { id: 'S2', title: 'b', criteria: ['AC2'], after: 'S1' }] });
+  const problems = pipeline.checkPlan(bad, ac).problems.join(' | ');
+  assert.match(problems, /S1 is after S2, which is not an earlier slice/);
+  assert.match(problems, /S2: "after" must be an array/);
+  assert.deepStrictEqual(pipeline.checkPlan(JSON.stringify({ slices: [{ id: 'S1', title: 'a', criteria: ['AC1'] }, { id: 'S2', title: 'b', criteria: ['AC2'], after: ['S1'] }] }), ac).problems, []);
+  assert.match(pipeline.PLAN_TASK, /"after" lists the earlier slices a slice builds on/);
+});
+
+test('parallel engineers in their own copies, merged by the lead (a conflict resolved), one integration under the gate, the item left uncommitted', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-par-')));
+  const g = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: root, encoding: 'utf8' });
+  g('init', '-q');
+  fs.writeFileSync(path.join(root, 'shared.txt'), 'routes:\n');
+  g('add', '-A');
+  g('commit', '-q', '-m', 'item: start');
+  const start = g('rev-parse', 'HEAD').stdout.trim();
+  const dir = path.join(root, '.eccode', 'plan');
+  const spec4 = SPEC.replace('- AC2: sub(a, b) returns the difference', '- AC2: sub\n- AC3: mul\n- AC4: div');
+  const design4 = DESIGN.replace('- calc.sub: difference (AC2)', '- sub (AC2)\n- mul (AC3)\n- div (AC4)');
+  const plan4 = JSON.stringify({ slices: [{ id: 'S1', title: 'skeleton', criteria: ['AC1'] }, { id: 'S2', title: 'sub', criteria: ['AC2'] }, { id: 'S3', title: 'mul', criteria: ['AC3'] }, { id: 'S4', title: 'div', criteria: ['AC4'] }] });
+  const roots = {};
+  let running = 0;
+  let maxRunning = 0;
+  const runStep = async ({ root: r = root, label, task, gate }) => {
+    roots[label] = r;
+    running += 1;
+    maxRunning = Math.max(maxRunning, running);
+    await new Promise((res) => setTimeout(res, 30));
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), spec4);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), design4);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), plan4);
+    if (label === 'slice-S1') fs.writeFileSync(path.join(r, 'app.js'), 'skeleton\n');
+    if (label === 'slice-S2') fs.writeFileSync(path.join(r, 'sub.js'), 'sub\n');
+    // S3 and S4 both add a route on the same line of the shared file: a merge conflict.
+    if (label === 'slice-S3') fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\nmul\n');
+    if (label === 'slice-S4') fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\ndiv\n');
+    if (label.startsWith('merge-')) {
+      // The lead keeps both sides, as the merge task asks.
+      fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\nmul\ndiv\n');
+      spawnSync('git', ['add', '-A'], { cwd: r });
+      spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--no-edit'], { cwd: r });
+    }
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), '{"findings": []}');
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+    if (label.startsWith('slice-S') && label !== 'slice-S1') assert.match(task, /Other engineers are building other slices of this wave/);
+    if (label.startsWith('integrate-')) assert.match(task, /make them one body/);
+    running -= 1;
+    return { stop: 'done', gate: gate ? { resolved: true, qaTests: 1 } : null };
+  };
+  const gates = [];
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: (s) => { gates.push(s.id); return () => null; }, parallel: true, maxParallel: 3 });
+  assert.strictEqual(p.stop, 'done');
+  const labels = p.steps.map((s) => s.label);
+  assert.deepStrictEqual(labels.slice(0, 4), ['spec', 'design', 'plan', 'slice-S1']);
+  assert.deepStrictEqual(labels.slice(4, 7).sort(), ['slice-S2', 'slice-S3', 'slice-S4']);
+  assert.ok(labels.includes('merge-S4'), 'the conflict went to the lead');
+  assert.ok(labels.indexOf('integrate-W2') > labels.indexOf('merge-S4'));
+  assert.ok(maxRunning >= 3, 'the three engineers worked at the same time');
+  for (const l of ['slice-S2', 'slice-S3', 'slice-S4']) assert.notStrictEqual(roots[l], root, `${l} worked in its own copy`);
+  assert.strictEqual(roots['slice-S1'], root);
+  assert.deepStrictEqual(gates, ['S1', 'W2', 'V-whole'], 'one gate for the skeleton, one for the integrated wave, one for the whole product');
+  assert.strictEqual(fs.readFileSync(path.join(root, 'shared.txt'), 'utf8'), 'routes:\nmul\ndiv\n');
+  assert.ok(fs.existsSync(path.join(root, 'sub.js')) && fs.existsSync(path.join(root, 'app.js')));
+  assert.strictEqual(g('rev-parse', 'HEAD').stdout.trim(), start, 'the item ends on its starting commit');
+  assert.match(g('status', '--porcelain').stdout, /sub\.js/, 'with its whole change uncommitted, for whoever measures it');
+  assert.ok(!fs.existsSync(`${root}-eccode-S2`), 'the copies are removed');
+});
+
+test('a plan that still fails its checks is replaced by one made by code from the spec: the build goes on', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-fb-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const labels = [];
+  const tasks = {};
+  const runStep = async ({ label, task }) => {
+    labels.push(label);
+    tasks[label] = task;
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    // Every attempt puts both criteria in one slice named wrongly.
+    if (label.startsWith('plan')) fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify({ slices: [{ id: 'S1', title: 'all', criteria: ['AC1+AC2'] }] }));
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), '{"findings": []}');
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+    return { stop: 'done' };
+  };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep });
+  assert.strictEqual(p.stop, 'done');
+  assert.match(tasks.plan, /The spec has 2 criteria, so the plan needs at least 1 slices/);
+  assert.deepStrictEqual(labels.slice(0, 6), ['spec', 'design', 'plan', 'plan-fix1', 'plan-fix2', 'slice-S1']);
+  assert.ok(p.steps.some((x) => x.label === 'plan-fallback'));
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8')).slices.map((x) => x.criteria), [['AC1', 'AC2']]);
+});
+
+test('a run stopped in a parallel wave resumes there: finished steps are not run again, a stopped engineer keeps its copy, each engineer has its own port', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-resume-')));
+  const g = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: root, encoding: 'utf8' });
+  g('init', '-q');
+  fs.writeFileSync(path.join(root, 'shared.txt'), 'routes:\n');
+  g('add', '-A');
+  g('commit', '-q', '-m', 'item: start');
+  const start = g('rev-parse', 'HEAD').stdout.trim();
+  const dir = path.join(root, '.eccode', 'plan');
+  const spec4 = SPEC.replace('- AC2: sub(a, b) returns the difference', '- AC2: sub\n- AC3: mul\n- AC4: div');
+  const design4 = DESIGN.replace('- calc.sub: difference (AC2)', '- sub (AC2)\n- mul (AC3)\n- div (AC4)');
+  const plan4 = JSON.stringify({ slices: [{ id: 'S1', title: 'skeleton', criteria: ['AC1'] }, { id: 'S2', title: 'sub', criteria: ['AC2'] }, { id: 'S3', title: 'mul', criteria: ['AC3'] }, { id: 'S4', title: 'div', criteria: ['AC4'] }] });
+  const work = ({ root: r = root, label }) => {
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), spec4);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), design4);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), plan4);
+    if (label === 'slice-S1') fs.writeFileSync(path.join(r, 'app.js'), 'skeleton\n');
+    if (label === 'slice-S2') fs.writeFileSync(path.join(r, 'sub.js'), 'sub\n');
+    if (label === 'slice-S3') fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\nmul\n');
+    if (label === 'slice-S4') fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\ndiv\n');
+    if (label.startsWith('merge-')) {
+      fs.writeFileSync(path.join(r, 'shared.txt'), 'routes:\nmul\ndiv\n');
+      spawnSync('git', ['add', '-A'], { cwd: r });
+      spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--no-edit'], { cwd: r });
+    }
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), '{"findings": []}');
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+  };
+  // First run: S2 finishes; S4 has started (a partial file in its copy) when the machine stops during S3.
+  const first = [];
+  const tasks = {};
+  const stopped = pipeline.runPipeline({
+    root, brief: 'calc', parallel: true, maxParallel: 3, makeSliceGate: () => () => null,
+    runStep: async (a) => {
+      first.push(a.label);
+      tasks[a.label] = a.task;
+      if (a.label === 'slice-S4') { fs.writeFileSync(path.join(a.root, 'partial.txt'), 'half\n'); return new Promise(() => {}); }
+      if (a.label === 'slice-S3') { await new Promise((res) => setTimeout(res, 50)); throw new Error('the machine restarted'); }
+      work(a);
+      return { stop: 'done', gate: a.gate ? { resolved: true, qaTests: 1 } : null };
+    },
+  });
+  await assert.rejects(stopped, /restarted/);
+  assert.match(tasks['slice-S2'], /use port 4100/);
+  assert.match(tasks['slice-S3'], /use port 4110/);
+  assert.match(tasks['slice-S4'], /use port 4120/);
+  const saved = JSON.parse(fs.readFileSync(pipeline.stateFile(root), 'utf8'));
+  assert.deepStrictEqual(saved.planDone, ['spec', 'design', 'plan']);
+  assert.deepStrictEqual(Object.keys(saved.wave.built), ['S2']);
+
+  // Second run on the same brief: it continues.
+  const second = [];
+  let sawPartial = false;
+  const p = await pipeline.runPipeline({
+    root, brief: 'calc', parallel: true, maxParallel: 3, makeSliceGate: () => () => null,
+    runStep: async (a) => {
+      second.push(a.label);
+      if (a.label === 'slice-S4') sawPartial = fs.existsSync(path.join(a.root, 'partial.txt'));
+      work(a);
+      return { stop: 'done', gate: a.gate ? { resolved: true, qaTests: 1 } : null };
+    },
+  });
+  assert.strictEqual(p.stop, 'done');
+  assert.strictEqual(p.resumes, 1);
+  for (const l of ['spec', 'design', 'plan', 'slice-S1', 'slice-S2']) assert.ok(!second.includes(l), `${l} is not run again`);
+  assert.deepStrictEqual(second.filter((l) => l.startsWith('slice-')).sort(), ['slice-S3', 'slice-S4']);
+  assert.ok(second.includes('merge-S4') && second.includes('integrate-W2') && second.includes('verify'));
+  assert.ok(sawPartial, 'the stopped engineer kept its work so far');
+  assert.deepStrictEqual(p.slices.map((x) => x.id).sort(), ['S1', 'S2', 'S3', 'S4']);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'shared.txt'), 'utf8'), 'routes:\nmul\ndiv\n');
+  assert.ok(fs.existsSync(path.join(root, 'sub.js')), 'the slice finished before the stop is merged');
+  assert.strictEqual(g('rev-parse', 'HEAD').stdout.trim(), start, 'the item still ends on its starting commit');
+
+  // A third start after the end runs nothing.
+  const third = [];
+  const again = await pipeline.runPipeline({ root, brief: 'calc', parallel: true, runStep: async (a) => { third.push(a.label); return { stop: 'done' }; } });
+  assert.deepStrictEqual(third, []);
+  assert.strictEqual(again.stop, 'done');
+});
+
+test('a run stopped by a spent budget in the review resumes at the review; a different brief starts afresh', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-resume2-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  const dir = path.join(root, '.eccode', 'plan');
+  const work = ({ label }) => {
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), JSON.stringify({ findings: [{ id: 'F1', severity: 'high', category: 'security', file: 'calc.js', failing_case: 'add("1", 2) returns "12"', fix: 'check the types' }] }));
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+  };
+  const first = await pipeline.runPipeline({ root, brief: 'calc', runStep: async (a) => (a.label === 'review' ? { stop: 'ceiling' } : (work(a), { stop: 'done' })) });
+  assert.strictEqual(first.stop, 'ceiling', 'the spent budget stops the run at the review');
+  const labels = [];
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep: async (a) => { labels.push(a.label); work(a); return { stop: 'done' }; } });
+  assert.strictEqual(p.stop, 'done');
+  assert.deepStrictEqual(labels, ['review', 'fix', 'compare']);
+  const other = [];
+  await pipeline.runPipeline({ root, brief: 'a different product', runStep: async (a) => { other.push(a.label); return { stop: 'done' }; }, maxFixes: 0 });
+  assert.strictEqual(other[0], 'spec', 'another brief does not reuse the checkpoint');
+});
+
+test('a slice task carries the design, the slice\'s own criteria and a file map, not the brief or the whole spec', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-lean-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'calc.js'), 'exports.add = (a, b) => a + b;\n');
+  fs.mkdirSync(path.join(root, 'node_modules', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'node_modules', 'x', 'index.js'), '');
+  fs.writeFileSync(path.join(root, '.gitignore'), 'node_modules\n');
+  const dir = path.join(root, '.eccode', 'plan');
+  const tasks = {};
+  const BRIEF = 'A UNIQUE BRIEF SENTENCE about a calculator with add and sub.';
+  const runStep = async ({ label, task }) => {
+    tasks[label] = task;
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    if (label === 'review') fs.writeFileSync(path.join(dir, 'review.json'), '{"findings": []}');
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+    return { stop: 'done' };
+  };
+  await pipeline.runPipeline({ root, brief: BRIEF, runStep });
+  const t = tasks['slice-S2'];
+  assert.match(t, /- AC2: sub\(a, b\) returns the difference/, 'its own criterion in the spec\'s words');
+  assert.doesNotMatch(t, /AC1: /, 'not the other slices\' criteria');
+  assert.doesNotMatch(t, /A UNIQUE BRIEF SENTENCE/, 'not the brief');
+  assert.match(t, /## How it runs|## Stack/, 'the design');
+  assert.match(t, /Files in the repository now \(lines\):\n {2}\.gitignore \(\d+\)\n {2}calc\.js \(2\)/);
+  const map = /Files in the repository now \(lines\):\n([\s\S]*?)\n\n?Build slice/.exec(t)[1];
+  assert.doesNotMatch(map, /node_modules|\.eccode|PROMPT/, 'no installed packages or plan files in the map');
+  assert.match(fs.readFileSync(path.join(dir, 'brief.md'), 'utf8'), /A UNIQUE BRIEF SENTENCE/, 'the brief is kept on disk');
+  assert.ok(t.length < tasks.spec.length + DESIGN.length + 900, 'a small task');
+});
+
+test('the running token count of an item adds every conversation running now to the finished ones', () => {
+  const ledger = require('../lib/ledger');
+  const running = new Map([['slice-S6', 300], ['slice-S8', 500]]);
+  assert.strictEqual(ledger.runningTotal(1000, running), 1800);
+  running.delete('slice-S6');
+  assert.strictEqual(ledger.runningTotal(1300, running), 1800);
+  assert.strictEqual(ledger.runningTotal(0, new Map()), 0);
+});

@@ -1,0 +1,34 @@
+extends layout
+
+block page-title
+  | Product Detail
+
+block content
+  section.product-detail-page
+    nav.product-detail-breadcrumb(aria-label="Breadcrumb")
+      a.product-detail-breadcrumb-link(href="/products", title="Back to all products") 🧺 All Products
+      span.product-detail-breadcrumb-separator /
+      span.product-detail-breadcrumb-current Product Detail
+
+    if product
+      .product-card.product-detail-card(id='product_card_' + product.id, data-product-id=product.id)
+        .product-detail-media
+          img.product-image(
+            src=product.image || '/img/placeholder.svg',
+            alt=product.name,
+            onerror="this.onerror=null;this.src='/img/placeholder.svg'"
+          )
+        .product-detail-info
+          .product-name= product.name
+          .product-price= product.price
+          .product_quantity= 'Quantity: ' + (product.quantity || 0)
+          .product-description= product.description || 'No description yet.'
+    else
+      .product-not-found
+        .product-not-found-emoji 🔍
+        h1.product-not-found-title Product Not Found
+        p.product-not-found-hint Sorry, we couldn't find the product you are looking for.
+        button.product-not-found-go-to-products(
+          type="button",
+          onclick="location.href='/products'"
+        ) 🧺 Browse All Products

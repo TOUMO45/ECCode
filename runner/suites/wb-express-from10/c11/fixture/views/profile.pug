@@ -1,0 +1,34 @@
+extends layout
+
+block page-title
+  | User Profile
+
+block styles
+  link(rel="stylesheet", href="/css/profile.css")
+
+block content
+  section.profile-page
+    if user
+      //- Profile card: avatar, username (h1.profile-username) and
+      //- the user's coin balance (.profile-coin), rendered on the server.
+      .profile-card
+        .profile-avatar= user.username.charAt(0).toUpperCase()
+        h1.profile-username= user.username
+        if user.role === 'admin'
+          .profile-role-badge.profile-role-admin 👑 Admin
+        else
+          .profile-role-badge 🧑 Member
+        .profile-coin-badge
+          span.profile-coin-label 🪙 Coins
+          .profile-coin= user.coin
+        a.profile-actions-link(href="/products", title="Browse all products") 🧺 Browse All Products
+    else
+      //- Requested user does not exist -> 'User not found' state.
+      .profile-not-found
+        .profile-not-found-emoji 🔍
+        h1.profile-not-found-title User not found
+        p.profile-not-found-hint Sorry, we couldn't find the user you are looking for.
+        button.profile-not-found-go-to-home(
+          type="button",
+          onclick="location.href='/'"
+        ) 🏠 Back to Home

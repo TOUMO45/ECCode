@@ -1,0 +1,25 @@
+{
+  "id": "wb-express-c15",
+  "title": "Web-Bench expressjs task-15 (challenging)",
+  "order": 15,
+  "track": "feature",
+  "prompt": "This repository is an Express.js shopping-mall web app (see readme.md), built one task at a time.\nHow it runs: the SQL statements in libs/setup.sql (separated by semicolons) are executed into a new SQLite\nfile whose path is in the DB_HOST environment variable, then `node index.js` is started with PORT and DB_HOST\nset. scripts/init-db.js and scripts/dev.js do exactly that, for example:\n`DB_HOST=/tmp/shop.sqlite node scripts/init-db.js . && DB_HOST=/tmp/shop.sqlite node scripts/dev.js . 3005`.\nPages and APIs are used from a browser at http://localhost:<PORT>. Use the libraries listed in package.json.\nEverything that works today must keep working.\n\nTask 15:\n1) In public/components/Cart.js, create an appealing cart button .cart-button that shows the number of items in the cart. When clicked, it shows a popover of all items in the cart. Wrap Product Title, image, quantity (.cart-item-quantity), remove button (.cart-item-remove) in #cart_item_{product_id} 2) In the Detail Page, add an .add-to-cart-button. When clicked, add this product to the cart. 3) Store Cart Info in the DB for the current User. 4) Place Shopping Cart which can be seen in every page in the right-bottom of page 5) Create css to beautify UI. Constraint: DO NOT use a third-party UI library.",
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js 15",
+      "timeoutMs": 1200000
+    },
+    {
+      "id": "regression",
+      "command": "node .bench-hidden/check.js 1-14",
+      "timeoutMs": 1200000
+    }
+  ],
+  "origin": {
+    "benchmark": "Web-Bench",
+    "project": "expressjs",
+    "task": "task-15",
+    "level": "challenging"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "wb-express-c05",
+  "title": "Web-Bench expressjs task-5 (easy)",
+  "order": 5,
+  "track": "feature",
+  "prompt": "This repository is an Express.js shopping-mall web app (see readme.md), built one task at a time.\nHow it runs: the SQL statements in libs/setup.sql (separated by semicolons) are executed into a new SQLite\nfile whose path is in the DB_HOST environment variable, then `node index.js` is started with PORT and DB_HOST\nset. scripts/init-db.js and scripts/dev.js do exactly that, for example:\n`DB_HOST=/tmp/shop.sqlite node scripts/init-db.js . && DB_HOST=/tmp/shop.sqlite node scripts/dev.js . 3005`.\nPages and APIs are used from a browser at http://localhost:<PORT>. Use the libraries listed in package.json.\nEverything that works today must keep working.\n\nTask 5:\n1) Add page with path '/products' to display all products (image, name, price). 2) UI Structure For Product Cards: <div className='product-card' id='product_card_{{id}}'><img className='product-image' src={{image}}/><div className='product-name'>{{name}}</div><div className='product-price'>{{price}}</div></div>. 3) add a button (.home-go-products-link) in home page to navigate to '/products' 4) .product-card is wrapped in .product-list. 5) create css to beautify UI.",
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js 5",
+      "timeoutMs": 1200000
+    },
+    {
+      "id": "regression",
+      "command": "node .bench-hidden/check.js 1-4",
+      "timeoutMs": 1200000
+    }
+  ],
+  "origin": {
+    "benchmark": "Web-Bench",
+    "project": "expressjs",
+    "task": "task-5",
+    "level": "easy"
+  }
+}

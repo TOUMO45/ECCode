@@ -1,0 +1,25 @@
+{
+  "id": "wb-express-c10",
+  "title": "Web-Bench expressjs task-10 (moderate)",
+  "order": 10,
+  "track": "feature",
+  "prompt": "This repository is an Express.js shopping-mall web app (see readme.md), built one task at a time.\nHow it runs: the SQL statements in libs/setup.sql (separated by semicolons) are executed into a new SQLite\nfile whose path is in the DB_HOST environment variable, then `node index.js` is started with PORT and DB_HOST\nset. scripts/init-db.js and scripts/dev.js do exactly that, for example:\n`DB_HOST=/tmp/shop.sqlite node scripts/init-db.js . && DB_HOST=/tmp/shop.sqlite node scripts/dev.js . 3005`.\nPages and APIs are used from a browser at http://localhost:<PORT>. Use the libraries listed in package.json.\nEverything that works today must keep working.\n\nTask 10:\n1) Render STATIC page /profile/:username to display the user profile with UI: h1.profile-username, .profile-coin. 2) Users can only visit their own profile, and Admins can visit the profiles of all people. If the privilege is violated, redirect to the /login page. 3) If User not found, shows User not found 4) Create css to beautify UI. DO NOT use a third-party UI library.",
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js 10",
+      "timeoutMs": 1200000
+    },
+    {
+      "id": "regression",
+      "command": "node .bench-hidden/check.js 1-9",
+      "timeoutMs": 1200000
+    }
+  ],
+  "origin": {
+    "benchmark": "Web-Bench",
+    "project": "expressjs",
+    "task": "task-10",
+    "level": "moderate"
+  }
+}

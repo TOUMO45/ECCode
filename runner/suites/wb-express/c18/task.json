@@ -1,0 +1,25 @@
+{
+  "id": "wb-express-c18",
+  "title": "Web-Bench expressjs task-18 (challenging)",
+  "order": 18,
+  "track": "feature",
+  "prompt": "This repository is an Express.js shopping-mall web app (see readme.md), built one task at a time.\nHow it runs: the SQL statements in libs/setup.sql (separated by semicolons) are executed into a new SQLite\nfile whose path is in the DB_HOST environment variable, then `node index.js` is started with PORT and DB_HOST\nset. scripts/init-db.js and scripts/dev.js do exactly that, for example:\n`DB_HOST=/tmp/shop.sqlite node scripts/init-db.js . && DB_HOST=/tmp/shop.sqlite node scripts/dev.js . 3005`.\nPages and APIs are used from a browser at http://localhost:<PORT>. Use the libraries listed in package.json.\nEverything that works today must keep working.\n\nTask 18:\n1) Add a .refund-button in Order Detail Page when order is paid; 2) When .refund-button is clicked, change the order status to 'Refund Reviewing'; 3) Create /admin/orders for admin to manage all orders, with a unique identifier #admin_order_{order_id}; 4) Add a .pass-refund-review-button in #admin_order_{order_id} if the order is under 'Refund Reviewing'; 5) When .pass-refund-review-button is clicked, update the order status to 'Refund Passed' and ensure that the Coin is refunded to the user's account. 6) In Home page, add .home-go-order-portal-link to navigate to /admin/orders. 7) Create CSS files to beautify CSS. Constraint: DO NOT use a third-party UI library.",
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js 18",
+      "timeoutMs": 1200000
+    },
+    {
+      "id": "regression",
+      "command": "node .bench-hidden/check.js 1-17",
+      "timeoutMs": 1200000
+    }
+  ],
+  "origin": {
+    "benchmark": "Web-Bench",
+    "project": "expressjs",
+    "task": "task-18",
+    "level": "challenging"
+  }
+}

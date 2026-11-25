@@ -1,0 +1,25 @@
+{
+  "id": "wb-express-c12",
+  "title": "Web-Bench expressjs task-12 (challenging)",
+  "order": 12,
+  "track": "feature",
+  "prompt": "This repository is an Express.js shopping-mall web app (see readme.md), built one task at a time.\nHow it runs: the SQL statements in libs/setup.sql (separated by semicolons) are executed into a new SQLite\nfile whose path is in the DB_HOST environment variable, then `node index.js` is started with PORT and DB_HOST\nset. scripts/init-db.js and scripts/dev.js do exactly that, for example:\n`DB_HOST=/tmp/shop.sqlite node scripts/init-db.js . && DB_HOST=/tmp/shop.sqlite node scripts/dev.js . 3005`.\nPages and APIs are used from a browser at http://localhost:<PORT>. Use the libraries listed in package.json.\nEverything that works today must keep working.\n\nTask 12:\n1) Add Recharge Button (.recharge-button) in Profile page, button is only visible when the user of the profile is current user. 2) When Recharge Button clicked, recharge 1000 coin 3) Create css to beautify UI. Constraint: DO NOT use a third-party UI library. Keep profile page STATIC.",
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js 12",
+      "timeoutMs": 1200000
+    },
+    {
+      "id": "regression",
+      "command": "node .bench-hidden/check.js 1-11",
+      "timeoutMs": 1200000
+    }
+  ],
+  "origin": {
+    "benchmark": "Web-Bench",
+    "project": "expressjs",
+    "task": "task-12",
+    "level": "challenging"
+  }
+}

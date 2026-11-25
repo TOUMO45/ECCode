@@ -1,0 +1,6 @@
+[
+  { "content": [{ "type": "tool_use", "id": "toolu_a1", "name": "bash", "input": { "command": "cat calc.py; ls -a" } }], "stop_reason": "tool_use" },
+  { "content": [{ "type": "tool_use", "id": "toolu_a2", "name": "str_replace_based_edit_tool", "input": { "command": "str_replace", "path": "calc.py", "old_str": "a - b", "new_str": "a + b" } }], "stop_reason": "tool_use" },
+  { "content": [{ "type": "tool_use", "id": "toolu_a3", "name": "bash", "input": { "command": "python3 -c 'import calc; print(calc.add(2, 3))'" } }], "stop_reason": "tool_use" },
+  { "content": [{ "type": "text", "text": "DONE: calc.add now returns a + b." }], "stop_reason": "end_turn" }
+]

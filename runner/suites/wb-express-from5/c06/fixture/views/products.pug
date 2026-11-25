@@ -1,0 +1,24 @@
+extends layout
+
+block page-title
+  | Products
+
+block content
+  section.products-page
+    h1.products-title 🧺 All Products
+    p.products-tagline Everything you love, in one place — take a look around.
+    if products && products.length > 0
+      .product-list
+        each product in products
+          .product-card(id='product_card_' + product.id)
+            img.product-image(
+              src=product.image || '/img/placeholder.svg',
+              alt=product.name,
+              onerror="this.onerror=null;this.src='/img/placeholder.svg'"
+            )
+            .product-name= product.name
+            .product-price= product.price
+    else
+      .products-empty
+        .products-empty-emoji 🛒
+        p.products-empty-hint No products yet — they will show up here as soon as they are added.

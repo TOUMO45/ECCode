@@ -1,0 +1,90 @@
+extends layout
+
+block page-title
+  | Register
+
+block styles
+  link(rel="stylesheet", href="/css/register.css")
+
+block content
+  h1.register-hint 📝 Create Your Account
+  form.register-form#register-form(novalidate)
+    label.register-field
+      span.register-label Username
+      input.register-input.username(type="text", name="username", placeholder="Pick a username", autocomplete="username")
+    label.register-field
+      span.register-label Password
+      input.register-input.password(type="password", name="password", placeholder="Create a password", autocomplete="new-password")
+    label.register-field
+      span.register-label Confirm Password
+      input.register-input.confirm-password(type="password", name="confirm-password", placeholder="Repeat the password", autocomplete="new-password")
+    button.register-button(type="submit") Register
+    .error-message#register-error(hidden)
+  p.register-switch
+    | Already have an account?
+    a.login-link(href="/login", title="Go to login") Login now
+
+  script.
+    document.addEventListener('DOMContentLoaded', function () {
+      var form = document.getElementById('register-form')
+      var errorBox = document.getElementById('register-error')
+
+      function showError(message) {
+        errorBox.textContent = message
+        errorBox.hidden = false
+      }
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault()
+        errorBox.hidden = true
+
+        var formData = new FormData(form)
+        var username = formData.get('username') || ''
+        var password = formData.get('password') || ''
+        var confirmPassword = formData.get('confirm-password') || ''
+
+        if (password !== confirmPassword) {
+          showError('Passwords must match')
+          return
+        }
+
+        if (!username.trim() || !password) {
+          showError('Username and password are required')
+          return
+        }
+
+        fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: username,
+            password: password,
+            'confirm-password': confirmPassword,
+          }),
+        })
+          .then(function (response) {
+            return response
+              .json()
+              .catch(function () {
+                return {}
+              })
+              .then(function (data) {
+                return { ok: response.ok, data: data }
+              })
+          })
+          .then(function (result) {
+            if (result.ok) {
+              // Registered & auto logged in (TOKEN cookie was set by the API):
+              // go back to the home page.
+              window.location.href = '/'
+              return
+            }
+            showError(
+              (result.data && result.data.error) || 'Register Failed'
+            )
+          })
+          .catch(function () {
+            showError('Register Failed')
+          })
+      })
+    })

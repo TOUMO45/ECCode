@@ -1,0 +1,51 @@
+extends layout
+
+block page-title
+  | Login
+
+block content
+  h1.login-hint 💡 Please Login First
+  form.login-form#login-form
+    label.login-field
+      span.login-label Username
+      input.login-input.username(type="text", name="username", placeholder="admin / user", required)
+    label.login-field
+      span.login-label Password
+      input.login-input.password(type="password", name="password", placeholder="123456", required)
+    button.login-button.login-btn(type="submit") Login
+    p.login-error#login-error(hidden)
+  p.login-switch
+    | No account yet?
+    a.register-link(href="/register", title="Go to register") Register now
+
+  script.
+    document.addEventListener('DOMContentLoaded', function () {
+      var form = document.getElementById('login-form')
+      var errorBox = document.getElementById('login-error')
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault()
+        errorBox.hidden = true
+
+        var formData = new FormData(form)
+        fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: formData.get('username'),
+            password: formData.get('password'),
+          }),
+        })
+          .then(function (response) {
+            if (response.ok) {
+              window.location.href = '/'
+              return null
+            }
+            throw new Error('Login Failed')
+          })
+          .catch(function () {
+            errorBox.textContent = 'Login Failed'
+            errorBox.hidden = false
+          })
+      })
+    })

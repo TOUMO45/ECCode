@@ -1,0 +1,14 @@
+extends layout
+
+block page-title
+  | Shopping Mart
+
+block content
+  if username
+    //- Username rendered on the server (see GET / in index.js)
+    h1.welcome.hello-user Hello #{username}!
+    p.tagline Welcome back — fresh deals, cozy vibes and everything you love — all in one mart.
+  else
+    h1.welcome 🛍️🛍️🛍️ Welcome to Shopping Mart !
+    p.tagline Fresh deals, cozy vibes and everything you love — all in one mart.
+  a.home-go-products-link(href="/products", title="Browse all products") 🧺 Browse All Products

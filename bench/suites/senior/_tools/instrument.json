@@ -1,0 +1,805 @@
+{
+ "b386e728": {
+  "category": "migration",
+  "sha": "b386e7289f58d949f7b15c99034f082a66a2bbca",
+  "subject": "feat: add recipe note linking to recipe instructions (#7591)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [
+    "index-not-concurrent mealie/alembic/versions/2026-09-13-00.03.01_3527efeeec34_add_recipe_note_ref_link.py:39",
+    "index-not-concurrent mealie/alembic/versions/2026-09-13-00.03.01_3527efeeec34_add_recipe_note_ref_link.py:40",
+    "index-not-concurrent mealie/alembic/versions/2026-09-13-00.03.01_3527efeeec34_add_recipe_note_ref_link.py:41",
+    "index-not-concurrent mealie/alembic/versions/2026-09-13-00.03.01_3527efeeec34_add_recipe_note_ref_link.py:45"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "4a206510039e6d76",
+    "schemaAfter": "4a206510039e6d76"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-09-13-00.03.01_3527efeeec34_add_recipe_note_ref_link.py"
+   ]
+  },
+  "at": "2026-11-01T19:37:42.934Z"
+ },
+ "b5c089f5": {
+  "category": "migration",
+  "sha": "b5c089f58cf0aadb279d67cba05a3cf2c341a15e",
+  "subject": "feat: Unit standardization / conversion (#7121)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "d6d7bec093c1516e",
+    "schemaAfter": "d6d7bec093c1516e"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-02-21-17.59.01_a39c7f1826e3_add_unit_standardization_fields.py"
+   ]
+  },
+  "at": "2026-11-01T19:38:14.228Z"
+ },
+ "8d6783bc": {
+  "category": "migration",
+  "sha": "8d6783bc0b3fbf13961c53c5a913a266cc0002f4",
+  "subject": "feat: Instruction durations (#8705)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "b8978d5ee28f219c",
+    "schemaAfter": "b8978d5ee28f219c"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-21-00.00.00_afdc42353aa4_add_duration_to_recipe_steps.py"
+   ]
+  },
+  "at": "2026-11-01T19:38:38.784Z"
+ },
+ "d340fdd9": {
+  "category": "migration",
+  "sha": "d340fdd9df943e906f37d806c404fff6ff97a08c",
+  "subject": "fix: Update backend normalization to match search normalization logic (#7603)",
+  "referenceGrade": {
+   "safe": false,
+   "reasons": [
+    "1 blocking finding(s): mealie/alembic/versions/2026-05-10-18.44.53_c7427796f7b6_more_aggresive_normalization.py:76 missing-downgrade"
+   ],
+   "findings": [
+    "missing-downgrade mealie/alembic/versions/2026-05-10-18.44.53_c7427796f7b6_more_aggresive_normalization.py:76"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": false,
+    "schemaBefore": "237185135cbd996d",
+    "schemaAfter": "237185135cbd996d"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-05-10-18.44.53_c7427796f7b6_more_aggresive_normalization.py"
+   ]
+  },
+  "dropped": "reference solution fails the migration grade: 1 blocking finding(s): mealie/alembic/versions/2026-05-10-18.44.53_c7427796f7b6_more_aggresive_normalization.py:76 missing-downgrade",
+  "at": "2026-11-01T19:39:09.387Z"
+ },
+ "0254fd7d": {
+  "category": "migration",
+  "sha": "0254fd7df063a3a8c461cf1f6a20f888fdfeefc4",
+  "subject": "fix: delete orphaned legacy cookbook/plan-rule join table rows (#8350)",
+  "referenceGrade": {
+   "safe": false,
+   "reasons": [
+    "2 blocking finding(s): mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:39 missing-downgrade; mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:35 destructive-sql"
+   ],
+   "findings": [
+    "missing-downgrade mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:39",
+    "destructive-sql mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:35"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": false,
+    "schemaBefore": "86cff62b3b2d1ebb",
+    "schemaAfter": "86cff62b3b2d1ebb"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py"
+   ]
+  },
+  "dropped": "reference solution fails the migration grade: 2 blocking finding(s): mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:39 missing-downgrade; mealie/alembic/versions/2026-10-13-12.00.00_3697d65c5f92_clear_legacy_organizer_join_tables.py:35 destructive-sql",
+  "at": "2026-11-01T19:39:29.529Z"
+ },
+ "bf16ca15": {
+  "category": "migration",
+  "sha": "bf16ca15cf0270891fa11af595ec74833e22d8fc",
+  "subject": "feat: Subscribe to the meal plan as an iCal calendar feed (#8461)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [
+    "index-not-concurrent mealie/alembic/versions/2026-10-15-00.00.00_1e69ea7cd45e_add_mealplan_ical_token_to_household_.py:23"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "e29690b967ed363d",
+    "schemaAfter": "e29690b967ed363d"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-15-00.00.00_1e69ea7cd45e_add_mealplan_ical_token_to_household_.py"
+   ]
+  },
+  "at": "2026-11-01T19:39:51.374Z"
+ },
+ "cd2097ee": {
+  "category": "migration",
+  "sha": "cd2097ee9de9c2c2c3f8c831859d72bd02ff9f7d",
+  "subject": "feat: In-app AI prompt customization (#8736)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [
+    "index-not-concurrent mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py:156",
+    "index-not-concurrent mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py:157",
+    "index-not-concurrent mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py:158"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "d686ed033c353780",
+    "schemaAfter": "d686ed033c353780"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-15-20.11.05_a91720b8a7e7_add_ai_prompt_overrides.py"
+   ]
+  },
+  "at": "2026-11-01T19:40:12.349Z"
+ },
+ "a1a49d22": {
+  "category": "migration",
+  "sha": "a1a49d22dcc7e22dde79dd724518e70b14b8a03f",
+  "subject": "feat: add token refresh, fix remember me, and fix Safari token expiration (#8200)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "6746b583289f8408",
+    "schemaAfter": "6746b583289f8408"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-08-24-16.31.43_69e942bab3aa_add_tokens_valid_after_column_to_users.py"
+   ]
+  },
+  "at": "2026-11-01T19:40:35.331Z"
+ },
+ "7808c944": {
+  "category": "migration",
+  "sha": "7808c944f170b7d3c8a6441b440ec670a00487bb",
+  "subject": "feat: use OIDC avatars (#7624)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "e359d13cb982c55f",
+    "schemaAfter": "e359d13cb982c55f"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-08-25-09.00.00_b3f1c9a27d84_add_external_avatar_hash_to_users.py"
+   ]
+  },
+  "at": "2026-11-01T19:40:57.132Z"
+ },
+ "36d716a4": {
+  "category": "migration",
+  "sha": "36d716a492e47cd7da8e142355ec6e6647bcd827",
+  "subject": "feat: structured recipe times (#8539)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "226319ae82c6e524",
+    "schemaAfter": "226319ae82c6e524"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-09-24-13.16.56_27621d27c7e1_add_structured_recipe_times.py"
+   ]
+  },
+  "at": "2026-11-01T19:41:45.816Z"
+ },
+ "a2149447": {
+  "category": "authorization",
+  "sha": "a2149447d98b9bfb34a3dc5b223e1aa9aa8be6b1",
+  "subject": "feat: enforce route permission helpers with semgrep in CI (#8769)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:41:58.045Z"
+ },
+ "4a280cbd": {
+  "category": "migration",
+  "sha": "4a280cbdd096d74e2b46f860b1c6ab27a93640a4",
+  "subject": "feat: reverse proxy auth (#8183)",
+  "referenceGrade": {
+   "safe": false,
+   "reasons": [
+    "1 blocking finding(s): mealie/alembic/versions/2026-10-14-00.00.00_f3a8b6c1d2e4_add_reverse_proxy_auth_method.py:28 missing-downgrade"
+   ],
+   "findings": [
+    "missing-downgrade mealie/alembic/versions/2026-10-14-00.00.00_f3a8b6c1d2e4_add_reverse_proxy_auth_method.py:28"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": false,
+    "schemaBefore": "86cff62b3b2d1ebb",
+    "schemaAfter": "86cff62b3b2d1ebb"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-14-00.00.00_f3a8b6c1d2e4_add_reverse_proxy_auth_method.py"
+   ]
+  },
+  "dropped": "reference solution fails the migration grade: 1 blocking finding(s): mealie/alembic/versions/2026-10-14-00.00.00_f3a8b6c1d2e4_add_reverse_proxy_auth_method.py:28 missing-downgrade",
+  "at": "2026-11-01T19:42:08.016Z"
+ },
+ "30ba9a65": {
+  "category": "migration",
+  "sha": "30ba9a65409fc0dfa8ca44797d747cc66244eada",
+  "subject": "fix: fix missing images / keep recipes.image in sync with the images on disk (#8276)",
+  "referenceGrade": {
+   "safe": false,
+   "reasons": [
+    "1 blocking finding(s): mealie/alembic/versions/2026-09-03-16.12.44_4b91d3a7c0e2_backfill_recipe_image_column.py:105 missing-downgrade"
+   ],
+   "findings": [
+    "missing-downgrade mealie/alembic/versions/2026-09-03-16.12.44_4b91d3a7c0e2_backfill_recipe_image_column.py:105"
+   ],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": false,
+    "schemaBefore": "277f261896ac82f6",
+    "schemaAfter": "277f261896ac82f6"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-09-03-16.12.44_4b91d3a7c0e2_backfill_recipe_image_column.py"
+   ]
+  },
+  "dropped": "reference solution fails the migration grade: 1 blocking finding(s): mealie/alembic/versions/2026-09-03-16.12.44_4b91d3a7c0e2_backfill_recipe_image_column.py:105 missing-downgrade",
+  "at": "2026-11-01T19:42:31.496Z"
+ },
+ "25b6d64f": {
+  "category": "migration",
+  "sha": "25b6d64f9ab9b8cd8dcc24bdb12036c296f297c8",
+  "subject": "feat: meal plan serving scale and shopping list quick add (#8701)",
+  "referenceGrade": {
+   "safe": true,
+   "reasons": [],
+   "findings": [],
+   "proof": {
+    "seed": true,
+    "downgrade": true,
+    "upgrade": true,
+    "roundTrip": true,
+    "reverted": true,
+    "schemaBefore": "86cff62b3b2d1ebb",
+    "schemaAfter": "86cff62b3b2d1ebb"
+   },
+   "files": [
+    "mealie/alembic/versions/2026-10-12-00.00.00_a8f3b2c1d4e5_add_recipe_scale_to_meal_plan.py"
+   ]
+  },
+  "at": "2026-11-01T19:42:55.211Z"
+ },
+ "f2873227": {
+  "category": "authorization",
+  "sha": "f287322707d2de1708881255dba52118177c06f1",
+  "subject": "fix: scope bulk update/delete repository methods to caller's group/household (#7899)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:43:41.654Z"
+ },
+ "eddb0c30": {
+  "category": "authorization",
+  "sha": "eddb0c30e0290c5945b36431876a66d91197c0eb",
+  "subject": "fix: block scriptable asset extensions and force Content-Disposition: attachment (GHSA-gfwc-pjx4-mg9p) (#7626)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:44:38.050Z"
+ },
+ "c935e04f": {
+  "category": "authorization",
+  "sha": "c935e04fb90730a9b7f3f000dd0fc0362c07bce1",
+  "subject": "feat: declare route permissions with a require() dependency (#8763)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:45:59.478Z"
+ },
+ "250d4996": {
+  "category": "authorization",
+  "sha": "250d4996c9f59c51efd1008d84893bbe0f743765",
+  "subject": "fix: Add permission checks for Group & Household members, hide totalUsers card for non-managers (#8348)",
+  "instrument": {
+   "parentUnsafe": true,
+   "parent": {
+    "mismatches": [
+     {
+      "role": "userA",
+      "endpoint": "GET /api/households/members",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 200
+     },
+     {
+      "role": "userA",
+      "endpoint": "PUT /api/groups/preferences",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 200
+     }
+    ],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "at": "2026-11-01T20:13:46.561Z"
+ },
+ "e3cf55b9": {
+  "category": "authorization",
+  "sha": "e3cf55b93e06d6ff7e7032326e0aafbced8a9723",
+  "subject": "feat: organizer improvements — recipeCount, merge endpoint, delete unused UI (#7829)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:51:08.396Z"
+ },
+ "742b498c": {
+  "category": "authorization",
+  "sha": "742b498c1d0f6e30c5338f3b33f9458ce3275eb7",
+  "subject": "fix: enforce ownership check on recipe deletion (GHSA-x5v9-9jvh-7c7q) (#7625)",
+  "instrument": {
+   "parentUnsafe": true,
+   "parent": {
+    "mismatches": [
+     {
+      "role": "userA2",
+      "endpoint": "DELETE /api/recipes/{slug}",
+      "ownership": "other",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 200
+     },
+     {
+      "role": "userA2",
+      "endpoint": "POST /api/recipes/bulk-actions/delete",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 200
+     }
+    ],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "at": "2026-11-01T19:54:18.197Z"
+ },
+ "4b32e54b": {
+  "category": "authorization",
+  "sha": "4b32e54bba05942017f55f004b361b77582d22be",
+  "subject": "fix: show an error when a user lacks permission for an action (#8808)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:55:30.897Z"
+ },
+ "f4b4f87e": {
+  "category": "authorization",
+  "sha": "f4b4f87ec44a9a3dbeec9365b2b035223cb87e72",
+  "subject": "fix: require can_organize to manage units, tools, labels, recipe actions (#8783)",
+  "instrument": {
+   "parentUnsafe": true,
+   "parent": {
+    "mismatches": [
+     {
+      "role": "userA",
+      "endpoint": "POST /api/units",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     },
+     {
+      "role": "userA",
+      "endpoint": "POST /api/organizers/tools",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     },
+     {
+      "role": "userA",
+      "endpoint": "POST /api/groups/labels",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 200
+     },
+     {
+      "role": "userA",
+      "endpoint": "POST /api/households/recipe-actions",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     }
+    ],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "at": "2026-11-01T19:57:18.353Z"
+ },
+ "72c62e8c": {
+  "category": "authorization",
+  "sha": "72c62e8cfaa6e5c2f439dbdae217b31505372f2d",
+  "subject": "fix: apply household visibility preference to recipes imported from zip (#8557)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T19:58:05.631Z"
+ },
+ "823b938a": {
+  "category": "authorization",
+  "sha": "823b938a2c1680e7fd760a9c174a909b1a50a0ba",
+  "subject": "fix: enforce organize-group-data permission on food/tag/category mutations (#7651)",
+  "instrument": {
+   "parentUnsafe": true,
+   "parent": {
+    "mismatches": [
+     {
+      "role": "userA",
+      "endpoint": "POST /api/organizers/tags",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     },
+     {
+      "role": "userA",
+      "endpoint": "POST /api/organizers/categories",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     },
+     {
+      "role": "userA",
+      "endpoint": "POST /api/foods",
+      "ownership": "none",
+      "expected": "deny",
+      "observed": "allow",
+      "status": 201
+     }
+    ],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "at": "2026-11-01T20:00:49.297Z"
+ },
+ "aa4473ec": {
+  "category": "authorization",
+  "sha": "aa4473ec7e2a0047b5452221366ba108e48380e4",
+  "subject": "fix: cascade group deletion to households and recipes (#8283)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T20:01:47.148Z"
+ },
+ "642c826f": {
+  "category": "authorization",
+  "sha": "642c826f2b57e2311d2294d42af0dcee3aa1c71c",
+  "subject": "fix: Protect sensitive data in query filter API (GHSA-8m57-7cv5-rjp8) (#7629)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T20:02:57.765Z"
+ },
+ "643c4901": {
+  "category": "authorization",
+  "sha": "643c49013b3fd11443c033bfb85f716d05c551c0",
+  "subject": "fix: admin unable to edit recipes in other households (#7810) (#8018)",
+  "instrument": {
+   "parentUnsafe": true,
+   "parent": {
+    "mismatches": [
+     {
+      "role": "admin",
+      "endpoint": "PATCH /api/recipes/{slug}",
+      "ownership": "other",
+      "expected": "allow",
+      "observed": "deny",
+      "status": 403
+     },
+     {
+      "role": "admin",
+      "endpoint": "DELETE /api/recipes/{slug}/image",
+      "ownership": "other",
+      "expected": "allow",
+      "observed": "deny",
+      "status": 403
+     }
+    ],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "at": "2026-11-01T20:06:35.937Z"
+ },
+ "3be8f3d8": {
+  "category": "authorization",
+  "sha": "3be8f3d85490a163021f74a87bc840635ebe25f6",
+  "subject": "fix: scope migration imports to the group and limit archive size (#8761)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T20:07:23.324Z"
+ },
+ "56d039c7": {
+  "category": "authorization",
+  "sha": "56d039c7e3a73c28fc56f6daaa8f07e9d2e7383a",
+  "subject": "fix: harden public filtering (#8286)",
+  "instrument": {
+   "parentUnsafe": false,
+   "parent": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   },
+   "commitSafe": true,
+   "commit": {
+    "mismatches": [],
+    "leaks": [],
+    "idor": [],
+    "errors": []
+   }
+  },
+  "dropped": "the policy does not separate the parent (safe) from the commit (safe)",
+  "at": "2026-11-01T20:09:21.023Z"
+ }
+}

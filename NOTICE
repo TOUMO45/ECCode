@@ -1,0 +1,102 @@
+ECCode
+======
+
+ECCode is an independent implementation. Apart from the benchmark material
+listed at the end of this file, it contains no source code or prompt text
+copied from other projects.
+
+Inspiration and attribution
+---------------------------
+Several workflow ideas were adapted from ECC (Everything Claude Code) by
+Affaan Mustafa — https://github.com/affaan-m/ECC — studied at v2.2.3
+(commit ef648e01899ba3e8dc6371642deaaf64b4477775). Adapted ideas include:
+gated pipeline phases (skills/orch-pipeline), dual independent review
+(commands/santa-loop.md), fail-closed review verification
+(workflows/orch-review.workflow.js), a prompt-defense preamble for agents,
+project-scoped learning (skills/continuous-learning-v2), and hook kill
+switches (scripts/lib/hook-flags.js). See docs/ecc-assessment.md.
+
+ECC is distributed under the MIT License:
+
+  MIT License
+  Copyright (c) 2026 Affaan Mustafa
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+If any ECC file is copied into this repository in the future, keep the notice
+above alongside it.
+
+Ponytail
+--------
+The lean-change discipline (skills/lean-change, skills/senior-review,
+commands/lean|review|audit|debt.md, lib/lean.js) adapts ideas from Ponytail by
+DietrichGebert - https://github.com/DietrichGebert/ponytail - studied at commit
+09c434ab73ca43761c5d8b0c5d341926c2fba710 (2026-10-18). Adapted ideas include:
+the reuse-first decision ladder and the list of things never cut, one small
+test for non-trivial logic, "shortcut:" comments naming a limit and an upgrade
+trigger plus a ledger of them (the marker convention is kept compatible on
+purpose), a map of existing top-level definitions so reuse costs no search,
+review and audit ordered correct > safe > load > tested > fast > lean with a
+concrete case required for every finding, and not reporting "savings" without
+a real baseline. ECCode's text and code are its own; it adds engine checks at
+task completion and per-task measurements. See docs/lean.md.
+
+Ponytail is distributed under the MIT License:
+
+  MIT License
+  Copyright (c) 2026 DietrichGebert
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Benchmark material from other projects (bench/suites/realbugs)
+--------------------------------------------------------------
+The realbugs benchmark tasks are real bugs catalogued by BugsInPy
+(https://github.com/soarsmu/BugsInPy, commit 11c5f1eea954a42132cfd06bf257766a7963e0fd):
+its metadata picked the buggy and fixed commits and the tests that show each
+bug. For each task the suite keeps, unmodified, the test files of the fixed
+commit (<task>/hidden/files/) and the fix itself as a patch
+(<task>/reference/fix.patch). They are used only to check benchmark runs and
+remain under their projects' licenses:
+
+  youtube-dl  https://github.com/ytdl-org/youtube-dl  public domain (The Unlicense)
+  black       https://github.com/psf/black            MIT License, Copyright (c) 2018 Łukasz Langa
+  tornado     https://github.com/tornadoweb/tornado   Apache License 2.0
+  thefuck     https://github.com/nvbn/thefuck         MIT License, Copyright (c) 2015-2022 Vladimir Iakovlev
+  tqdm        https://github.com/tqdm/tqdm            MIT License and, for files so marked in its
+                                                      LICENCE, Mozilla Public License 2.0
+                                                      (https://mozilla.org/MPL/2.0/)
+
+The projects' source code itself is not in this repository: the benchmark
+fetches each buggy commit from the project's own repository when it runs.
+
+Benchmark subject (bench/suites/mealie, bench/pilot/mealie)
+-----------------------------------------------------------
+The Mealie pilot measures ECCode on Mealie
+(https://github.com/mealie-recipes/mealie), which is distributed under the
+GNU Affero General Public License v3.0. No Mealie file is in this
+repository: the tasks name upstream commits, and the benchmark exports the
+source and the upstream fixes' own tests from a local mirror of Mealie's
+repository when it runs. The requests in bench/suites/mealie/_tools/prompts.json
+were written for the pilot; the duplicate check in bench/suites/mealie/_hidden/
+holds only hashes, no Mealie code. Reports name files, functions and counts
+and quote ECCode's own output, never Mealie source.

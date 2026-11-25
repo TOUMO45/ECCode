@@ -1,0 +1,74 @@
+name: check
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 20, 22]
+        include:
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # audit --against needs the base branch's history
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # One job runs every runtime tracer for real (Ruby, PHP, Java, Kotlin):
+      # with ECCODE_REQUIRE_TRACERS=1 a missing interpreter fails the tests
+      # instead of skipping them, so "tested" cannot silently mean "skipped".
+      - name: install Kotlin, pytest, ruff, TypeScript, codebase-memory-mcp and the realbugs environments (no skipped checks)
+        if: runner.os == 'Linux' && matrix.node == 22
+        run: |
+          curl -sSL -o /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlin.zip -d /tmp
+          echo "ECCODE_KOTLINC=/tmp/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
+          echo "ECCODE_REQUIRE_TRACERS=1" >> "$GITHUB_ENV"
+          pipx install pytest  # the stack-pack pytest check runs for real here too
+          pipx install ruff==0.16.9  # eccode bugs runs installed analyzers; their test needs ruff and go here
+          npm install -g typescript@6.0.2  # eccode mutate syntax-checks TS mutants with the project's compiler
+          # codebase-memory-mcp, pinned by version and SHA-256, for impact --calls.
+          curl -sSL -o /tmp/cbm.tar.gz https://github.com/DeusData/codebase-memory-mcp/releases/download/v0.12.1/codebase-memory-mcp-linux-amd64-portable.tar.gz
+          echo "8c3d0341064301e78ecc84cf7348d4e2c6562a0f57448243ea560aaa34de36c1  /tmp/cbm.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/cbm && tar -xzf /tmp/cbm.tar.gz -C /tmp/cbm
+          echo "ECCODE_CBM=/tmp/cbm/codebase-memory-mcp" >> "$GITHUB_ENV"
+          # The realbugs benchmark: its Python 3.8 environments, so the live
+          # validation of all twenty real-bug tasks runs here instead of skipping.
+          pipx install uv==0.11.32
+          ECCODE_REALBUGS_VENVS=/tmp/realbugs-venvs sh bench/suites/realbugs/_tools/setup.sh
+          echo "ECCODE_REALBUGS_VENVS=/tmp/realbugs-venvs" >> "$GITHUB_ENV"
+          echo "ECCODE_REALBUGS_VALIDATE=1" >> "$GITHUB_ENV"
+          # The Phase 2 fixtures (a FastAPI service for the Debugging Lab and the
+          # behavior diff): their interpreter, so those tests run instead of skipping.
+          uv venv /tmp/phase2-venv --python 3.12
+          uv pip install --python /tmp/phase2-venv/bin/python pytest==9.2.0 coverage==7.17.0 hypothesis==6.170.13 fastapi==0.162.0 httpx==0.28.1
+          echo "ECCODE_PYTHON=/tmp/phase2-venv/bin/python" >> "$GITHUB_ENV"
+          echo "ECCODE_REQUIRE_PHASE2=1" >> "$GITHUB_ENV"
+      # Static validation of agents/skills/commands/hooks, then the test suite.
+      - run: npm run check
+      # The record anchor: history committed on the base branch must still be
+      # present unchanged. On a protected branch this moves tamper detection
+      # outside any agent's reach.
+      - name: audit record against the base branch
+        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          node bin/eccode.js audit --against "origin/${{ github.base_ref }}"
+      - name: audit example records
+        if: runner.os == 'Linux'
+        run: |
+          node bin/eccode.js audit --root examples/triage-desk
+          node bin/eccode.js audit --root examples/learning-cycle/legacy-project

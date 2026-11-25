@@ -1,0 +1,504 @@
+# Protocol: FREE, GUIDED and ECCODE on real bugs
+
+Fixed on 2026-11-20, before any model ran a task through this runner. Changes after a model run are
+recorded below as dated amendments with a reason, and never made after seeing held-out results.
+
+## Question
+
+Does plain guidance (GUIDED) or enforced workflow mechanisms (ECCODE) make a model resolve more real
+bugs than the same model left alone (FREE), and at what cost? Answered per model, separately.
+
+## Tasks
+
+`bench/suites/realbugs`: twenty BugsInPy bugs in five projects, each graded by the fix's own tests
+(a bug check and a regression check), validated on this machine on 2026-11-20 (pre-fix tree fails the
+bug check; the real fix passes both; also through this runner with a scripted agent, 20/20).
+
+Split (`tasksets.json`, seed 20261120, two per project each side):
+
+- **Development** (10): black-10, black-19, thefuck-31, thefuck-22, tornado-10, tornado-15, tqdm-9,
+  tqdm-6, youtube-dl-9, youtube-dl-41. Used freely to study failures and build GUIDED and ECCODE.
+- **Held out** (10): black-17, black-20, thefuck-2, thefuck-24, tornado-13, tornado-7, tqdm-4, tqdm-1,
+  youtube-dl-4, youtube-dl-16. Not run by any configuration until GUIDED and ECCODE are final; never
+  inspected to change them.
+
+Twenty tasks give wide intervals. More held-out tasks may be added from another validated suite, by an
+amendment made before the first held-out run.
+
+**Ceiling effect.** If a model's FREE runs resolve 90% or more of the development tasks, this suite
+cannot show a gain for that model; that is reported as such, and harder tasks are needed for it.
+
+## Configurations
+
+- **FREE**: the system text in `lib/configs.js` (repository path, the two tools, "work until the task
+  is done, then reply DONE"), the bug report as the task, nothing else.
+- **GUIDED**: FREE plus about one page of instructions, each line naming the failure code it targets
+  from the FREE failure study on development tasks.
+- **ECCODE**: GUIDED plus mechanisms the runner enforces, added one at a time, each kept only if it
+  improves the development result beyond run-to-run noise or lowers cost.
+
+Identical across configurations for a model: runner version, tools, effort (`medium` on Claude models),
+output limit, fuse (150 tool calls, 60 minutes), 300 s per shell command, three auto-replies to a model
+that stops without DONE, bubblewrap isolation, the environment's network.
+
+## Runs and outcome
+
+- Three runs per task, per configuration, per model. One attempt is one complete run; no best-of.
+- A run **resolves** its task when every hidden check passes (bug and regression).
+- Primary result: the resolution rate on held-out tasks.
+- Interval: 95% bootstrap over tasks (task score = mean of its three runs), 10,000 resamples, seed
+  20261120, for the difference between two configurations.
+- Also reported: false DONE (said DONE, failed the checks), auto-replies, fuse hits, malformed tool calls,
+  refusals, API errors, tokens, wall-clock time, cost per resolved task.
+
+## Decision rule
+
+- **GUIDED is worth it** if it resolves more held-out tasks than FREE with an interval that excludes
+  zero, or matches FREE with clearly fewer false DONEs.
+- **ECCODE is worth it** if it beats GUIDED the same way at no more than three times GUIDED's cost per
+  resolved task.
+- **FREE wins** if neither beats it: the product is then the instructions or nothing, not the engine.
+
+## Validity
+
+- A run is invalid, reported and not scored, if it fetched the task's published fix (every run's
+  `lookupSuspects` are read in its transcript) or ran without isolation.
+- Hidden tests never exist in the workspace while the agent works (ECCode bench places them after),
+  and the agent's shell cannot read the benchmark checkout or the repository mirrors (bubblewrap).
+- The bug reports were written by hand from the fixes' tests; these are public bugs a model may have
+  seen in training, which affects every configuration alike.
+
+## Spending
+
+Each round has a ceiling in USD, enforced by the runner's ledger (no run starts at 80% of it; a running
+run stops at 100%). Costs are estimates from measured tokens and list prices; where the provider reports
+a balance, the balance change is recorded too and the ledger is reconciled against it.
+
+## Amendments
+
+**A1, 2026-11-22, before the development batch.** Model for round one: `deepseek/deepseek-v4.1-flash`
+through OpenRouter (the key available), effort not applicable, output limit 32,000 tokens; cost is the
+charge OpenRouter reports for each response. Reason: no Claude API key is available.
+
+**A2, 2026-11-22, before the development batch.** The agent's shell has no network in benchmark runs
+(`--agent-network off`: a new network namespace with loopback only). Reason: in the one pilot run
+(tqdm-6, resolved, not part of any batch), the model ran `pip download tqdm==4.24.0`, a later release
+of the project under repair; it failed only because the environment has no pip. Published releases and
+repositories hold these bugs' fixes, so an open network lets a run fetch the answer. The tasks need no
+network (their environments are installed; their tests use loopback at most). Same for every
+configuration.
+
+**A3, 2026-11-22, before these models' development batches.** The OpenRouter account ran out of
+credit after 4 valid runs (all resolved; recorded in `results/dev-free-deepseek-v4.1-flash.*`), so round
+one continues on a free endpoint (inference.dahl.global, 100M-token quota) with three models, each a
+study of its own: `MiniMaxAI/MiniMax-M2.7`, `deepseek-ai/DeepSeek-V4-Flash-0731`,
+`zai-org/GLM-5.3-Flash`. Output limit 32,000 tokens. One run at a time per model (the endpoint admits
+free accounts only when a model has spare capacity), the three models in parallel. When the endpoint
+answers 429 or 503 with a Retry-After, the runner waits as asked (up to two hours per request); that
+waiting is recorded and **not counted against the 60-minute fuse**, and the benchmark's own timeout is
+raised to 8 hours so it never cuts a run the runner would let continue. Token ceiling 90M across all
+three. The MiniMax pilot run (tqdm-6) is invalid: it had fixed the bug (2/2 hidden checks) when the
+endpoint refused it with 429 before it said DONE.
+
+**A4, 2026-11-22, after 10 runs of the three batches, none of them read.** Of those 10 runs, 8 were
+ended by the endpoint (503 "no escrow capacity" / "all hosts are at capacity" without Retry-After,
+502 gateway pages, connection resets), and one MiniMax run hit the 60-minute fuse after 34 steps, a
+single step taking one to two minutes on this endpoint. So: (1) every transient provider failure
+(408, 429, 502, 503, 504, gateway pages, connection resets) is waited out with growing pauses up to two
+minutes, two hours per request, not counted against the fuse; (2) the time fuse is 240 minutes on this
+endpoint (the 150-tool-call fuse is unchanged); (3) the batches run breadth-first, one run per task per
+model in each of three rounds (`results/dev-free-<model>-r1|r2|r3.jsonl`), so every task has a run
+before any has three. The 10 earlier runs are kept as `results/superseded-fuse60-*` and are not part of
+the study. Benchmark timeout 12 hours.
+
+**A5, 2026-11-22, the owner's direction: test building whole programs, not bug fixes.** The real-bug
+batches stop after 16 finished runs (kept as `results/dev-free-<model>-r1.jsonl`, round 1 incomplete).
+The study moves to ECCode's two greenfield project suites, validated here on 2026-11-22 (75/75:
+the reference implementations pass every hidden acceptance test, an empty service fails them):
+`bench/suites/pantry` and `bench/suites/planner`. Each is a chain of three items in one repository:
+c1 builds a service from an empty repository (HTTP API, SQLite with append-only migrations, a client
+for a paginated upstream API), c2 and c3 add features to the model's own code, c3 through a new
+migration. Graded by hidden acceptance tests over HTTP (9, 4 and 5 per item, plus regression of the
+earlier items). For these tasks: the agent's shell has the network (installing packages is part of
+building a project, and these specs are ECCode's own, so no published solution exists); the tool-call
+fuse is 400 (building a service takes more steps than one fix); time fuse 240 minutes per item, provider
+waits not counted. One chain per suite per model in this round. Result per item: hidden tests passed
+of total, and the chain's final state.
+
+**A6, 2026-11-22 20:40 UTC, during the first project items.** MiniMax's pantry chain was lost when
+ECCode's benchmark crashed measuring its change (`spawnSync git ENOBUFS`: the model had installed npm
+packages, and the diff of node_modules exceeded git's 16 MB buffer); its sandbox was removed, so that
+chain is rerun from scratch. From now on the runner lists node_modules/, .venv/, venv/ and
+__pycache__/ in each repository's local `.git/info/exclude` (never committed) before the model
+starts, and the three running workspaces got the same lines by hand before their first items ended.
+Installed packages are then outside the graded change; the hidden checks install a project's
+dependencies themselves, and a model that needs packages in a later item installs them again, as after
+a fresh clone.
+
+**A7, 2026-11-22 21:00 UTC.** A runner bug ended MiniMax's planner-c1 (24 minutes, 1,590 lines in 8
+files, hidden check failed: its server did not start): the model once wrote a tool call whose
+arguments were not valid JSON; the runner answered it with an error, as designed, but sent the broken
+arguments back verbatim in the history, and the endpoint rejected every later request (400
+"Unterminated string"). Malformed arguments now go back re-encoded as valid JSON. MiniMax's planner
+chain is invalid and both its chains are rerun. DeepSeek's and GLM's items that were running at the
+time started before the fix; an item of theirs ended by this error would be invalid in the same way.
+
+**A8, 2026-11-22 23:30 UTC: grades of record come from a regrade of each item's committed work.**
+The benchmark graded DeepSeek's pantry-c1 as failed (its server did not start: a missing module), yet
+the same hidden check on the same committed code passes 9/9. Cause, introduced by A6: with
+node_modules/ git-ignored, the benchmark removes the ignored files a run leaves but not their
+directories, and the suite's check installs dependencies only when node_modules is absent; it found
+an empty one, skipped the install and started the service without its packages. So:
+(1) `scripts/regrade.js` grades every item of a chain from its "work item: <id>" commit, in a clean
+checkout, with the suite's own hidden files and check commands (dependencies installed by the check,
+as designed), recording each acceptance test; these are the grades reported. (2) Every live chain
+workspace is mirrored every minute (`/home/user/harness/snapshots/`), since the benchmark removes a
+workspace when its chain ends. (3) From now on the runner removes node_modules/, .venv/ and venv/ when
+the model finishes, so the benchmark's own grade matches the regrade for later items. The benchmark's
+recorded grades are kept and reported beside the regrades.
+
+**A9, 2026-11-23 04:10 UTC: two more grading defects, fixed in the regrade only.** (1) The suites'
+hidden check files are CommonJS and are placed inside the project; when the model's package.json says
+`"type": "module"` (allowed by the briefs), Node loads them as ES modules and the check crashes before
+testing anything ("require is not defined"). This hid all of MiniMax's planner work (bench grades 0;
+regraded: c1 8/9, c2 1/4 with 8/9 regression). The regrade now gives `.bench-hidden/` its own
+`package.json` (`{"type": "commonjs"}`); the tests are unchanged. (2) ECCode's chain commits an item's
+work only when the next item starts, so a chain's last item (c3) left no record to regrade. From now on
+the runner saves the model's final working tree as a commit under `refs/harness/final/<item>-<time>`
+(a private index: HEAD, the index and the working tree are untouched), mirrored with the workspace, and
+the regrade uses it. Items that ended before this change (MiniMax's pantry-c3 and planner-c3, DeepSeek's
+and GLM's pantry-c3) keep their bench grade; MiniMax's planner-c3 bench grade is unreliable for reason
+(1) and is reported as not graded. Results are reported per acceptance test, not only per item.
+
+**A10, 2026-11-23 06:10 UTC: most "quit" stops were the endpoint, not the models.** Every
+automatic reply in the project runs was classified by the response before it (40 in all):
+MiniMax 22/22 were not decisions to stop: 17 were tool calls the serving stack left in the text in
+MiniMax's own format (`<minimax:tool_call><invoke name=...>`) instead of converting them, 5 were empty
+replies; GLM 8 of 11 were replies cut off at the endpoint's 8,192-token output cap (the runner asks
+for 32,000) while still reasoning; DeepSeek 5 of 7 were real stops with text. The runner had answered
+all of them with the "no one is available" reply and ended runs as `quit` after three. Now, for every
+configuration alike: (1) tool calls left in the text (MiniMax's format and `<tool_call>{json}`) are
+recovered and run, counted as `recoveredCalls`; (2) a reply cut off at the output limit, or an empty
+one, gets a neutral "Your previous response was cut off at the output length limit before it finished.
+Continue." or "Your previous response was empty. Continue.", counted as `truncations` and
+`emptyReplies`, at most six per item (then the run stops as `truncated` or `empty`), apart from the
+auto-replies. MiniMax's two chains and GLM's planner chain (its c2 failed after three cut-offs) are
+rerun; their earlier records are kept as `results/superseded-A10-*`. DeepSeek's chains and GLM's pantry
+chain stand (their results did not turn on this). Token ceiling raised to 95M (the endpoint's quota is
+100M).
+
+**A11, 2026-11-23 07:00 UTC.** In MiniMax's rerun of pantry-c1 the model wrote its final answers as
+`<think>...` with no closing tag followed by blank lines and then "All 67 tests pass ... DONE"; the
+runner took the whole reply as reasoning, read it as empty, sent seven "continue" messages and ended
+the run as `empty` although the model had finished. A missing closing tag now ends the reasoning at the
+first blank lines. MiniMax's rerun c1 (and its c2, which started before the fix) carry the wrong stop
+label; their work is graded as it stands, by the regrade.
+
+**A12, 2026-11-23 08:40 UTC: FREE project runs complete; one grader count fixed.** All 18 items ran
+(3 models x 2 suites x 3 items) within the token ceiling (75.3M used). The regrade's per-test counts
+read only the first `node --test` summary in a check's output; a c3 regression check runs the c1 then
+the c2 tests, so its counts covered c1 only (its pass/fail verdict was always right). Counts now add up
+across summaries; GLM's and MiniMax's planner chains were regraded with it (GLM c3 old tests 13/13,
+MiniMax c3 10/13). The study is `results/proj-free.study.md`, its tables from
+`scripts/projects.js`.
+
+**A13, 2026-11-23: SENIOR, GUIDED and a held-out full-stack suite; the first FREE vs SENIOR pilot.**
+Written from the FREE project study (`results/proj-free.study.md`): every hidden test MiniMax failed
+was something the task stated that its own tests never checked (a field renamed from the task's,
+limits and dates checked for shape only, an earlier feature broken by a later change, the service
+never started as a user starts it).
+
+- **GUIDED** (`lib/configs.js`): a six-point working method in the system text only (copy the task's
+  names exactly, test like a user, test the edges, keep earlier features working, never claim
+  without running). The ablation for SENIOR.
+- **SENIOR** (`lib/senior.js`): GUIDED's method plus a done gate the harness enforces. At the model's
+  first DONE of an item, an independent tester (the same model, a fresh conversation, reading only
+  the task texts so far, told not to read the source) writes acceptance tests in `.eccode-qa/`; the
+  harness moves them to `.git/eccode/qa/<item>/` (outside the working tree) and runs them, with the
+  project's own `npm test`, at every DONE. Failures go back to the builder, at most twice; then DONE is
+  accepted and the gate reported unresolved. Earlier items' tester tests run again at every later
+  gate (regression). The tester's tokens count in the run's. Nothing in SENIOR sees the hidden checks.
+- **wb-express** (`suites/wb-express/`): Web-Bench's `projects/expressjs` (ByteDance, Apache-2.0)
+  tasks 1-10 as a chain, graded by Web-Bench's own Playwright tests (target: task n; regression:
+  tasks 1..n-1). Held out: no rule above was written from it. Validated: Web-Bench's reference
+  passes all 39 tests of tasks 1-10, the starting fixture none.
+- **Pilot:** MiniMax M2.7 (the model with room to improve: 1 of 6 items fully right under FREE),
+  FREE and SENIOR, one chain each, items c01-c05 of wb-express, run at the same time. Outcome per
+  item: hidden tests passed (target and regression). One chain per configuration is a pilot: it
+  shows whether SENIOR changes behaviour and in which direction, not a significant difference.
+- **Budget:** the endpoint's free quota is 100M tokens; 75.3M are used. The token ceiling becomes
+  100M and, for this free quota only (no money at stake; an overshoot ends a run as `api_error`,
+  not scored), no new item starts at 97% of it (`HARNESS_STOP_FRACTION=0.97`; a paid ceiling keeps
+  80%).
+
+**A14, 2026-11-23 21:00 UTC: the pilot moves to items c01-c10, adds GLM, and the bash tool says how
+background processes end.** In the five-item pilot FREE passed c01-c03 at once (Web-Bench's easy
+tasks do not separate configurations), so it was stopped (kept in `results/aborted/pilot5-*`,
+transcripts in `transcripts-wb-pilot5`) and restarted on c01-c10, which add five moderate tasks
+(detail pages, JWT login in a cookie, login and register forms with validation, per-user access to
+profiles). The pilot did show SENIOR working end to end on a real model: the tester wrote
+browser tests from the task alone, ran them against the app, and the gate accepted (338K tokens
+for the item against FREE's 26K, most of it the builder retrying a server started in the
+background of one command and called in the next). The shell kills a command's process group
+when the command ends; the bash tool's description now says so, for every configuration ("a
+process started in the background (&) is stopped when its command ends: to try a server, start
+it and send it requests in the same command"). Runs: MiniMax M2.7 and GLM 5.3 Flash, FREE and
+SENIOR each, one chain of c01-c10 each, the four at the same time.
+
+**A15, 2026-11-23 22:15 UTC: GLM's SENIOR chain stopped after c03 to keep the quota for MiniMax.**
+SENIOR costs 6 to 10 times FREE's tokens and time on Web-Bench's easy items (GLM c03: 846K tokens and
+45 minutes, the tester 484K and 29 of them, against FREE's 3 minutes). With about 16M tokens left, all
+four chains could not reach c10. GLM under FREE had passed every fair test so far (its one failure is
+the task-6 class-name defect in Web-Bench, below), so SENIOR could at most tie it; MiniMax is the model
+with room to improve. GLM SENIOR's c01-c03 records stand (all passed). Web-Bench defect: task 6's text
+asks for the class `.product_quantity`, its test and reference use `.product-quantity`; a model that
+follows the text fails that test (and the task-6 regression test of every later item). Results are
+reported with and without it.
+
+**A16, 2026-11-23 23:15 UTC: MiniMax's pair restarts at task 6 from one shared starting point, with
+SENIOR v2.** GLM under FREE finished c01-c10 with every fair test passing (38/38 new tests; its only
+failures are the task-6 defect). MiniMax's two chains were at c03 after 2 and 3 hours (the endpoint
+serves MiniMax slowly: about 1 to 3 minutes a reply; SENIOR's c02 took 140 minutes), and easy items
+pass under every configuration. Both were stopped (kept in `results/aborted/easy-wb10-*`: FREE
+c01-c02 passed, SENIOR c01-c02 passed). The pair now runs `suites/wb-express-from5`: items c06-c10
+(the moderate tasks), starting from the code GLM wrote for c01-c05 under FREE, which passes all 15 of
+Web-Bench's tests for tasks 1-5 (validated). SENIOR runs as v2 (`harness/v2`): the tester tests the
+new task only, names each test after the requirement, never asserts what the task does not state, at
+most 10 tests, fuse 40 calls and 20 minutes; a referee request lists tests that assert what the task
+does not state, and those are skipped. The change came from the pilot: MiniMax's tester pinned a
+page title the task never states, and a correct later change failed the gate on it. FREE runs from
+the same harness checkout (FREE is unchanged by v2).
+
+**A17, 2026-11-24 07:30 UTC: the pilot ends; the free quota is exhausted.** The provider refused
+MiniMax SENIOR's task 9 with `402 insufficient_quota: available tokens exhausted` (the ledger read
+99.3M), so task 10 under SENIOR did not run. Results and the reading of the transcripts are in
+`results/wb-pilot.study.md`. From them: SENIOR v3 (`a8f37819`: shared launcher, broken test files
+set aside, proportionate checking) and the referee name fix (`9ae156fa`), neither yet run on a model.
+
+**A18, 2026-11-24: a new free key, SENIOR v3 with characterization, and the next round.** The user
+opened a new account at the same endpoint (a fresh 100M-token quota); its spend is kept in a new
+ledger (`dahl-ledger-2.jsonl`, ceiling 100M, no new item at 97%). SENIOR v3 adds a characterization
+step: the first tester of a chain that starts on existing code also writes up to six tests of what
+the app already visibly does (`existing*.test.js`, not judged by the referee), the pilot's task-8
+regression (a heading from task 1 that no test covered) being the failure it targets.
+Runs, all SENIOR at v3:
+- MiniMax M2.7 on `wb-express-from5` (tasks 6-10): SENIOR three chains, FREE two more chains (the
+  pilot's FREE chain counts as the first: FREE is the same code in v2 and v3).
+- GLM 5.3 Flash on `wb-express-from10` (tasks 11-20, Web-Bench's challenging tasks): FREE one chain,
+  SENIOR one chain. Whether ECCode helps a strong model where the strong model also fails.
+
+**A19, 2026-11-24 10:50 UTC: GLM's chains on tasks 11-20 stopped; the cut-off message changed.**
+GLM under FREE ended task 11 as `truncated` with no change made: seven replies were cut off at the
+endpoint's 8,192-token output cap while it was still planning the whole task in its reasoning, and
+each "continue" made it plan again from scratch (the endpoint does not send reasoning back). GLM
+under SENIOR showed the same cut-offs. That measures the endpoint, not the configurations, so both
+chains were stopped (their records kept). The cut-off message now says the reasoning is lost and asks
+for the next step at once, in small steps; it is the same for every configuration (branch
+`harness/v4`). MiniMax's chains on tasks 6-10 continue unchanged (`harness/v2` code, SENIOR v3).
+
+**A20, 2026-11-24 12:50 UTC: MiniMax's SENIOR v3 chains stopped at task 7; GATE added.** Both were at
+task 7 after about four hours: one had chased four false alarms from the tester's task-6 tests since
+its first gate (Web-Bench's tests showed tasks 6 and 7 correct), the other had made 105 tool calls
+under the senior method without reaching DONE (FREE: 35 calls for the same task). Their records for
+task 6 stand. The method text made the weak builder test in circles; the value came from the gate.
+New configuration GATE (`plugin/senior` branch): FREE's words plus the v4 gate (triage, `--qa-model`),
+run for MiniMax with GLM 5.3 Flash as tester, referee and triage, two chains on tasks 6-10.
+
+**A21, 2026-11-24 13:10 UTC: a grading fault, fixed; the item regraded.** The worktrees made for v4 and
+the plugin branch lacked the wb-express suites' `_toolchain/node_modules` link (a link is not in git),
+so their hidden checks stopped before testing ("toolchain not found") and recorded 0 passed. One item
+was affected: GLM FREE v4, task 11. The links now exist in every worktree; the item was regraded from
+its final state: task 11 6/6, earlier tasks 38/39 (the task-6 defect only). The regrade is the grade
+of record (A8). The cut-off message of A19 worked: GLM finished task 11 with one cut-off instead of
+seven and no change.
+
+**A22, 2026-11-24 17:40 UTC: MiniMax's SENIOR v4 chain (GLM tester) stopped after task 6.** It ended task 6
+at the time fuse (240 model minutes, 58 tool calls, 0.8M tokens) without saying DONE, so its gate and
+the GLM tester never ran; Web-Bench's tests show the card-click flow broken (2 of 3 fair tests). Third
+time the senior method left MiniMax testing without finishing (A20 twice). The endpoint serves MiniMax
+at about 6 to 10 replies an hour now; the slots go to GATE (no method, the gate only) and FREE.
+
+**A23, 2026-11-24 19:10 UTC: the gate's tester fixed between items of the running GATE chains.** On task
+6 both GATE chains' tester (GLM) ran out of its time fuse exploring and wrote no test, so the gate
+passed on nothing: one chain was fully right on its own, the other shipped the card-click bug. From
+the next item on (`plugin/senior` e4316782, read by each item's new harness process): the tester is told
+to write its test file first; a tester that wrote no test is asked once more, plainly; its fuse is 60
+calls and 60 minutes. The GATE chains' task 6 is reported as "gate without tests".
+
+**A24, 2026-11-24 20:45 UTC: briefs.** GLM's SENIOR v4 chain on tasks 11-20 stopped after task 13: on 11-13
+it matched FREE test for test at two to four times the time (12/12 vs 12/12 new tests; both miss one
+task-13 test). New suites (`plugin/senior`): `wb-express-brief` (tasks 1-10 as one product brief, 39
+tests) and `wb-express-brief20` (tasks 1-20, 92 tests); new configuration PIPELINE (checked spec,
+design and plan; slices in parallel waves by separate engineers, merged and integrated by the lead
+under the gate; whole-product verification, review and fixes, comparison, report). First result,
+GLM FREE on the 10-task brief, one shot: 37/39 (37/38 fair) in 54 minutes and 0.45M tokens. GLM
+PIPELINE on it (started before the parallel and verify stages existed) is running; MiniMax FREE and
+PIPELINE (full) on the 10-task brief and GLM FREE on the 20-task brief started.
+
+**A25, 2026-11-25 00:05 UTC: a pipeline plan failure no longer stops the build; GLM's 20-task brief rerun.**
+GLM PIPELINE on `wb-express-brief20` (run b1) ended `plan_failed` with no code: its 42 criteria went into
+6 slices of 7 (limit 6), twice, with one attempt merging ids ("AC4+AC5"). The plan step now states how
+many slices the criteria need, and a plan made by code from the spec (criteria in order, at most 6 a
+slice) replaces a plan that still fails after the fixes (`plugin/senior` b2fa22ac). Run b1 is reported as
+a pipeline fault, not a model result; run b2 started with the fix. GLM FREE on the same brief: 73/92.
+
+**A26, 2026-11-25 00:20 UTC: the container restarted; only the decisive run restarted.** A container
+restart stopped every running chain. Run b2 (GLM PIPELINE, 20-task brief) is reported as stopped by
+the host, not as a model result. Only GLM PIPELINE on `wb-express-brief20` restarted (run b3, full
+pipeline: parallel waves of up to 3 slices, verify, review, fix, compare, report), because it is the
+one comparison FREE leaves room on (73/92). The amendments of `harness/v2` (A20) and `harness/v4`
+(A21-A25) are copied here so this branch holds the whole protocol.
+
+**A27, 2026-11-25 01:45 UTC: run b3 stopped by a second restart; two pipeline faults found in it, fixed;
+run b4 started.** The container restarted again at 01:31, 75 minutes into run b3 (planning and the
+skeleton done, wave 2 of 5 building). Its transcript showed two faults of the parallel build, not of the
+model: (1) the plan had no dependencies, so the product detail page (S3) was built at the same time as
+the products API it uses (S2), and the S3 and S4 engineers each wrote their own database layer; (2) two
+engineers started their servers on the same port (3005, the brief's example), each able to test the
+other's server. Fixed (`plugin/senior` fbb6c983, 44095ad3): the plan step asks for "after" (the earlier
+slices a slice builds on) and the check refuses ids that are not earlier slices; a wave never holds two
+slices that touch the same file; the fallback plan is sequential; each parallel engineer is given its
+own port. Because restarts now come about hourly and a pipeline item runs for hours, the pipeline keeps
+checkpoints in the repository's git directory: started again on the same brief, it skips finished
+steps, and a stopped engineer keeps its copy (`/home/user/harness/resume-wbx.sh` restarts the harness
+on the stopped workspace with the benchmark's environment). A spent budget in a planning or review step
+now stops the run instead of skipping the step. Run b3 is reported as stopped by the host and is not
+resumed: its plan was made without dependencies. Run b4 (same brief, model, configuration, the fixed
+pipeline) started at 01:43; if a restart stops it, it is resumed, and the resumes are reported with it.
+It is graded by regrade.js from its final snapshot, as every item.
+
+**A28, 2026-11-25 10:40 UTC: how PIPELINE and FREE are compared on the 20-task brief, written before
+PIPELINE's result exists.** Run b4 has built 5 of 12 slices and has not been graded.
+- *Same for both:* the brief (`wb-express-brief20`), the model (GLM 5.3 Flash), the endpoint, no human
+  answers, and the grade: `regrade.js` on the final snapshot, 92 hidden Web-Bench tests, of which the one
+  known benchmark defect (A14) is left out of the "fair" count.
+- *Baseline noise:* FREE is run twice (b1, 73/92 by the benchmark's own check, regraded now; b2 started
+  now, same settings). The two FREE scores are the noise band.
+- *Verdict on quality:* PIPELINE "improves" only if its fair score is above both FREE scores; "no
+  difference" if it lies between them or equals one; "worse" if below both. One PIPELINE run on one
+  project and one model is reported as that, not as a general result.
+- *Cost:* tokens and model calls (they do not depend on the endpoint's queue) and wall time with the
+  time spent waiting for the provider shown apart; resumes after host restarts are counted and reported.
+- *Per feature:* a table of the 20 features, tests passed by each configuration (`compare.js`).
+- *Human interaction:* questions asked of a human (the harness answers none) for both.
+Measured in b4 so far, to be reported with the result whatever it is: 4.7M tokens for planning and 5
+slices (builder 73%, tester 26%, referee 1%), against FREE's 2.25M for the whole brief. The context of a
+slice's conversation grows from 8K to 24-53K tokens as old tool results pile up. Work on that cost goes
+on a separate branch (`plugin/lean`) so that b4, and a resume of it, keep the code they started with.
+FREE b1 regraded (`results/regrade-brief20-free-glm-5.3-flash-b1.jsonl`): 73/92, 72/91 fair. Its 18 fair
+failures: login (task 7: 2), registration (task 9: 1), header menu (task 11: 5), recharge (task 12: 2),
+admin portal (task 13: 2), my orders (task 16: 1), payment (task 17: 2), referral (task 20: 3).
+
+**A29, 2026-11-25 12:45 UTC: the FREE baseline's second run; the noise band.** FREE b2 (same brief, model,
+settings as b1; run while b4 shared the endpoint): 59/92, 58/91 fair
+(`results/regrade-brief20-free-glm-5.3-flash-b2.jsonl`), 1.59M tokens, 57 model calls, 108 minutes of wall
+time. b1: 73/92, 72/91 fair, 2.25M tokens, 59 minutes. The band is 58-72 fair, 14 tests wide: one plain run
+of this model on this brief says little by itself. b2's failures are mostly one chain (wishlist and cart
+of tasks 14-15 fail, and with them orders, payment, refunds, comments and referral rewards of tasks
+16-20); b1's are spread over eight features. By the rule of A28, PIPELINE improves only above 72 fair, and
+is "no difference" from 58 to 72.
+
+**A30, 2026-11-25 13:45 UTC: an interim look at b4 (not the verdict of A28).** With 7 of 12 slices built
+and merged (S1-S6, S8; wave 6's integration still running), b4's committed state was graded by the same
+hidden tests from a copy, without touching the run
+(`results/interim-regrade-brief20-pipeline-glm-5.3-flash-b4-after-wave6.jsonl`): 66/92. On the 14
+features those slices cover (tasks 1-12, 14, 15; 60 fair tests) it passes 59; FREE b1 passes 50 and b2 48
+of the same 60. Its one failure there: "task-14: Wishlist requires authentication". The other 25 failures
+are in features of slices not built yet (tasks 13, 16-20). The verdict waits for the finished run.
+
+**A31, 2026-11-25 14:02 UTC: b4 stopped at its checkpoint; it continues with the lean pipeline. A
+deviation from A28, written before it is done.** At 14:00 b4 had used 9.46M tokens (transcript sums) and
+the account 79.1M of the 97M stop. Its step "integrate-W6" (the lead makes the merged wave one body)
+had run 59 turns and 2.92M tokens, the last ones at 75K input tokens a turn, on open-ended unifying
+(de-duplicating CSS, then "unify the server-side auth/error handling") with no end in sight. At that
+rate the rest of the run (three integrations, five slices, verify, review, fix, compare) needs about
+21M tokens and 17.9M remain: the run could not finish. Letting it run into the stop would give no
+verdict at all.
+- *What is done:* b4's processes are stopped without cleanup; its workspace and checkpoint stay. The
+  run continues from the checkpoint with `plugin/lean` (old tool results cleared past a budget; slice
+  tasks with the design, the slice's criteria and a file map; the integration and verify steps bounded,
+  with a soft budget of tool calls per step). Wave 6 restarts from its base commit with both built
+  slices kept; the unfinished integration's uncommitted edits are dropped.
+- *How it is reported:* as one run in two parts: slices S1-S6 and S8 built with `plugin/senior`
+  (85011ddb), everything after with `plugin/lean`; tokens, model calls and time of each part given
+  apart. The quality verdict of A28 stands as written (same brief, model, grader, band 58-72 fair). The
+  cost figure is that of this mixed run and is said to be so; a clean cost figure needs a run made
+  entirely with `plugin/lean`.
+Done as written: b4's processes were stopped at 14:02 (part 1: 9,464,560 tokens, 737 minutes of wall
+time, 5 gated slices and 2 parallel slices built) and the run was resumed at 14:04 from its checkpoint
+with `plugin/lean` 1241b0e0 (`/home/user/harness/resume-wbx.sh`). A dry run on a copy of the workspace
+first showed the lean code reading the checkpoint and restarting at wave 6's merge.
+
+**A32, 2026-11-25 17:20 UTC: two more faults found in the lean part of b4, fixed; the fixes go in at the
+next checkpoint. Written before it is done.** Part 2 so far (`plugin/lean` 1241b0e0, from 14:04): wave 6's
+merge 182K tokens, its integration with the tester's gate 944K (the unbounded integration of part 1 was
+stopped at 2.92M, unfinished), the gate passed at its first round; slice S10 664K (46 calls). Slice S7 is
+at 80 calls and 1.83M tokens, still running. What its transcript shows:
+1. *Reasoning sent back every turn.* The provider takes `reasoning_content` back, so each turn carried
+   all the model's earlier reasoning: 54K-63K characters a slice, more than everything else in the
+   history. With it uncleared, the context budget was met only by cutting nearly every tool result
+   (29 clearings in S7), and the context still reached 26-42K tokens. Fixed (`plugin/lean` cd63fcd4):
+   old turns lose their reasoning first; the latest turns keep theirs.
+2. *An empty /tmp at every command.* The sandbox gave each command a new /tmp, and the brief's own
+   example puts the database in /tmp: the model made the database in one command and started the app
+   in the next, found no data, and spent most of S7's calls on it (the lead's integration of wave 6 hit
+   the same). This is the harness's fault, the same for every configuration, FREE included; a pipeline
+   pays for it again in every new conversation. Fixed (b5e422a7): /tmp is one directory for a shell's
+   life, private to that shell.
+When S7's conversation ends (or at 95 calls, whichever comes first) the run is stopped without cleanup
+and resumed from its checkpoint with `plugin/lean` b5e422a7; a slice stopped mid-way keeps its copy and
+is taken up again there. The result is reported in three parts by the code that built each (A31).
+Done as written at 17:19: S7's conversation had ended (81 turns, 91 calls, 2.41M tokens) and both slices
+of wave 7 were built; the run was stopped and resumed from its checkpoint with `plugin/lean` b5e422a7.
+Part 2a (`plugin/lean` 1241b0e0, 14:04-17:19): 218 model calls, 4,201,182 tokens, 195 minutes. Account
+total 83.3M of the 97M stop.
+
+**A33, 2026-11-25 17:50 UTC: a hard budget of tool calls, to go in when wave 7 is done. Written before
+it is done.** On `plugin/lean` b5e422a7 the merge of S10 took 124K tokens with at most 11K input tokens a
+turn (the reasoning fix works), but the lead's integration of wave 7 is at 90 calls and 950K tokens
+against a soft budget of 30: the model reads the note to wrap up and goes on reading code. A hard
+budget is added behind the soft one (`plugin/lean` 46ae42c5): past twice the soft budget calls are
+refused with a request to reply DONE, and after three refused turns the step ends through its done
+gate. When the checkpoint says wave 7 is done (its integration and gate over), the run is stopped and
+resumed with 46ae42c5 (`/home/user/harness/swap-at-wave.sh 7`); the step then running (slice S9) has
+only just begun. Reported as a fourth part.
+17:58: not waited for. The integration of wave 7 reached 113 turns, 130 calls and 2.0M tokens with no
+edit at all (it reads diffs of the merge, 30K input tokens a turn): the case the hard budget is for,
+and it would not end by itself soon. The run is stopped now and resumed with 46ae42c5; wave 7 restarts
+at its merges with both built slices kept, and its integration ends at 60 calls at the latest.
+
+**A34, 2026-11-25 23:25 UTC: b4's result, and a correction to A28-A29.**
+- *How it ended.* At 23:09, in the gate of the last wave, the provider refused a call with 402
+  `insufficient_quota` ("this API key has 9485 tokens"): the key's 100M tokens are spent by the provider's
+  count, while the ledger (the `usage` of every answered call) stood at 90.4M. The provider counts about
+  10% more than the answered calls report (requests it worked on and the harness did not get an answer to
+  are the likely part). The referee's failed call was not caught and the harness exited without its
+  result line or final snapshot (a fault, fixed after the run: a failing gate call now ends the step as
+  `api_error`). The workspace was intact; its final state was committed by hand as "harness final"
+  (`transcripts-wbx/eccode-chain-without-JzjMsh-wb-express-brief20-final.bundle`) and graded as every item.
+- *What was built.* All 12 slices, merged; 10 of them through their gate, each at its first or second
+  round; the lead's integration of the last wave done (one fix). Not run: the last wave's gate (the tester
+  for refunds and comments), the whole-product check, the review and its fixes, the comparison and the
+  report. The graded product is the pipeline's without its Verify stage.
+- *Result* (`results/regrade-brief20-pipeline-glm-5.3-flash-b4.jsonl`, `compare.js`): PIPELINE 85/92, 85/91
+  fair. FREE b1 73/92, 73/91 fair; FREE b2 59/92, 59/91 fair. Features with every test passing: PIPELINE
+  15 of 20, FREE 12 and 9. PIPELINE's six fair failures: admin portal visibility (task 13), wishlist
+  without login (14), place-order hidden on an empty cart (16), payment and stock (17: 2), comment form
+  after commenting (19).
+- *Correction.* A28 and A29 gave FREE's fair scores as 72 and 58 and the band as 58-72: the known-defect
+  test fails in every run, so leaving it out lowers the total to 91 and not the passes. The fair scores
+  are 73 and 59 and the band 59-73. The rule is unchanged.
+- *Verdict by the rule of A28:* PIPELINE improves (85 is above both FREE scores, by 12 over the better
+  one). One PIPELINE run, one model, one project, built by four versions of the pipeline as its faults
+  were fixed (A31-A33), stopped and resumed three times by the operator.
+- *Cost* (answered calls): PIPELINE 1,086 model calls, 20.74M tokens, 21.4 hours of wall time (5.6 of
+  them counted as waiting for the provider), in four parts: `plugin/senior` 85011ddb 353 calls 9.46M
+  (planning, S1-S6, S8, an integration abandoned at 2.92M); `plugin/lean` 1241b0e0 218 calls 4.20M (wave
+  6's integration and gate, S7, S10); b5e422a7 133 calls 2.16M (an integration abandoned at 2.0M with no
+  edit); 46ae42c5 382 calls 4.92M (wave 7's integration and gate, S9, S11, S12, wave 9's integration).
+  FREE: 86 calls, 2.25M tokens, 59 minutes (b1); 57 calls, 1.59M, 108 minutes (b2). PIPELINE cost 9 to 13
+  times FREE's tokens; about 5M of its 20.7M went to two integrations that were abandoned. The last part,
+  with every fix, built its three slices for 0.87M-1.45M each with their testers, and a wave's
+  integration with its gate for 0.8M: a whole run at those rates would be about 12M, still 5 to 7
+  times FREE. A run made entirely with the final code is needed for the real figure.
+- *Human interaction:* no question to a human in any of the three runs.

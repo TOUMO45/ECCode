@@ -1,0 +1,254 @@
+{
+  "$id": "eccode/handoff",
+  "title": "Agent handoff",
+  "description": "What one agent passes to the next. Every field the brief requires is mandatory; evidence entries must be 'ev:<evidenceId>' references that resolve in the project record.",
+  "type": "object",
+  "required": [
+    "from",
+    "to",
+    "objective",
+    "context",
+    "inputs",
+    "expectedOutput",
+    "acceptanceCriteria",
+    "completedWork",
+    "evidence",
+    "remainingIssues",
+    "nextAction"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "from": {
+      "type": "string",
+      "minLength": 2
+    },
+    "to": {
+      "type": "string",
+      "minLength": 2
+    },
+    "task": {
+      "type": "string"
+    },
+    "gate": {
+      "type": "string"
+    },
+    "objective": {
+      "type": "string",
+      "minLength": 10
+    },
+    "context": {
+      "type": "string",
+      "minLength": 10
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "expectedOutput": {
+      "type": "string",
+      "minLength": 5
+    },
+    "acceptanceCriteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 3
+      }
+    },
+    "completedWork": {
+      "type": "string",
+      "minLength": 10
+    },
+    "filesChanged": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^ev:"
+      }
+    },
+    "remainingIssues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nextAction": {
+      "type": "string",
+      "minLength": 5
+    },
+    "lessonsConsulted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "newDependencies": {
+      "description": "Every dependency this task added (lean checks refuse undeclared ones): why the codebase, the standard library and the installed dependencies were not enough.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "reason",
+          "alternativesChecked"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "manifest": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          },
+          "alternativesChecked": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 5
+            }
+          }
+        }
+      }
+    },
+    "shortcuts": {
+      "description": "Every deferral marker this task added in code: the limit it accepts and when to upgrade.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "limit",
+          "upgradeWhen"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "string",
+            "minLength": 5
+          },
+          "upgradeWhen": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "testsNotNeeded": {
+      "description": "Why changed code ships without a changed test file (lean checks require a test or this reason).",
+      "type": "string",
+      "minLength": 10
+    },
+    "acceptedFindings": {
+      "description": "Bug-scan findings (eccode bugs) this task keeps on purpose: the rule and file as the engine reported them, and why.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "file",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 3
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    },
+    "breakingChanges": {
+      "description": "Every removed public export or HTTP route, edited/deleted migration, or destructive new migration, using the engine-detected kind and name.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "export",
+              "route",
+              "migration",
+              "destructive-migration"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          },
+          "migration": {
+            "type": "string",
+            "minLength": 5
+          }
+        }
+      }
+    },
+    "testChanges": {
+      "description": "Debug and fix tracks. Every test-infrastructure or pre-existing test file the task changed (file), and every test that passed on the baseline and is now missing, skipped, xfailed or failing (test, as \"<module>::<name>\"): why the test, not the code, had to change. The reviewer must acknowledge each entry. A new test file, or a test appended to an existing one, needs no entry.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "test": {
+            "type": "string",
+            "minLength": 3
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10
+          }
+        }
+      }
+    }
+  }
+}

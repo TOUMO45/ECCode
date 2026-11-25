@@ -1,0 +1,23 @@
+//- Shared layout: appealing fixed header + beautiful fixed footer,
+//- with every page's content (children) rendered inside <main>
+//- which occupies the remaining space between them.
+doctype html
+html(lang="en")
+  head
+    meta(charset="UTF-8")
+    meta(name="viewport", content="width=device-width, initial-scale=1.0")
+    title
+      block page-title
+        | WebBench Shopping Mart
+    link(rel="stylesheet", href="/css/style.css")
+    block styles
+  body
+    header.site-header
+      a.site-header-link(href="/", title="Go to home")
+        h1.site-header-brand
+          | 🛍️ WebBench Shopping Mart
+    main.site-main
+      block content
+    footer.site-footer
+      p.site-footer-copyright
+        | Copyright: Web Bench

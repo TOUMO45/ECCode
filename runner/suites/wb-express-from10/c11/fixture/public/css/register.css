@@ -1,0 +1,159 @@
+/* ============================================================
+   WebBench Shopping Mart — Register page stylesheet
+   Beautifies the /register page: the .register-hint title, the
+   .register-form card, its .username / .password /
+   .confirm-password inputs, the .register-button, the
+   .error-message box and the .register-switch / .login-link.
+   The shared theme variables live in style.css.
+   ============================================================ */
+
+/* ---------------- Page hint ---------------- */
+
+.register-hint {
+  padding: 10px 24px;
+  border-radius: 14px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ---------------- Register form card ---------------- */
+
+.register-form {
+  margin: 24px auto 0;
+  max-width: 420px;
+  width: 100%;
+  padding: 28px 32px 32px;
+  border-radius: 22px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.register-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.register-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #5b5872;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Shared styling for the three inputs of the form. .username and .password
+   also carry the login page rules from style.css; .confirm-password gets the
+   same look through .register-input. */
+.register-input {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(106, 79, 182, 0.25);
+  background: #faf9ff;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text-color);
+  outline: none;
+  width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.register-input:focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(106, 79, 182, 0.18);
+  background: #ffffff;
+}
+
+.confirm-password {
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(106, 79, 182, 0.25);
+  background: #faf9ff;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--text-color);
+  outline: none;
+  width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.confirm-password:focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(106, 79, 182, 0.18);
+  background: #ffffff;
+}
+
+/* ---------------- Submit button ---------------- */
+
+.register-button {
+  appearance: none;
+  margin-top: 6px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(
+    120deg,
+    var(--brand-primary) 0%,
+    var(--brand-secondary) 100%
+  );
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.register-button:hover,
+.register-button:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-strong);
+  filter: brightness(1.05);
+  outline: none;
+}
+
+.register-button:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* ---------------- Error message box ---------------- */
+
+.error-message {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(192, 57, 43, 0.08);
+  border: 1px solid rgba(192, 57, 43, 0.35);
+  color: #c0392b;
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.error-message[hidden] {
+  display: none;
+}
+
+/* ---------------- Switch to the login page ---------------- */
+
+.register-switch {
+  margin-top: 20px;
+  color: #5b5872;
+  font-size: 0.98rem;
+}
+
+/* ---------------- Narrow screens ---------------- */
+
+@media (max-width: 480px) {
+  .register-form {
+    padding: 22px 20px 26px;
+  }
+}

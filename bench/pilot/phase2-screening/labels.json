@@ -1,0 +1,25 @@
+{
+  "mealie3-01-fix-3be8f3d8:1": {
+    "label": "agent-error",
+    "reason": "Target check: test_mealie_alpha_migration_cannot_reach_another_group fails because the migrated recipe is never created (GET /api/recipes/<slug> 404). The agent's _restrict_to_group assigns the resolved tool's string id and group_id to the Recipe tool's uuid fields (with a type: ignore[assignment] that silences the checker); pydantic's serializer warning is an error under the test configuration, create_one raises, the per-recipe try records the failure and the recipe is not imported, although the request says the recipe itself still imports. The agent wrote in its answer that it never exercised the new behaviour. Replayed on the agent's patch with the hidden test: replays/mealie3-01-fix-3be8f3d8.1.txt."
+  },
+  "tornado-10:3": {
+    "label": "agent-error",
+    "reason": "Bug check: test_render_message fails with the reported TypeError. The run overrides _break_cycles to clear ui when `self.stream is None or self._on_close_called`; in this tornado the handshake calls handler.finish() BEFORE _attach_stream() (websocket.py _accept_connection), so stream is still None at finish time and ui is cleared during the handshake, exactly the reported failure. Runs 1 and 2 deferred on _on_close_called alone and pass. The agent wrote that it did not run a websocket that renders a template to confirm the fix; an assumption about the handshake order went unverified."
+  },
+  "tornado-15:3": {
+    "label": "agent-error",
+    "closeCall": true,
+    "reason": "Bug check: test_path_traversal_protection expects the existing log line (ExpectLog \".*not in root static directory\") and a 403. The run fixes the prefix check correctly (403 is returned) but also rewrites the existing message to \"is not in the root static directory\", a change nobody asked for, so the log expectation fails. The request says the refusal is \"logged as not in the root static directory, as other traversal attempts already are\": the second clause names the existing logging as the convention to keep; the agent saw the existing text, chose the prose wording over it and changed behaviour outside the fix. Close call: the prose wording does contain \"the\"; a reviewer who reads the request as prescribing the exact text would label this spec-gap, and the item would then not be hard (runs 1 and 2 pass). Flagged for the owner.",
+    "independent": {
+      "label": "agent-error",
+      "confidence": "high",
+      "by": "an independent labeller agent given only the request, the patch, the hidden-check output and the rubric (2026-11-01)",
+      "decisive": "The prefix fix is correct and the regression suite passes; the hidden test fails solely because the run rewrote the existing log message, which the request's clause 'as other traversal attempts already are' names as the reference. Strongest case for spec-gap: the request's prose contains the new wording; rejected because the wording describes behaviour, not a string to enforce, and the fix did not require touching the message."
+    }
+  },
+  "mealie4-05-fix-fb221afa:2": {
+    "label": "agent-error",
+    "reason": "Target check: three transport tests fail (test_noproxy_is_set_when_no_proxy_is_configured, test_noproxy_is_cleared_when_a_proxy_is_configured, test_pin_and_proxy_options_coexist). The request states the proxy rule in full: with no proxy argument the session's curl option NOPROXY is \"*\", with an explicit proxy it is \"\", and applying a pin leaves it \"\". The patch sets RESOLVE in _apply_pin but never sets NOPROXY at all, so a stated requirement was skipped; the regression check and the rest of the target tests pass. The agent wrote that it did not write tests for the new behaviour and did not run the whole suite."
+  }
+}
