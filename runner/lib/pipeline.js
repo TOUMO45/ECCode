@@ -24,6 +24,11 @@ const path = require('path');
 const PLAN_DIR = path.join('.eccode', 'plan');
 const MAX_CRITERIA_PER_SLICE = 6;
 const MAX_SLICES = 12;
+const FILE_OF = { spec: 'spec.md', design: 'design.md', plan: 'plan.json' };
+// A spec with more criteria than MAX_SLICES slices of MAX_CRITERIA_PER_SLICE can hold gets more slices,
+// not bigger ones: the two limits must never ask for the impossible (73 criteria: 13 slices).
+const maxSlicesFor = (criteria) => Math.max(MAX_SLICES, Math.ceil(criteria / MAX_CRITERIA_PER_SLICE));
+const planTask = (criteria) => PLAN_TASK.replace(`at most ${MAX_SLICES} slices`, `at most ${maxSlicesFor(criteria)} slices`);
 
 const SYSTEM = (root) =>
   `You are working in the repository at ${root}. You can run shell commands with the bash tool and view and edit files with the str_replace_based_edit_tool tool. No one is available to answer questions: where the brief leaves something open, make the reasonable choice and write it down as an assumption.\n` +
@@ -299,7 +304,7 @@ function checkReview(text) {
  * a format problem in the plan must never stop the build.
  */
 function fallbackPlan(ac) {
-  const size = Math.max(MAX_CRITERIA_PER_SLICE, Math.ceil(ac.length / MAX_SLICES));
+  const size = MAX_CRITERIA_PER_SLICE;
   const slices = [];
   for (let i = 0; i < ac.length; i += size) {
     const part = ac.slice(i, i + size);
@@ -351,7 +356,7 @@ function checkPlan(text, ac) {
   const problems = [];
   const slices = Array.isArray(plan && plan.slices) ? plan.slices : null;
   if (!slices || !slices.length) return { problems: ['plan.json needs a non-empty "slices" array'], plan: null };
-  if (slices.length > MAX_SLICES) problems.push(`${slices.length} slices: at most ${MAX_SLICES}`);
+  if (slices.length > maxSlicesFor(ac.length)) problems.push(`${slices.length} slices: at most ${maxSlicesFor(ac.length)}`);
   const count = new Map(ac.map((a) => [a.id, 0]));
   slices.forEach((s, i) => {
     if (!s || !s.id || !s.title || !Array.isArray(s.criteria)) { problems.push(`slice ${i + 1} needs "id", "title" and a "criteria" array`); return; }
@@ -408,6 +413,12 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   // A planning step finished in an earlier run is not run again.
   async function planOnce(label, task, check) {
     if (state.planDone.includes(label)) return { ok: true };
+    // A file this run's own step wrote before it was stopped, and that passes its checks, is kept:
+    // the step is not paid for twice. (A file from another brief is never kept.)
+    let kept = false;
+    const wrote = state.resumes > 0 && state.steps.some((st) => st.label === label && st.stop === 'done');
+    try { kept = wrote && fs.existsSync(path.join(dir, FILE_OF[label])) && !check().length; } catch (_) { kept = false; }
+    if (kept) { log({ type: 'plan_check', step: label, problems: [], kept: true }); state.planDone.push(label); save(); return { ok: true }; }
     const s = await planStep(label, task, check);
     if (s.ok) { state.planDone.push(label); save(); }
     return s;
@@ -422,7 +433,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   if (!s.ok) return out({ stop: 'plan_failed', reason: s.reason });
   let plan = null;
   const need = Math.ceil(ac.length / MAX_CRITERIA_PER_SLICE);
-  s = await planOnce('plan', `${PLAN_TASK}\nThe spec has ${ac.length} criteria, so the plan needs at least ${need} slices.`, () => {
+  s = await planOnce('plan', `${planTask(ac.length)}\nThe spec has ${ac.length} criteria, so the plan needs at least ${need} slices.`, () => {
     const c = checkPlan(read('plan.json'), ac);
     plan = c.plan;
     return c.problems.length && c.problems.some((p) => /criteria: at most/.test(p)) ? [...c.problems, `split the big slices into consecutive smaller ones: ${ac.length} criteria need at least ${need} slices of at most ${MAX_CRITERIA_PER_SLICE}`] : c.problems;
@@ -642,4 +653,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
   ].join('\n');
 }
 
-module.exports = { runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM };
+module.exports = { maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM };

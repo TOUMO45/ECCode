@@ -381,3 +381,48 @@ test('the running token count of an item adds every conversation running now to 
   assert.strictEqual(ledger.runningTotal(1300, running), 1800);
   assert.strictEqual(ledger.runningTotal(0, new Map()), 0);
 });
+
+test('the plan limits never ask for the impossible: more criteria than 12 slices of 6 hold means more slices (A36)', () => {
+  const ac = Array.from({ length: 73 }, (_, i) => ({ id: `AC${i + 1}`, text: 't' }));
+  assert.strictEqual(pipeline.maxSlicesFor(72), 12);
+  assert.strictEqual(pipeline.maxSlicesFor(73), 13);
+  assert.strictEqual(pipeline.maxSlicesFor(5), 12);
+  assert.match(pipeline.planTask(73), /at most 6 criteria per slice and at most 13 slices/);
+  assert.match(pipeline.planTask(40), /at most 12 slices/);
+  const plan = (n) => JSON.stringify({ slices: Array.from({ length: n }, (_, i) => ({ id: `S${i + 1}`, title: 't', criteria: ac.slice(Math.floor(i * 73 / n), Math.floor((i + 1) * 73 / n)).map((a) => a.id), after: i ? [`S${i}`] : [] })) });
+  assert.deepStrictEqual(pipeline.checkPlan(plan(13), ac).problems, []);
+  assert.match(pipeline.checkPlan(plan(14), ac).problems.join(' '), /14 slices: at most 13/);
+  assert.match(pipeline.checkPlan(plan(12), ac).problems.join(' '), /criteria: at most 6/);
+  const fb = pipeline.fallbackPlan(ac);
+  assert.deepStrictEqual(pipeline.checkPlan(JSON.stringify(fb), ac).problems, []);
+});
+
+test('a resumed run keeps a plan its own step wrote that now passes; a plan from another brief is written again (A36)', async () => {
+  const mk = () => { const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-'))); return { root, dir: path.join(root, '.eccode', 'plan') }; };
+  const { root, dir } = mk();
+  const calls = [];
+  let stopAtPlanFix = true;
+  const runStep = async ({ label }) => {
+    calls.push(label);
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    if (label === 'plan-fix1' && stopAtPlanFix) return { stop: 'cancelled' };
+    return { stop: 'done', gate: null };
+  };
+  // First run: the plan is good but the run is stopped right after the plan step (simulated by a state edit).
+  const first = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: () => () => null });
+  assert.strictEqual(first.stop, 'done');
+  const sf = pipeline.stateFile(root);
+  const st = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  fs.writeFileSync(sf, JSON.stringify({ ...st, planDone: ['spec', 'design'], steps: st.steps.filter((x) => ['spec', 'design', 'plan'].includes(x.label)), slices: [], done: [], wavesDone: 0, wave: null, verifyDone: [], verify: null }));
+  calls.length = 0;
+  const logs = [];
+  await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: () => () => null, log: (e) => logs.push(e) });
+  assert.ok(!calls.includes('plan') && !calls.includes('plan-fix1'), `the plan is not written again: ${calls.join(',')}`);
+  assert.ok(logs.some((e) => e.type === 'plan_check' && e.step === 'plan' && e.kept), 'the kept plan is logged');
+  // Another brief in the same workspace: nothing is kept.
+  calls.length = 0;
+  await pipeline.runPipeline({ root, brief: 'another brief', runStep, makeSliceGate: () => () => null });
+  assert.deepStrictEqual(calls.slice(0, 3), ['spec', 'design', 'plan']);
+});

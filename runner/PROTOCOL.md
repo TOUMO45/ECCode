@@ -528,3 +528,31 @@ Written before the run starts.**
   that built each, as in A31; the cost figure is then not "the final code" for the parts before the fix.
 - *Limits known now.* One run, one model, one project: no statement about variance of PIPELINE. The free
   endpoint's speed varies, so wall time is reported with the time spent waiting for the provider.
+
+**A36, 2026-11-26 01:55 UTC: c1 stopped in its plan step for a fault of the pipeline; fixed; resumed.
+Written before the resume.**
+- *What happened.* c1 started at 23:58. Spec (5 calls, 50K tokens) and design (6 calls, 58K) passed their
+  checks at once. The spec has 73 criteria. The plan task then said both "at most 6 criteria per slice and
+  at most 12 slices" and "73 criteria need at least 13 slices": 12 x 6 = 72, so no plan can pass. The model
+  wrote a sound plan of 13 slices (33 calls, 256K tokens, the soft budget reached at 20 calls); the check
+  refused it ("13 slices: at most 12"); in `plan-fix1` the model worked out that the limits contradict and
+  was about to drop a criterion (7 calls, 65K). After two fix rounds the code's fallback plan would have
+  replaced the model's plan: 11 slices of 7 in the spec's order, each after the one before, no file map,
+  nothing built in parallel. Stopped at 01:40 (driver killed first, so the workspace is kept; then the
+  harness). Spent so far: 51 calls, 0.43M tokens, 102 minutes.
+- *Cause.* `MAX_SLICES` and `MAX_CRITERIA_PER_SLICE` were two fixed numbers checked apart; b4's spec had
+  at most 72 criteria and never met the case.
+- *Fix (`plugin/lean`, the commit after e5ff12f).* The slice limit is `max(12, ceil(criteria / 6))`: more
+  criteria give more slices, not bigger ones; the plan task states that number; the fallback plan uses
+  slices of 6 and so passes the same check. And a planning file that this run's own step wrote before a
+  stop, and that passes its checks, is kept at the resume (logged `plan_check ... kept`), so the plan is
+  not paid for twice; a file from another brief is never kept. Two tests added; 91 pass.
+- *Effect on c1's figures.* The model's 13-slice plan is kept as written (it passes the fixed check: 8
+  waves, at most 3 slices at a time). The 65K tokens of `plan-fix1` are waste caused by the fault and stay
+  in c1's total. By A35 the run is reported in parts: planning with e5ff12f, everything after with the
+  fixed code. The plan step's own cost (256K, 33 calls for a 4 KB file, the context at 85-90K characters
+  against a budget of 64K because the spec and design are read whole again and again) is a finding for
+  later, not changed now.
+- *Resume.* `resume-wbx3.sh /tmp/rb/eccode-chain-without-IwGOuV wb-express-brief20-pipeline-glm-5.3-flash-c1`,
+  same ledger. The bench driver is gone, so when the harness ends the product is graded from the workspace
+  (or its mirror) with `regrade.js`, as b4 was.
