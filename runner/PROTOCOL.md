@@ -556,3 +556,12 @@ Written before the resume.**
 - *Resume.* `resume-wbx3.sh /tmp/rb/eccode-chain-without-IwGOuV wb-express-brief20-pipeline-glm-5.3-flash-c1`,
   same ledger. The bench driver is gone, so when the harness ends the product is graded from the workspace
   (or its mirror) with `regrade.js`, as b4 was.
+
+**A37, 2026-11-26 20:45 UTC: the machine restarted during c1; resumed from the checkpoint. Not a fault of
+the pipeline.** The last transcript line is at 17:18:28, in wave 8 (S12 and S13 building, 11 slices done
+and gated, ledger 11.05M tokens for the second part plus 0.43M for the first). The container was
+restarted then and every process ended; nothing ran until 20:43. The workspace, its checkpoint, the two
+slice copies and the ledger were intact. Resumed at 20:43 with the same command (`resume-wbx3.sh`, code
+9ebc3e4, unchanged): the pipeline took up wave 8 with S12 and S13. By A35 this is the same run. The 3 h
+25 min in which nothing ran are not counted as c1's wall time; the work S12 and S13 had done in their
+conversations before the restart is paid for again and stays in c1's tokens.
