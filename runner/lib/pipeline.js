@@ -90,7 +90,7 @@ const PLAN_TASK = [
 // slice's own criteria in the spec's words, and a map of the files that exist.
 // The brief and the whole spec stay on disk (PROTOCOL A28: with all three in
 // the task, the task was 44% of everything a slice's builder was sent).
-const SLICE_TASK = ({ design, slice, index, total, done, criteria = [], files = '' }) => [
+const SLICE_TASK = ({ design, slice, index, total, done, criteria = [], files = '', note = '' }) => [
   `You are building one slice of a product. Its plan is in ${PLAN_DIR}/: brief.md (the original brief), spec.md (every acceptance criterion) and design.md, which follows.`,
   '',
   design,
@@ -103,6 +103,7 @@ const SLICE_TASK = ({ design, slice, index, total, done, criteria = [], files = 
   done.length ? `Already built: ${done.join(', ')}. Keep what they do working.` : 'This is the first slice.',
   `Read only the files this slice needs, each once: a file of up to ${BIG_FILE} lines whole, in one command (cat); in a longer one (the list above gives the lines) find what you need with grep -n and read only that part, and add to a stylesheet by appending at its end without reading it. After an edit the tool shows you the changed lines: do not read the file again to check it.`,
   'Build only this slice, check it with /tmp/with-app, then reply DONE.',
+  note ? `\n${note}` : '',
 ].filter((l) => l !== '').join('\n');
 
 /** The repository's own files with their line counts, for a slice's task: what exists, so nothing is explored blind. */
@@ -439,7 +440,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -528,7 +529,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   async function buildHere(slice, label, extra = {}) {
     const r = await runStep({
       system: SYSTEM(root),
-      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root) }),
+      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: sliceNote ? sliceNote(slice.id) : '' }),
       label,
       gate: makeSliceGate ? makeSliceGate({ id: slice.id, text: sliceText(slice) }) : null,
     });
@@ -571,7 +572,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
         if (w.built[slice.id] && git(root, ['rev-parse', '-q', '--verify', branch]).status === 0) return { slice, r: { stop: w.built[slice.id] } };
         const copy = copyFor(root, slice.id, w.base);
         const index = plan.slices.indexOf(slice);
-        const r = await runStep({ root: copy, system: SYSTEM(copy), task: PARALLEL_SLICE_TASK({ design, slice, index, total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(copy), port: 4100 + 10 * k }), label: `slice-${slice.id}` });
+        const r = await runStep({ root: copy, system: SYSTEM(copy), task: PARALLEL_SLICE_TASK({ design, slice, index, total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(copy), port: 4100 + 10 * k, note: sliceNote ? sliceNote(slice.id) : '' }), label: `slice-${slice.id}`, gate: gateEachSlice && makeSliceGate ? makeSliceGate({ id: slice.id, text: sliceText(slice) }) : null });
         steps.push({ label: `slice-${slice.id}`, stop: r.stop });
         if (fatal(r)) { save(); return { slice, r }; }
         commitAll(copy, `eccode pipeline: slice ${slice.id}`);

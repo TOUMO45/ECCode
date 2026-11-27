@@ -533,3 +533,51 @@ test('slices only: with no gates and no Verify stage the pipeline is spec, desig
   await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: null, verifySteps: false });
   assert.deepStrictEqual(calls, []);
 });
+
+test('smoke gates: every slice is told to write its browser check and is built under the harness\'s own gate (A42)', async () => {
+  const smoke = require('../lib/smoke');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-smoke-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  const runStep = async ({ label, gate, task }) => {
+    calls.push({ label, gate, task });
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    return { stop: 'done', gate: null };
+  };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, verifySteps: false, sliceNote: smoke.SMOKE_NOTE, gateEachSlice: true, makeSliceGate: ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id) }) });
+  assert.strictEqual(p.stop, 'done');
+  const s2 = calls.find((c) => c.label === 'slice-S2');
+  assert.match(s2.task, /Browser check\..*\.eccode\/smoke\/S2\.js/s);
+  assert.match(s2.task, /TWICE/);
+  assert.strictEqual(s2.gate.needsShell, true, 'the harness gives this gate the step\'s own directory and shell');
+  assert.ok(!/Browser check/.test(calls.find((c) => c.label === 'plan').task));
+});
+
+test('the harness with --gates smoke: a slice that changed a page is sent back for its browser check, then the harness runs it', { skip: !sandbox.bwrapWorks() }, () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-hs-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const plan1 = JSON.stringify({ slices: [{ id: 'S1', title: 'add and sub', criteria: ['AC1', 'AC2'], files: ['public/index.html'] }] });
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', plan1), fake.say('DONE'),
+    write('public/index.html', '<button>add</button>'), fake.say('DONE'),
+    // Refused: no browser check. It writes one (here a stand-in that needs no browser) and says DONE again.
+    write('.eccode/smoke/S1.js', "// start: node -e \"require('http').createServer((q, s) => s.end('ok')).listen(process.env.PORT)\"\nif (!process.env.URL) process.exit(1);\nconsole.log('ok');"), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'smoke', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 120000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(line.harness.stop, 'done');
+  const s1 = line.harness.pipeline.slices.find((s) => s.id === 'S1');
+  assert.strictEqual(s1.gate.kind, 'smoke');
+  assert.strictEqual(s1.gate.rounds, 1, 'refused once, for the missing check');
+  assert.deepStrictEqual(s1.gate.ran, ['S1']);
+  assert.deepStrictEqual(s1.gate.failed, []);
+});
