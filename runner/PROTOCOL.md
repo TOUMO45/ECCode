@@ -747,7 +747,7 @@ browser smoke gate. The rule for the next run (g1) is written here before it sta
   The first two are one kind of bug: a page of one slice with a component of another, visible only in a
   browser, at the second action. The builders check with requests to the API, and the API was right in
   both. c1, with the tester gate, passed all cart and order tests.
-- *The change* (code 7e3ca10, in `ECCode-fix`, branch work/slices-e1; 108 runner tests pass):
+- *The change* (code 7e3ca10, in `ECCode-fix`, branch work/slices-e1; 107 runner tests pass):
   `--gates smoke`. A slice that changes what a browser shows writes `.eccode/smoke/<id>.js`, a playwright
   script that does what a user does, every repeatable action twice, and reads the page after each.
   When a step says DONE the harness itself runs that script and every earlier slice's, and sends a
