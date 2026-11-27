@@ -442,7 +442,7 @@ async function main() {
         signal,
         contextBudget,
         // The tester writes at most ten tests: it should not need more calls than a slice's builder.
-        softCalls: config.pipeline ? 30 : 0,
+        softCalls: config.pipeline ? 20 : 0, // c1: 23 calls a gate on average, a third of them finding out what the harness now tells it (A39)
       }),
     });
   }
@@ -469,7 +469,8 @@ async function main() {
   }
   if (ledgerFile) ledger.record(ledgerFile, { run: runId, model, config: configId, costUsd: r.costUsd, tokens: r.tokens, final: true, stop: r.stop });
   if (out) fs.closeSync(out);
-  r.snapshot = snapshotFinalState(root, itemId, transcriptDir);
+  // A resumed run starts on one of the pipeline's own commits and ends on the item's: ask again.
+  r.snapshot = snapshotFinalState(root, itemId || chainItemId(root), transcriptDir);
   r.removedPackages = removeInstalledPackages(root);
   const balanceAfter = balanceBefore ? await adapter.balance() : null;
   const balance = balanceBefore && balanceAfter ? { currency: balanceBefore.currency, before: balanceBefore.total, after: balanceAfter.total, delta: Math.round((balanceBefore.total - balanceAfter.total) * 1e4) / 1e4 } : null;

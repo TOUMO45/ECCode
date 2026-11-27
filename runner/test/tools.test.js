@@ -165,3 +165,25 @@ test('the isolated shell keeps /tmp from one command to the next, apart from oth
   assert.strictEqual((await a.run('echo in-repo > note.txt; cat note.txt')).output.trim(), 'in-repo', 'the repository is still writable');
   assert.ok(fs2.existsSync(path2.join(root, 'note.txt')));
 });
+
+test('with-app (isolated shell): starts the app on a free port, runs the checks, stops it; says so when the app does not answer (A39)', { skip: !sandbox.bwrapWorks() }, async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'withapp-')));
+  fs.writeFileSync(path.join(root, 'server.js'), "require('http').createServer((q, s) => s.end('hello ' + q.url)).listen(process.env.PORT, '127.0.0.1');\n");
+  const shell = new Shell({ root, isolate: true });
+  const ok = await shell.run("/tmp/with-app 'node server.js' 'curl -s $URL/x; echo; echo port=$PORT'");
+  assert.strictEqual(ok.exitCode, 0, ok.output);
+  assert.match(ok.output, /hello \/x/);
+  const port = /port=(\d+)/.exec(ok.output)[1];
+  // The app is gone afterwards, in the same shell's next command.
+  const after = await shell.run(`curl -s --max-time 2 http://127.0.0.1:${port}/ || echo gone`);
+  assert.match(after.output, /gone/);
+  // A failing check: its exit code, and the app's output.
+  const bad = await shell.run("/tmp/with-app 'echo starting; node server.js' 'curl -s $URL/ | grep -q nothing-like-this'");
+  assert.strictEqual(bad.exitCode, 1);
+  assert.match(bad.output, /the app's output/);
+  // An app that never listens.
+  const dead = await shell.run("/tmp/with-app 'echo no server here' 'true'");
+  assert.strictEqual(dead.exitCode, 70);
+  assert.match(dead.output, /did not answer/);
+  assert.match((await shell.run('/tmp/with-app')).output, /usage:/);
+});

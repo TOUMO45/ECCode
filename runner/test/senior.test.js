@@ -348,3 +348,33 @@ test('a tester test file that does not parse is not run, is reported and does no
   assert.deepStrictEqual(r.gate.quarantined, ['demo-c0']);
   assert.strictEqual(judged, 0, 'no triage call was needed');
 });
+
+test('a later tester is told what is already known: the launcher\'s text, the earlier test files, that playwright works (A39)', async () => {
+  const k = senior.qaKnown({ launcher: 'exports.startApp = async () => ({ url, stop });\n', earlier: ['S1/home.test.js'], playwright: true });
+  assert.match(k, /^What is already known/);
+  assert.match(k, /Do not read it again[\s\S]*exports\.startApp = async/);
+  assert.match(k, /S1\/home\.test\.js\. Do not write or run them again/);
+  assert.match(k, /playwright and its browser are installed and were checked just now/);
+  assert.strictEqual(senior.qaKnown({}), '');
+  assert.match(senior.QA_TASK('spec', false, k), /spec\n\nWhat is already known/);
+  // In a gate: the second item's tester gets the first one's launcher and test file names in its task.
+  const dir = repo();
+  fs.writeFileSync(path.join(dir, 'calc.js'), 'exports.add = (a, b) => a + b;\n');
+  const kept = path.join(dir, '.git', 'eccode', 'qa');
+  fs.mkdirSync(path.join(kept, 'demo-c1'), { recursive: true });
+  fs.writeFileSync(path.join(kept, 'demo-c1', 'add.test.js'), "const test = require('node:test'); const assert = require('node:assert'); test('add sums', () => { assert.strictEqual(require('../calc').add(2, 3), 5); });\n");
+  fs.mkdirSync(path.join(kept, '_shared'), { recursive: true });
+  fs.writeFileSync(path.join(kept, '_shared', 'app.js'), 'exports.startApp = async () => ({ url: "LAUNCHER-TEXT", stop() {} });\n');
+  const adapter = fake.create({ script: [fake.say('DONE'), fake.say('DONE. I wrote no tests.')] });
+  const shell = new tools.Shell({ root: dir, isolate: false });
+  shell.playwrightWorks = false; // not looked for in this test
+  const seen = [];
+  const gate = senior.makeGate({
+    root: dir, itemId: 'demo-c2', spec: senior.recordSpec(dir, 'demo-c2', 't'), shell,
+    runQa: ({ system, task }) => { seen.push(task); return runTask({ adapter, system, task, execute: tools.executor({ root: dir, shell }), fuse: { maxCalls: 5, maxMs: 60000 }, maxAutoReplies: 1 }); },
+  });
+  await runTask({ adapter, system: senior.SYSTEM(dir), task: 't', execute: tools.executor({ root: dir, shell }), fuse: { maxCalls: 5, maxMs: 60000 }, onDone: gate });
+  assert.match(seen[0], /LAUNCHER-TEXT/);
+  assert.match(seen[0], /demo-c1\/add\.test\.js/);
+  assert.doesNotMatch(seen[0], /playwright and its browser are installed/);
+});

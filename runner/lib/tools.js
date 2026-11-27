@@ -45,6 +45,8 @@ class Shell {
     // there by one command is there for the next (a database made by one command and opened by
     // the next: models lost many turns to an empty /tmp at every command, PROTOCOL A32).
     this.tmp = isolate ? fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tmp-')) : null;
+    // The harness's helpers for the model, in the shell's /tmp (lib/helpers.js).
+    if (this.tmp) fs.writeFileSync(path.join(this.tmp, 'with-app'), require('./helpers').WITH_APP, { mode: 0o755 });
     this.env = sandbox.agentEnv(env, { home: this.home });
     // Where each command records its final directory: inside .git when there is
     // one, so the file can never show up in the change being graded.

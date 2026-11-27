@@ -71,7 +71,7 @@ function readsOf(call) {
  *   1. old reasoning;
  *   2. an old read of files that have all been read again since (the newer copy is there);
  *   3. old outputs of commands (a test run, a request, a listing), oldest first;
- *   4. old reads of files, oldest first, only if the history is still over the target.
+ *   4. old reads of files, oldest first, only while the history is still over the budget itself.
  * A file the model is working on is the last thing to go: in a run that cut results oldest first
  * whatever they were, 60% of a slice's reads were of files it had read already (one file 18
  * times), each a whole turn (PROTOCOL A35).
@@ -116,9 +116,13 @@ function compact(messages, { budgetChars = 0, targetChars = null, keepRecent = 6
   const latest = new Map();
   results.forEach((r, k) => { for (const f of r.files || []) latest.set(f, k); });
   results.forEach((r, k) => { if (size > target && r.files && r.files.every((f) => latest.get(f) > k)) cut(r, 'again'); });
-  // 3. Command outputs, oldest first. 4. File contents, oldest first.
+  // 3. Command outputs, oldest first.
   for (const r of results) if (size > target && !r.files) cut(r);
-  for (const r of results) if (size > target && r.files) cut(r);
+  // 4. The only copy of a file's content, oldest first, and only while the history is still over
+  // the budget itself (not down to the target): a file cut here is read again, a whole turn each
+  // time. In run c1 a third of all the builders' tool calls were reads of a file already read in
+  // the same step (186 of 561, PROTOCOL A39).
+  for (const r of results) if (size > budgetChars && r.files) cut(r);
   return { cleared, reasoning, before, after: size };
 }
 

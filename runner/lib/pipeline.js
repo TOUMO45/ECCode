@@ -21,6 +21,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { SHELL_NOTE } = require('./helpers');
+
 const PLAN_DIR = path.join('.eccode', 'plan');
 const MAX_CRITERIA_PER_SLICE = 6;
 const MAX_SLICES = 12;
@@ -32,6 +34,7 @@ const planTask = (criteria) => PLAN_TASK.replace(`at most ${MAX_SLICES} slices`,
 
 const SYSTEM = (root) =>
   `You are working in the repository at ${root}. You can run shell commands with the bash tool and view and edit files with the str_replace_based_edit_tool tool. No one is available to answer questions: where the brief leaves something open, make the reasonable choice and write it down as an assumption.\n` +
+  `${SHELL_NOTE}\n` +
   'Work until the step is done, then reply DONE with a short summary.';
 
 const SPEC_TASK = (brief) => [
@@ -98,10 +101,12 @@ const SLICE_TASK = ({ design, slice, index, total, done, criteria = [], files = 
   ...(criteria.length ? criteria.map((c) => `- ${c.id}: ${c.text}`) : [`- ${slice.criteria.join(', ')} (in ${PLAN_DIR}/spec.md)`]),
   `Files it is expected to touch: ${(slice.files || []).join(', ') || 'see design.md'}.`,
   done.length ? `Already built: ${done.join(', ')}. Keep what they do working.` : 'This is the first slice.',
-  'Read only the files this slice needs, each one whole in one command (cat), not in pieces. Build only this slice, run the app to check it, then reply DONE.',
+  `Read only the files this slice needs, each once: a file of up to ${BIG_FILE} lines whole, in one command (cat); in a longer one (the list above gives the lines) find what you need with grep -n and read only that part, and add to a stylesheet by appending at its end without reading it. After an edit the tool shows you the changed lines: do not read the file again to check it.`,
+  'Build only this slice, check it with /tmp/with-app, then reply DONE.',
 ].filter((l) => l !== '').join('\n');
 
 /** The repository's own files with their line counts, for a slice's task: what exists, so nothing is explored blind. */
+const BIG_FILE = 300;
 function repoMap(root, max = 80) {
   const r = git(root, ['ls-files', '--cached', '--others', '--exclude-standard']);
   if (r.status !== 0) return '';
@@ -111,7 +116,7 @@ function repoMap(root, max = 80) {
   const lines = names.slice(0, max).map((f) => {
     let n = 0;
     try { n = fs.readFileSync(path.join(root, f), 'utf8').split('\n').length; } catch { return null; }
-    return `  ${f} (${n})`;
+    return `  ${f} (${n}${n > BIG_FILE ? ': long, do not read it whole' : ''})`;
   }).filter(Boolean);
   if (names.length > max) lines.push(`  ... and ${names.length - max} more`);
   return lines.join('\n');
@@ -138,10 +143,17 @@ const REVIEW_TASK = [
   '- requirements of the spec that are missing or wrong.',
   'Report only what you can show: each finding needs a concrete failing case (the input or request, and the wrong result) or the exact spec line it violates, and the smallest fix. At most 10 findings, the most serious first. Change no file except the report.',
   '',
-  `Write ${PLAN_DIR}/review.json:`,
+  `The report is ${PLAN_DIR}/review.json:`,
   '{"findings": [{"id": "R1", "severity": "high|medium|low", "category": "bug|security|spec|quality", "file": "<path>", "line": <n>, "failing_case": "<input -> wrong result>", "fix": "<smallest fix>"}]}',
+  'How to work, because your budget of tool calls is small:',
+  `1. First call: write ${PLAN_DIR}/review.json with {"findings": []}.`,
+  '2. Read the server side, where the bugs and the security holes are: routes, middleware, authentication, data access, the schema; the largest of those files first, each once, whole. Do not read stylesheets, images or the design; read a view or a client script only to confirm a finding.',
+  '3. Each time you have a finding, write it into the report at once (rewrite the file with the list so far), then read on. When your budget ends, the report as it stands is your review: findings you have not written down are lost.',
   'An empty list is a valid result. Reply DONE.',
 ].join('\n');
+
+/** The review's task with the map of the repository, so it need not explore. */
+const reviewTask = (files) => `${REVIEW_TASK}${files ? `\n\nFiles in the repository (lines):\n${files}` : ''}`;
 
 const FIX_TASK = (findings) => [
   'A code review of the product found these problems. Fix each one with the smallest change that removes it, check the fix by running the failing case, and keep everything else working:',
@@ -175,12 +187,18 @@ const MERGE_TASK = (sliceId, files) => [
 // The lead's integration is bounded: make the merged code run, fix what the merge broke, remove
 // real duplicates. The wave's criteria are checked right after by the independent tester (the
 // wave's gate), so the lead does not test each one by hand, and working code is not rewritten.
-const INTEGRATE_TASK = (wave, done) => [
+const INTEGRATE_TASK = (wave, done, merge = null) => [
   `These slices were built in parallel by separate engineers and merged: ${wave.map((x) => `${x.id} "${x.title}" (${x.criteria.join(', ')})`).join('; ')}.`,
   done.length ? `Built before them: ${done.join(', ')}.` : '',
+  ...(merge ? [
+    'What the merge did, so you need not look for it:',
+    ...Object.entries(merge.changed || {}).map(([id, files]) => `- ${id} changed: ${files.join(', ') || '(nothing)'}`),
+    merge.shared && merge.shared.length ? `- Changed by more than one of them (the only places where the same thing can now be there twice): ${merge.shared.join(', ')}.` : '- No file was changed by more than one of them.',
+    merge.auto && merge.auto.length ? `- Merged automatically, line by line, both sides kept: ${merge.auto.join(', ')}. Read these first: look for a line or block that is there twice, or in the wrong place.` : '',
+  ] : []),
   'As the lead engineer, make them one body, in this order:',
-  `1. Start the app as ${PLAN_DIR}/design.md says. Open the main page or route of each of these slices and one earlier feature. Fix what the merge broke (the app not starting, a route, table or middleware defined twice, a broken layout or script).`,
-  '2. Where two of these slices define the same thing twice (the same helper, middleware, table, or style rule), keep one: at most five small edits. Do not restyle, rename or refactor code that works.',
+  `1. Start the app as ${PLAN_DIR}/design.md says (with /tmp/with-app) and request the main page or route of each of these slices and one earlier feature, all in one command. Fix what the merge broke (the app not starting, a route, table or middleware defined twice, a broken layout or script).`,
+  `2. ${merge ? 'In the files changed by more than one slice, where the same thing is now defined twice' : 'Where two of these slices define the same thing twice'} (the same helper, middleware, table, or style rule), keep one: at most five small edits. Do not read the files only one slice changed; do not restyle, rename or refactor code that works.`,
   '3. Start the app once more to see it still runs.',
   'An independent tester checks every acceptance criterion of these slices right after you, so do not test each criterion yourself. Reply DONE with what you fixed and unified.',
 ].filter(Boolean).join('\n');
@@ -193,7 +211,7 @@ const INTEGRATE_TASK = (wave, done) => [
 function softCallsFor(label) {
   if (/^(spec|design|plan|review|compare)/.test(label)) return 20;
   if (/^merge-/.test(label)) return 15;
-  if (/^integrate-/.test(label)) return 30;
+  if (/^integrate-/.test(label)) return 20; // c1: every integration reached 30 re-reading the merged code (A39)
   return 45;
 }
 
@@ -234,6 +252,47 @@ function commitAll(cwd, message) {
   git(cwd, ['add', '-A']);
   git(cwd, ['commit', '-q', '--allow-empty', '--no-verify', '-m', message]);
   return git(cwd, ['rev-parse', 'HEAD']).stdout.trim();
+}
+
+/**
+ * A merge that left conflicts, tried again keeping both sides line by line (git's "union"
+ * merge), for the files where that is what a person would do: two engineers who each added
+ * their route to index.js, their rules to the stylesheet, their link to a page. Accepted only
+ * if every file that had a conflict still parses where code can tell (JavaScript, JSON) and
+ * holds no conflict marker; otherwise the tree is put back as it was before the merge and the
+ * caller resolves the conflict another way. In run c1, four of the six parallel merges
+ * conflicted, in index.js, the stylesheet and one view, and a model resolved each by hand
+ * (55 calls, 0.42M tokens, PROTOCOL A39).
+ * Returns the files merged this way, or null when it did not work (the merge is then aborted).
+ */
+function unionMerge(root, branch, files) {
+  const dirOf = git(root, ['rev-parse', '--absolute-git-dir']).stdout.trim();
+  const attr = path.join(dirOf, 'info', 'attributes');
+  const before = fs.existsSync(attr) ? fs.readFileSync(attr, 'utf8') : null;
+  const head = git(root, ['rev-parse', 'HEAD']).stdout.trim();
+  const undo = () => { git(root, ['merge', '--abort']); git(root, ['reset', '-q', '--hard', head]); };
+  // Never for a lockfile or anything not text a person edits.
+  if (!files.length || files.some((f) => /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$|\.(png|jpe?g|gif|ico|woff2?|sqlite|db|pdf|zip)$/i.test(f))) return null;
+  let ok = false;
+  try {
+    fs.mkdirSync(path.dirname(attr), { recursive: true });
+    fs.writeFileSync(attr, `${before || ''}\n${files.map((f) => `${f.replace(/ /g, '[[:space:]]')} merge=union`).join('\n')}\n`);
+    ok = git(root, ['merge', '-q', '--no-ff', '--no-edit', branch]).status === 0;
+  } finally {
+    if (before === null) fs.rmSync(attr, { force: true }); else fs.writeFileSync(attr, before);
+  }
+  if (!ok) { undo(); return null; }
+  const { spawnSync } = require('child_process');
+  for (const f of files) {
+    const file = path.join(root, f);
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    let good = !/^(<<<<<<<|=======|>>>>>>>)( |$)/m.test(text);
+    if (good && /\.(js|mjs|cjs)$/.test(f)) good = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' }).status === 0;
+    if (good && /\.json$/.test(f)) { try { JSON.parse(text); } catch { good = false; } }
+    if (!good) { undo(); return null; }
+  }
+  return files;
 }
 
 /**
@@ -398,7 +457,10 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     let r = await runStep({ system: SYSTEM(root), task, label });
     steps.push({ label, stop: r.stop });
     save();
-    if (r.stop !== 'done' && r.stop !== 'quit') return { ok: false, stop: r.stop, reason: `${label}: ${r.stop}` };
+    // A step ended by its budget of tool calls may have written its file all the same (a review
+    // writes its findings as it goes): the file is checked like any other. In c1 the review was cut
+    // at 40 calls and its 0.62M tokens were thrown away without a look at what it had (A38).
+    if (r.stop !== 'done' && r.stop !== 'quit' && r.stop !== 'budget_calls') return { ok: false, stop: r.stop, reason: `${label}: ${r.stop}` };
     for (let i = 0; ; i++) {
       const problems = check();
       log({ type: 'plan_check', step: label, problems });
@@ -522,10 +584,23 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
       if (built.some(({ r }) => fatal(r))) return out({ stop: built.find(({ r }) => fatal(r)).r.stop, slices, plan });
       // The lead merges them one by one; a conflict is resolved, or the slice is rebuilt after the wave.
       const later = [];
+      // What each slice changed, and what was merged how: the lead is told, so it need not look.
+      const mergeInfo = { changed: {}, shared: [], auto: [] };
       for (const { slice } of built) {
-        const m = git(root, ['merge', '-q', '--no-ff', '--no-edit', `eccode/slice-${slice.id}`]);
+        const branch = `eccode/slice-${slice.id}`;
+        mergeInfo.changed[slice.id] = git(root, ['diff', '--name-only', `${w.base}...${branch}`]).stdout.split('\n').filter((f) => f && !f.startsWith('.eccode/'));
+        const m = git(root, ['merge', '-q', '--no-ff', '--no-edit', branch]);
         if (m.status !== 0) {
           const files = git(root, ['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean);
+          // First without a model: both sides kept, line by line, where the result still parses.
+          git(root, ['merge', '--abort']);
+          const auto = unionMerge(root, branch, files);
+          if (auto) {
+            mergeInfo.auto.push(...auto.filter((f) => !mergeInfo.auto.includes(f)));
+            log({ type: 'merged', slice: slice.id, auto });
+            continue;
+          }
+          git(root, ['merge', '-q', '--no-ff', '--no-edit', branch]);
           const r = await runStep({ system: SYSTEM(root), task: MERGE_TASK(slice.id, files), label: `merge-${slice.id}` });
           steps.push({ label: `merge-${slice.id}`, stop: r.stop });
           const left = git(root, ['diff', '--name-only', '--diff-filter=U']).stdout.trim() || git(root, ['grep', '-l', '-E', '^(<<<<<<<|>>>>>>>) ']).stdout.trim();
@@ -541,9 +616,13 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
       // The lead makes the wave one body, under the gate for all its criteria.
       const merged = wave.filter((x) => !later.includes(x));
       if (merged.length) {
+        for (const x of later) delete mergeInfo.changed[x.id];
+        const counts = new Map();
+        for (const files of Object.values(mergeInfo.changed)) for (const f of files) counts.set(f, (counts.get(f) || 0) + 1);
+        mergeInfo.shared = [...counts].filter(([, n]) => n > 1).map(([f]) => f);
         const r = await runStep({
           system: SYSTEM(root),
-          task: INTEGRATE_TASK(merged, done),
+          task: INTEGRATE_TASK(merged, done, mergeInfo),
           label: `integrate-W${wi + 1}`,
           gate: makeSliceGate ? makeSliceGate({ id: `W${wi + 1}`, text: merged.map(sliceText).join(' || ') }) : null,
         });
@@ -590,7 +669,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   }
 
   if (!vdone.includes('review')) {
-    const reviewOk = await planStep('review', REVIEW_TASK, () => checkReview(read('review.json')).problems);
+    const reviewOk = await planStep('review', reviewTask(repoMap(root)), () => checkReview(read('review.json')).problems);
     if (fatal(reviewOk)) return out({ stop: reviewOk.stop, slices, plan, verify });
     state.findings = reviewOk.ok ? checkReview(read('review.json')).findings : [];
     verify.review = { ok: reviewOk.ok, findings: state.findings.length, serious: state.findings.filter((f) => f.severity !== 'low').length, reason: reviewOk.reason || null };
@@ -653,4 +732,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
   ].join('\n');
 }
 
-module.exports = { maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM };
+module.exports = { unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM };

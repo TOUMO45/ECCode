@@ -13,9 +13,9 @@ const { Shell, executor } = require('../lib/tools');
 const call = (id, command) => ({ role: 'assistant', content: [{ type: 'text', text: 'next' }, { type: 'tool_use', id, name: 'bash', input: { command } }] });
 const result = (id, content) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] });
 
-function conversation(n, size) {
+function conversation(n, size, cmd = (i) => `cat file${i}.js`) {
   const m = [{ role: 'user', content: 'TASK '.repeat(2000) }];
-  for (let i = 0; i < n; i++) m.push(call(`c${i}`, `cat file${i}.js`), result(`c${i}`, `line of file ${i}\n`.repeat(size)));
+  for (let i = 0; i < n; i++) m.push(call(`c${i}`, cmd(i)), result(`c${i}`, `line of file ${i}\n`.repeat(size)));
   return m;
 }
 
@@ -28,7 +28,7 @@ test('under the budget nothing is touched; with no budget nothing is ever touche
 });
 
 test('over the budget the oldest results are cut to their first lines, oldest first, down to the target', () => {
-  const m = conversation(10, 300); // 10 results of about 4,500 characters
+  const m = conversation(10, 300, (i) => `npm run check${i}`); // 10 command outputs of about 4,500 characters
   const before = context.historyChars(m);
   const r = context.compact(m, { budgetChars: 30000, targetChars: 20000, keepRecent: 6 });
   assert.ok(r.cleared >= 5 && r.after <= 20000 + 5000, JSON.stringify(r));
@@ -36,7 +36,7 @@ test('over the budget the oldest results are cut to their first lines, oldest fi
   assert.strictEqual(context.historyChars(m), r.after);
   // The task, the model's own calls and the latest messages are whole.
   assert.strictEqual(m[0].content, 'TASK '.repeat(2000));
-  for (const x of m) if (x.role === 'assistant') assert.match(x.content[1].input.command, /^cat file\d\.js$/);
+  for (const x of m) if (x.role === 'assistant') assert.match(x.content[1].input.command, /^npm run check\d$/);
   for (const x of m.slice(-6)) if (x.role === 'user') assert.ok(!/cleared to save context/.test(x.content[0].content));
   // A cut result keeps its start, says what happened and how to get the rest, and has no stray field.
   const first = m[2].content[0];
@@ -48,7 +48,7 @@ test('over the budget the oldest results are cut to their first lines, oldest fi
 });
 
 test('a result already cut is not cut again; short results and errors stay as they are', () => {
-  const m = conversation(10, 300);
+  const m = conversation(10, 300, (i) => `npm run check${i}`);
   m.splice(3, 0, call('s', 'ls'), result('s', 'a.js\nb.js'));
   context.compact(m, { budgetChars: 30000, targetChars: 1000, keepRecent: 2 });
   const snapshot = JSON.stringify(m);
@@ -107,10 +107,10 @@ test('a soft budget of tool calls: past it each result says to wrap up, the conv
 
 test('step budgets by kind of step', () => {
   const { softCallsFor, INTEGRATE_TASK, VERIFY_TASK } = require('../lib/pipeline');
-  assert.deepStrictEqual(['spec', 'plan-fix1', 'merge-S3', 'integrate-W2', 'slice-S4', 'verify', 'fix'].map(softCallsFor), [20, 20, 15, 30, 45, 45, 45]);
+  assert.deepStrictEqual(['spec', 'plan-fix1', 'merge-S3', 'integrate-W2', 'slice-S4', 'verify', 'fix'].map(softCallsFor), [20, 20, 15, 20, 45, 45, 45]);
   const t = INTEGRATE_TASK([{ id: 'S2', title: 'a', criteria: ['AC1'] }, { id: 'S3', title: 'b', criteria: ['AC2'] }], ['S1 "skeleton"']);
   assert.match(t, /make them one body/);
-  assert.match(t, /at most five small edits\. Do not restyle, rename or refactor code that works/);
+  assert.match(t, /at most five small edits\. Do not read the files only one slice changed; do not restyle, rename or refactor code that works/);
   assert.match(t, /An independent tester checks every acceptance criterion of these slices right after you/);
   assert.match(VERIFY_TASK, /at most six/);
 });
@@ -215,4 +215,17 @@ test('clearing order: a read made again since goes first, then command outputs, 
   assert.strictEqual(r.cleared, 1);
   assert.match(text('r2'), /cleared to save context/);
   assert.ok(text('r3').length > 3500);
+});
+
+test('the only copy of a file is cut only while the history is over the budget itself, not down to the target (A39)', () => {
+  // Ten files read once each, about 4,500 characters each: 45,000 in all.
+  const m = conversation(10, 300);
+  const r = context.compact(m, { budgetChars: 30000, targetChars: 10000, keepRecent: 2 });
+  assert.ok(r.after <= 30000, JSON.stringify(r));
+  assert.ok(r.after > 30000 - 5000, `stops as soon as it is under the budget, far above the target: ${JSON.stringify(r)}`);
+  const whole = m.filter((x) => x.role === 'user' && Array.isArray(x.content) && !/cleared/.test(x.content[0].content)).length;
+  assert.ok(whole >= 6, `most files are still whole: ${whole}`);
+  // Command outputs in the same place go down to the target.
+  const c = conversation(10, 300, (i) => `npm run check${i}`);
+  assert.ok(context.compact(c, { budgetChars: 30000, targetChars: 10000, keepRecent: 2 }).after <= 15000);
 });

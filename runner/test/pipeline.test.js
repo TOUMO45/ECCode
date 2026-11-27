@@ -168,10 +168,12 @@ test('parallel engineers in their own copies, merged by the lead (a conflict res
   const design4 = DESIGN.replace('- calc.sub: difference (AC2)', '- sub (AC2)\n- mul (AC3)\n- div (AC4)');
   const plan4 = JSON.stringify({ slices: [{ id: 'S1', title: 'skeleton', criteria: ['AC1'] }, { id: 'S2', title: 'sub', criteria: ['AC2'] }, { id: 'S3', title: 'mul', criteria: ['AC3'] }, { id: 'S4', title: 'div', criteria: ['AC4'] }] });
   const roots = {};
+  const tasks = {};
   let running = 0;
   let maxRunning = 0;
   const runStep = async ({ root: r = root, label, task, gate }) => {
     roots[label] = r;
+    tasks[label] = task;
     running += 1;
     maxRunning = Math.max(maxRunning, running);
     await new Promise((res) => setTimeout(res, 30));
@@ -202,8 +204,11 @@ test('parallel engineers in their own copies, merged by the lead (a conflict res
   const labels = p.steps.map((s) => s.label);
   assert.deepStrictEqual(labels.slice(0, 4), ['spec', 'design', 'plan', 'slice-S1']);
   assert.deepStrictEqual(labels.slice(4, 7).sort(), ['slice-S2', 'slice-S3', 'slice-S4']);
-  assert.ok(labels.includes('merge-S4'), 'the conflict went to the lead');
-  assert.ok(labels.indexOf('integrate-W2') > labels.indexOf('merge-S4'));
+  assert.ok(!labels.some((l) => l.startsWith('merge-')), 'two engineers adding a line each to one file: merged with both lines kept, without a model (A39)');
+  assert.ok(labels.includes('integrate-W2'));
+  assert.match(tasks['integrate-W2'], /S3 changed: shared\.txt/);
+  assert.match(tasks['integrate-W2'], /Changed by more than one of them[^\n]*: shared\.txt\./);
+  assert.match(tasks['integrate-W2'], /Merged automatically, line by line, both sides kept: shared\.txt\./);
   assert.ok(maxRunning >= 3, 'the three engineers worked at the same time');
   for (const l of ['slice-S2', 'slice-S3', 'slice-S4']) assert.notStrictEqual(roots[l], root, `${l} worked in its own copy`);
   assert.strictEqual(roots['slice-S1'], root);
@@ -305,7 +310,7 @@ test('a run stopped in a parallel wave resumes there: finished steps are not run
   assert.strictEqual(p.resumes, 1);
   for (const l of ['spec', 'design', 'plan', 'slice-S1', 'slice-S2']) assert.ok(!second.includes(l), `${l} is not run again`);
   assert.deepStrictEqual(second.filter((l) => l.startsWith('slice-')).sort(), ['slice-S3', 'slice-S4']);
-  assert.ok(second.includes('merge-S4') && second.includes('integrate-W2') && second.includes('verify'));
+  assert.ok(!second.includes('merge-S4') && second.includes('integrate-W2') && second.includes('verify'));
   assert.ok(sawPartial, 'the stopped engineer kept its work so far');
   assert.deepStrictEqual(p.slices.map((x) => x.id).sort(), ['S1', 'S2', 'S3', 'S4']);
   assert.strictEqual(fs.readFileSync(path.join(root, 'shared.txt'), 'utf8'), 'routes:\nmul\ndiv\n');
@@ -425,4 +430,84 @@ test('a resumed run keeps a plan its own step wrote that now passes; a plan from
   calls.length = 0;
   await pipeline.runPipeline({ root, brief: 'another brief', runStep, makeSliceGate: () => () => null });
   assert.deepStrictEqual(calls.slice(0, 3), ['spec', 'design', 'plan']);
+});
+
+test('a conflict that cannot be merged by keeping both sides still goes to the lead; unionMerge leaves the tree as it was (A39)', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-union-')));
+  const g = (...a) => spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: root, encoding: 'utf8' });
+  g('init', '-q');
+  fs.writeFileSync(path.join(root, 'conf.js'), 'const port = 1;\nmodule.exports = port;\n');
+  fs.writeFileSync(path.join(root, 'style.css'), 'body { margin: 0 }\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'base');
+  const main = g('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+  // Two branches change the same line of a JavaScript file (both kept would declare it twice)
+  // and both append a rule to the stylesheet (both kept is right).
+  g('checkout', '-q', '-b', 'a');
+  fs.writeFileSync(path.join(root, 'conf.js'), 'const port = 2;\nmodule.exports = port;\n');
+  fs.appendFileSync(path.join(root, 'style.css'), '.a { color: red }\n');
+  g('commit', '-q', '-am', 'a');
+  g('checkout', '-q', main);
+  g('checkout', '-q', '-b', 'b');
+  fs.appendFileSync(path.join(root, 'style.css'), '.b { color: blue }\n');
+  g('commit', '-q', '-am', 'b css');
+  g('checkout', '-q', '-b', 'c');
+  fs.writeFileSync(path.join(root, 'conf.js'), 'const port = 3;\nmodule.exports = port;\n');
+  g('commit', '-q', '-am', 'c js');
+  // On b (css only): merging a conflicts in style.css alone; both rules are kept.
+  g('checkout', '-q', 'b');
+  assert.notStrictEqual(g('merge', '-q', '--no-edit', 'a').status, 0);
+  g('merge', '--abort');
+  assert.deepStrictEqual(pipeline.unionMerge(root, 'a', ['style.css']), ['style.css']);
+  const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+  assert.ok(css.includes('.a { color: red }') && css.includes('.b { color: blue }') && !/<<<<|>>>>/.test(css), css);
+  assert.strictEqual(g('status', '--porcelain').stdout, '');
+  assert.ok(!fs.existsSync(path.join(root, '.git', 'info', 'attributes')) || !/merge=union/.test(fs.readFileSync(path.join(root, '.git', 'info', 'attributes'), 'utf8')), 'the attribute is not left behind');
+  // On c (js changed too): the JavaScript would not parse with both lines, so nothing is merged.
+  g('checkout', '-q', 'c');
+  const head = g('rev-parse', 'HEAD').stdout.trim();
+  assert.strictEqual(pipeline.unionMerge(root, 'a', ['conf.js', 'style.css']), null);
+  assert.strictEqual(g('rev-parse', 'HEAD').stdout.trim(), head);
+  assert.strictEqual(g('status', '--porcelain').stdout, '', 'the tree is as it was before the merge');
+  assert.strictEqual(pipeline.unionMerge(root, 'a', ['package-lock.json']), null, 'never for a lockfile');
+});
+
+test('the review writes as it goes, and a review cut by its budget still counts for what it wrote (A39)', async () => {
+  assert.match(pipeline.REVIEW_TASK, /First call: write \.eccode\/plan\/review\.json with \{"findings": \[\]\}/);
+  assert.match(pipeline.REVIEW_TASK, /write it into the report at once/);
+  assert.match(pipeline.reviewTask('  a.js (10)'), /Files in the repository \(lines\):\n  a\.js \(10\)/);
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-review-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  const runStep = async ({ label, gate }) => {
+    calls.push(label);
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    if (label === 'review') {
+      // One finding written down, then the budget of tool calls ran out.
+      fs.writeFileSync(path.join(dir, 'review.json'), JSON.stringify({ findings: [{ id: 'R1', severity: 'high', category: 'bug', file: 'calc.js', line: 1, failing_case: 'sub(1, 2) returns 3', fix: 'subtract' }] }));
+      return { stop: 'budget_calls' };
+    }
+    if (label === 'compare') fs.writeFileSync(path.join(dir, 'alternatives.md'), '## Suggested enhancements\n- none\n');
+    return { stop: 'done', gate: gate ? { resolved: true, qaTests: 1 } : null };
+  };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: () => () => null });
+  assert.strictEqual(p.verify.review.ok, true);
+  assert.strictEqual(p.verify.review.findings, 1);
+  assert.ok(calls.includes('fix'), 'the finding it wrote down is fixed');
+});
+
+test('a slice is told how to read: long files not whole, the stylesheet appended to, no re-read after an edit (A39)', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-map-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'small.js'), 'a\n'.repeat(20));
+  fs.writeFileSync(path.join(root, 'style.css'), 'a {}\n'.repeat(900));
+  const map = pipeline.repoMap(root);
+  assert.match(map, /small\.js \(21\)/);
+  assert.match(map, /style\.css \(901: long, do not read it whole\)/);
+  const t = pipeline.SLICE_TASK({ design: 'D', slice: { id: 'S2', title: 't', criteria: ['AC1'], files: [] }, index: 1, total: 2, done: [], files: map });
+  assert.match(t, /a file of up to 300 lines whole, in one command \(cat\)/);
+  assert.match(t, /appending at its end without reading it/);
+  assert.match(t, /do not read the file again to check it/);
+  assert.match(pipeline.SYSTEM('/r'), /\/tmp\/with-app '<start command>' '<check commands>'/);
 });

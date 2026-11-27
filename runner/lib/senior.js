@@ -134,15 +134,33 @@ function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const QA_TASK = (spec, characterize = false) => [
+const QA_TASK = (spec, characterize = false, known = '') => [
   'The product specification: every task given to the developers so far, oldest first. The last one is NEW.',
   '',
   spec,
+  ...(known ? ['', known] : []),
   ...(characterize ? [
     '',
     'This product existed before the first task above, and nothing tests what it already does. Before testing the NEW task, explore the running app from outside (follow the links from its home page, try the routes its readme names) and write up to 6 tests in .eccode-qa/existing.test.js that pin what it visibly does now: page headings, links, forms, API responses. They protect existing behaviour from later changes.',
   ] : []),
 ].join('\n');
+
+/**
+ * What a tester need not find out again, said by code at the start of its task: the shared
+ * launcher written by an earlier tester (its text, so it is not read again), the earlier
+ * test files (so they are not written again), and that playwright and its browser work, when
+ * the harness has just seen them work. In run c1 the tester was 22% of all tokens (253 calls,
+ * 3.98M): at every one of its 11 gates it read the launcher, the readme and the scripts again
+ * and went looking for playwright (PROTOCOL A39).
+ */
+function qaKnown({ launcher = null, earlier = [], playwright = false }) {
+  const out = [];
+  if (launcher) out.push('The shared helper .eccode-qa/app.js already exists, is in place and works with the app as it runs now. Do not read it again and do not find out again how the app starts. It is:', '```js', launcher.trim(), '```');
+  if (earlier.length) out.push(`Earlier tasks are already tested by these files, which the harness keeps and runs again by itself: ${earlier.join(', ')}. Do not write or run them again.`);
+  if (playwright) out.push('playwright and its browser are installed and were checked just now: const { chromium } = require(\'playwright\') works in a test file as it is. Do not look for it, install it or check it.');
+  if (out.length) out.unshift('What is already known (checked by the harness a moment ago):');
+  return out.join('\n');
+}
 
 // The tester's characterization tests pin what the product already did, which no
 // task states: the referee does not judge them.
@@ -304,14 +322,24 @@ function makeGate({ root, itemId, spec, shell, runQa, judge = null, log = () => 
     if (fs.existsSync(shared)) { fs.mkdirSync(work, { recursive: true }); fs.copyFileSync(shared, path.join(work, 'app.js')); }
     // The first tester of a chain that starts on existing code also characterizes it.
     const firstTester = !fs.existsSync(path.join(stateDir(root), 'qa'));
-    let r = await runQa({ system: QA_SYSTEM(root), task: QA_TASK(spec, firstTester && hasExistingCode(root)) });
+    // Whether playwright and its browser work here: seen once per shell, by running them.
+    if (shell.playwrightWorks === undefined) {
+      const pw = await shell.run('node -e "require(\'playwright\').chromium.launch().then((b) => b.close()).then(() => console.log(\'pw-ok\'))"', { timeoutMs: 60000 });
+      shell.playwrightWorks = pw.exitCode === 0 && /pw-ok/.test(pw.output);
+    }
+    const known = qaKnown({
+      launcher: fs.existsSync(shared) ? fs.readFileSync(shared, 'utf8').slice(0, 6000) : null,
+      earlier: qaFiles(root).map((f) => path.basename(path.dirname(f)) + '/' + path.basename(f)),
+      playwright: shell.playwrightWorks,
+    });
+    let r = await runQa({ system: QA_SYSTEM(root), task: QA_TASK(spec, firstTester && hasExistingCode(root), known) });
     // A tester that wrote no test leaves nothing to check: once, it is asked again, plainly.
     // (Round 2: GLM as tester ran out of time exploring, twice; the gate then passed on nothing.)
     const wrote = () => fs.existsSync(work) && fs.readdirSync(work).some((f) => f.endsWith('.test.js'));
     report.qaRetried = false;
     if (!wrote()) {
       report.qaRetried = true;
-      const again = await runQa({ system: QA_SYSTEM(root), task: `${QA_TASK(spec, false)}\n\nYour previous attempt wrote no test file. Write .eccode-qa/new.test.js now, in your first tool call: at most 5 tests of the NEW task's main requirements. Then run it once and reply DONE.` });
+      const again = await runQa({ system: QA_SYSTEM(root), task: `${QA_TASK(spec, false, known)}\n\nYour previous attempt wrote no test file. Write .eccode-qa/new.test.js now, in your first tool call: at most 5 tests of the NEW task's main requirements. Then run it once and reply DONE.` });
       if (again.usage) r = { ...r, usage: Object.fromEntries(['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].map((k) => [k, ((r.usage || {})[k] || 0) + ((again.usage || {})[k] || 0)])), costUsd: (r.costUsd || 0) + (again.costUsd || 0), stop: again.stop };
     }
     report.qaStop = r.stop;
@@ -405,4 +433,4 @@ function makeGate({ root, itemId, spec, shell, runQa, judge = null, log = () => 
   };
 }
 
-module.exports = { SYSTEM, QA_SYSTEM, QA_TASK, hasExistingCode, REFEREE_SYSTEM, TRIAGE_SYSTEM, invalidTests, testProblems, makeGate, recordSpec, qaFiles, failedTests, ownTestCommand, stateDir };
+module.exports = { qaKnown, SYSTEM, QA_SYSTEM, QA_TASK, hasExistingCode, REFEREE_SYSTEM, TRIAGE_SYSTEM, invalidTests, testProblems, makeGate, recordSpec, qaFiles, failedTests, ownTestCommand, stateDir };
