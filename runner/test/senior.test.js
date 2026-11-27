@@ -321,3 +321,30 @@ test('a tester that wrote no test is asked once more, plainly; its second attemp
   assert.strictEqual(r.gate.rounds, 1, 'the second attempt\'s test caught the defect');
   assert.strictEqual(r.gate.resolved, true);
 });
+
+test('a tester test file that does not parse is not run, is reported and does not block; the builder is not sent after it (A38)', async () => {
+  const dir = repo();
+  fs.writeFileSync(path.join(dir, 'calc.js'), 'exports.add = (a, b) => a + b;\n');
+  const kept = path.join(dir, '.git', 'eccode', 'qa');
+  // The tester was cut off in the middle of an edit: an orphaned "} finally {".
+  fs.mkdirSync(path.join(kept, 'demo-c0'), { recursive: true });
+  fs.writeFileSync(path.join(kept, 'demo-c0', 'new.test.js'), "const test = require('node:test');\ntest('a', async () => {\n  const x = 1;\n  } finally { x; }\n});\n");
+  // A healthy file of another item still runs and passes.
+  fs.mkdirSync(path.join(kept, 'demo-c1'), { recursive: true });
+  fs.writeFileSync(path.join(kept, 'demo-c1', 'add.test.js'), "const test = require('node:test'); const assert = require('node:assert'); test('add sums', () => { assert.strictEqual(require('../calc').add(2, 3), 5); });\n");
+  const adapter = fake.create({ script: [fake.say('DONE'), fake.say('DONE. I wrote no tests.')] });
+  const shell = new tools.Shell({ root: dir, isolate: false });
+  let judged = 0;
+  const gate = senior.makeGate({
+    root: dir, itemId: 'demo-c2', spec: senior.recordSpec(dir, 'demo-c2', 't'), shell,
+    judge: async () => { judged += 1; return { text: 'END.' }; },
+    runQa: ({ system, task }) => runTask({ adapter, system, task, execute: tools.executor({ root: dir, shell }), fuse: { maxCalls: 5, maxMs: 60000 }, maxAutoReplies: 1 }),
+  });
+  const r = await runTask({ adapter, system: senior.SYSTEM(dir), task: 't', execute: tools.executor({ root: dir, shell }), fuse: { maxCalls: 5, maxMs: 60000 }, onDone: gate });
+  assert.strictEqual(r.stop, 'done');
+  assert.strictEqual(r.gate.resolved, true, 'the unparsable file did not block');
+  assert.strictEqual(r.gate.rounds, 0, 'no fix round was spent on it');
+  assert.deepStrictEqual(r.gate.unparsable, ['demo-c0/new.test.js']);
+  assert.deepStrictEqual(r.gate.quarantined, ['demo-c0']);
+  assert.strictEqual(judged, 0, 'no triage call was needed');
+});

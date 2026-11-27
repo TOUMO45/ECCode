@@ -246,10 +246,23 @@ function makeGate({ root, itemId, spec, shell, runQa, judge = null, log = () => 
     for (const item of fs.existsSync(kept) ? fs.readdirSync(kept).sort() : []) {
       if (item === SHARED) continue;
       const from = path.join(kept, item);
-      const tests = fs.readdirSync(from).filter((f) => f.endsWith('.test.js'));
+      let tests = fs.readdirSync(from).filter((f) => f.endsWith('.test.js'));
       if (!tests.length) continue;
       fs.rmSync(work, { recursive: true, force: true });
       fs.cpSync(from, work, { recursive: true });
+      // A test file that does not parse (a tester cut off in the middle of an edit) says nothing
+      // about the product and the builder cannot repair it: it is not run, reported, not blocking.
+      const unparsable = [];
+      for (const f of tests) {
+        const c = await shell.run(`node --check ${JSON.stringify(`.eccode-qa/${f}`)}`, { timeoutMs: 30000 });
+        if (c.exitCode !== 0 && /SyntaxError/.test(c.output || '')) unparsable.push({ file: f, output: tail(c.output, 400) });
+      }
+      if (unparsable.length) {
+        report.unparsable = [...new Set([...(report.unparsable || []), ...unparsable.map((u) => `${item}/${u.file}`)])];
+        warnings.push(`[${item}] ${unparsable.map((u) => u.file).join(', ')}: the tester's test file has a syntax error and was not run. Nothing is known from it; check that feature yourself.\n${unparsable[0].output}`);
+        tests = tests.filter((f) => !unparsable.some((u) => u.file === f));
+        if (!tests.length) { report.quarantined.push(item); fs.rmSync(work, { recursive: true, force: true }); continue; }
+      }
       // Every item's tests start the app through today's launcher.
       if (fs.existsSync(shared)) fs.copyFileSync(shared, path.join(work, 'app.js'));
       // NODE_TEST_CONTEXT, inherited from a parent test runner, would turn this run's report into a subtest stream.
