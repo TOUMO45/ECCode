@@ -695,3 +695,31 @@ before the run starts.**
 - *Limit known now.* e1 runs at the same time as d1 on the same free endpoint, to have both answers in
   one day: the two runs slow each other, so wall time is reported but is not comparable with c1's or
   FREE's; tokens and calls are.
+
+**A41, 2026-11-27 14:10 UTC: run f1, the loop design's first two parts (hand-over notes, cheaper
+turns), against e1. Written before the run starts.**
+- *From public work* (three research passes over open repositories and papers on 27 Nov; most paper
+  figures were read from search excerpts, not from the papers, and are "as reported"): multi-agent
+  systems cost many times a single loop and suit independent work, not features that build on each
+  other; the long-run harnesses that work keep one builder with a fresh context per feature and their
+  state in files (a feature list, an append-only progress note, git), which nobody has measured in
+  isolation; file reads are most of an agent's tokens (76% in one study) and dropping superseded copies
+  by rule is reported to remove 40-60% of input tokens with the same results; masking old outputs beats
+  model-written summaries; a syntax check at the edit helps (15% to 18% in one ablation). Also: Web-Bench
+  is meant to be run one task per call with test feedback and a retry; our one-brief runs compare with
+  each other, not with published scores.
+- *What f1 adds to e1* (code 4bbf0e0, in a third clone, `ECCode-loop`; 102 runner tests pass):
+  1. *Hand-over notes* (`--handover on`): each slice's builder ends with a note of at most 8 lines for
+     the next (what exists and where, how to start and check it, surprises); code keeps it in
+     `.eccode/plan/notes.md` with the files the slice changed and puts the notes in the next slice's task.
+  2. *Cheaper turns*: an older copy of a file is cut from the history at every turn once the file has
+     been read whole or written whole again, under any budget (before: only over the budget); with
+     `--lean-turns on` a tool result is cut at 12,000 characters (was 30,000) and an edit that leaves a
+     JavaScript or JSON file unparsable says so at once.
+  Otherwise as e1: spec, design, plan, the slices one after another, no tester, no gate, no Verify stage
+  (`--parallel 1 --gates none --verify none`). Same brief, model, grader, ledger.
+- *How it will be read.* f1 against e1: tokens and calls of the slice builders, input tokens per turn,
+  the share of repeated reads, and the score. The two parts are tested together, so f1 cannot say which
+  of them did what. One run each: a difference in tokens smaller than the two FREE runs' own (40%) is
+  not a result. A score below e1's by more than 4 means the cheaper turns cost quality.
+- *Limit.* f1 runs while d1 and e1 run, on the same endpoint: wall time is not comparable.
