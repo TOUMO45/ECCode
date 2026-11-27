@@ -439,7 +439,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3 }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -652,6 +652,11 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
 
   // Verify: the whole product, then a review, its fixes, and a comparison; then the report.
   const verify = state.verify || (state.verify = { whole: null, review: null, fix: null, compare: null });
+  // Without the Verify stage (an ablation: what do the slices alone give?) the report is written from the slices.
+  if (!verifySteps) {
+    fs.writeFileSync(path.join(dir, 'build-report.md'), report({ spec: read('spec.md'), ac, plan, slices, verify, findings: [], alternatives: '' }));
+    return out({ stop: slices.every((x) => x.stop === 'done') ? 'done' : 'slices_incomplete', slices, plan, verify });
+  }
   const vdone = state.verifyDone;
   const all = ac.map((a) => `${a.id}: ${a.text}`).join(' | ');
   if (!vdone.includes('whole')) {

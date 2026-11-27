@@ -511,3 +511,25 @@ test('a slice is told how to read: long files not whole, the stylesheet appended
   assert.match(t, /do not read the file again to check it/);
   assert.match(pipeline.SYSTEM('/r'), /\/tmp\/with-app '<start command>' '<check commands>'/);
 });
+
+test('slices only: with no gates and no Verify stage the pipeline is spec, design, plan and the slices, then the report (A40)', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-slices-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  const runStep = async ({ label, gate }) => {
+    calls.push({ label, gate: !!gate });
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    return { stop: 'done', gate: null };
+  };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: null, verifySteps: false });
+  assert.strictEqual(p.stop, 'done');
+  assert.deepStrictEqual(calls.map((c) => c.label), ['spec', 'design', 'plan', 'slice-S1', 'slice-S2']);
+  assert.ok(calls.every((c) => !c.gate));
+  assert.match(fs.readFileSync(path.join(dir, 'build-report.md'), 'utf8'), /## Whole-product verification\n- not run/);
+  // A second start runs nothing more.
+  calls.length = 0;
+  await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: null, verifySteps: false });
+  assert.deepStrictEqual(calls, []);
+});

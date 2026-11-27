@@ -34,6 +34,8 @@ const USAGE = `usage: harness.js --model <id> [options]
   --config free|guided|senior   configuration (default: $ECCODE_BENCH_VARIANT if known, else free)
   --gate-rounds <n>             SENIOR: done-gate refusals before DONE is accepted anyway (default 2)
   --qa-model <id>               SENIOR: the model the tester, referee and triage use (default: --model)
+  --gates <each|none>           PIPELINE: the independent tester's gate after each slice or wave and on the whole product (default each)
+  --verify <full|none>          PIPELINE: the stage after the slices: whole-product check, review, fixes, comparison (default full)
   --parallel <n>                PIPELINE: slices built at once by separate engineers, each in its own copy (default 3; 1 = one by one)
   --qa-max-calls <n>            SENIOR: the independent tester's tool-call fuse (default 60)
   --qa-max-minutes <n>          SENIOR: the independent tester's time fuse (default 60)
@@ -269,7 +271,8 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     root,
     brief: task,
     runStep,
-    makeSliceGate: makeGateFor ? ({ id, text }) => makeGateFor(id, text) : null,
+    makeSliceGate: makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
+    verifySteps: o.verify !== 'none',
     log,
     parallel: Number(o.parallel || 3) > 1,
     maxParallel: Number(o.parallel || 3),
