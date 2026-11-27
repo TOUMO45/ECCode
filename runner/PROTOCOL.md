@@ -565,3 +565,62 @@ slice copies and the ledger were intact. Resumed at 20:43 with the same command 
 9ebc3e4, unchanged): the pipeline took up wave 8 with S12 and S13. By A35 this is the same run. The 3 h
 25 min in which nothing ran are not counted as c1's wall time; the work S12 and S13 had done in their
 conversations before the restart is paid for again and stays in c1's tokens.
+
+**A38, 2026-11-27 05:00 UTC: c1's result; a second fault found in its Verify gate, fixed after the run.**
+- *How it ended.* The pipeline ended by itself at 04:30 with `stop: done`, every stage reached: 13 slices
+  in 8 waves, each gated; the whole-product check and its gate; the review; the comparison and the report.
+  The bench driver was gone since the first stop (A36), so the final state was committed by hand as
+  "harness final: wb-express-brief20" (9d3e961, bundle
+  `transcripts-wbx/eccode-chain-without-IwGOuV-wb-express-brief20-c1-final.bundle`), as b4's was, and
+  graded as every item.
+- *Result* (`results/regrade-brief20-pipeline-glm-5.3-flash-c1.jsonl`, `compare.js`): PIPELINE c1 87/92,
+  **86/91 fair**. FREE b1 73/91, FREE b2 59/91, PIPELINE b4 85/91. c1's four fair failures: admin portal
+  visibility (task 13), payment and stock (task 17: 2), comment form after commenting (task 19); its fifth
+  failure is the known-defect test (task 6). All four are tests b4 also failed.
+- *Verdict by the rule of A28/A35:* PIPELINE improves (86 is above both FREE scores, by 13 over the
+  better one). Two PIPELINE runs now (85 and 86), one model, one project.
+- *Cost, the question of this run* (answered calls; the ledger and the transcripts agree): **1,143 model
+  calls, 17.79M tokens** (16.97M in, 0.82M out), **24.9 hours** of running time in three parts (87 + 937 +
+  467 minutes; the 3 h 25 min of the machine restart are not counted, A37), of which about 5.4 hours were
+  counted as waiting for the provider. Against b4: 20.74M tokens, 1,086 calls, 21.4 hours: 14% fewer
+  tokens, more calls, more time. Against FREE (2.25M / 86 calls / 59 min and 1.59M / 57 / 108 min): 8 to 11
+  times the tokens, 13 to 20 times the calls, 14 to 25 times the time. **The cost is not solved:** A34's
+  estimate of "about 12M for a whole run with the final code" was too low by a third.
+- *Where the tokens went.* Slice builders 8.22M (46%); the independent tester 3.98M (22%); wave
+  integrations with their gate fix rounds 2.34M (13%); the whole-product check 1.51M (8%); the review
+  0.62M; merges 0.42M; planning 0.43M; the comparison 0.17M; referee and triage 0.11M. Per slice
+  (builder only): S1 0.09M, S2 0.57M, S3 0.29M, S4 0.28M, S5 0.59M, S6 0.24M, S7 0.28M, S8 0.48M, S9 0.41M,
+  S10 2.20M (89 calls, with its gate fix round), S11 0.59M, S12 1.43M (stopped by the hard budget at 90
+  calls), S13 0.77M. Integrations 0.48M-0.82M each. A34's "0.87M-1.45M per slice with its tester" held
+  for the small slices (0.2M-0.7M) and not for the three large ones.
+- *Waste that can be named:* the plan-limit fault 65K (A36); S12/S13 work paid twice after the restart
+  165K (A37); the review, cut at its hard budget with no findings written, 0.62M; the Verify fix round
+  spent on the tester's unparsable file about 0.5M (below).
+- *What the gates did.* 11 gates: 8 passed at the first round; 3 needed a second round. Two of those
+  caught a real defect before it reached the product: a layout regression after the first parallel merge,
+  and a cart popover that did not show an item just added. The third was the fault below.
+- *Fault in the Verify gate.* The whole-product tester reached its 60-minute time fuse in the middle of
+  an edit (two requests the provider dropped took 40 of them) and left `new.test.js` with a syntax error.
+  The triage judged it right ("TEST: new.test.js -- the failure is in the test file itself") but named
+  the file, not the failure's label, so the gate did not accept the verdict and sent the builder "a test
+  file failed to run". The builder found the tester's kept file under `.git/eccode/qa/V-whole/`, repaired
+  the syntax and added the login the specification requires (two edits, no assertion removed or
+  weakened; the edits are in the transcript and a copy of the file in `harness/evidence-c1/`); round 2
+  passed. Two things are wrong there: the gate blocked on a file that says nothing about the product, and
+  the builder can read and edit the tester's files. **Limit of c1:** the whole-product tests that counted
+  are the tester's file as repaired by the builder, minus the AC72 test the referee had set aside.
+  *Fix* (c5e46b6, made in a separate clone while c1 ran, merged after it ended): a tester file that does
+  not parse is not run, is reported (`gate.unparsable`) and does not block; one test; 92 pass. Not fixed
+  yet: the builder's access to the tester's files.
+- *The review did nothing in c1:* 42 calls, 0.62M tokens, cut at 40 tool calls while still reading code,
+  no findings file, so no review fixes. The build report says so (`review: budget_calls`).
+- *Human interaction:* none by the model. The operator stopped the run once to fix A36 and resumed it
+  once after the machine restart.
+- *What to fix next, by what it would save:* (1) large slices: S10 and S12 took 3.6M of 8.2M; a builder
+  re-reads files that context clearing removed, and loses turns to its own stale server on a fixed port;
+  (2) the tester costs 22%: it rediscovers how to start the app and where playwright is at every gate;
+  (3) integrations: every one hit its soft budget re-reading the merged code, and parallel slices nearly
+  always conflict in `index.js`, the stylesheet and one view; (4) the review must write findings as it
+  goes; (5) the tester's files must be out of the builder's reach, and a tester cut off must leave a file
+  that parses; (6) a dropped request costs 20 minutes before the retry and counts against the tester's
+  time fuse; (7) the plan step: 33 calls for a 4 KB file.
