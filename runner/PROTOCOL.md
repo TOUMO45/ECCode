@@ -672,7 +672,7 @@ conversations before the restart is paid for again and stays in c1's tokens.
   cheaper one. No target figure is promised: A34's estimate was wrong by a third, and one run of a
   weak model on a slow endpoint varies (the two FREE runs differ by 14 tests and 40% in tokens).
 
-**A40, 2026-11-27 13:05 UTC: run e1, slices only: which parts of the pipeline buy the quality? Written
+**A40, 2026-11-27 12:44 UTC: run e1, slices only: which parts of the pipeline buy the quality? Written
 before the run starts.**
 - *Why.* c1 cost 8 to 11 times FREE. 95.4% of its tokens are input: 1,143 turns at 14.7K input tokens
   each (FREE: 57 to 86 turns at about 27K). Testers, integrations, merges, the whole-product check and the
@@ -696,7 +696,7 @@ before the run starts.**
   one day: the two runs slow each other, so wall time is reported but is not comparable with c1's or
   FREE's; tokens and calls are.
 
-**A41, 2026-11-27 14:10 UTC: run f1, the loop design's first two parts (hand-over notes, cheaper
+**A41, 2026-11-27 12:52 UTC: run f1, the loop design's first two parts (hand-over notes, cheaper
 turns), against e1. Written before the run starts.**
 - *From public work* (three research passes over open repositories and papers on 27 Nov; most paper
   figures were read from search excerpts, not from the papers, and are "as reported"): multi-agent
