@@ -566,8 +566,8 @@ slice copies and the ledger were intact. Resumed at 20:43 with the same command 
 25 min in which nothing ran are not counted as c1's wall time; the work S12 and S13 had done in their
 conversations before the restart is paid for again and stays in c1's tokens.
 
-**A38, 2026-11-27 05:00 UTC: c1's result; a second fault found in its Verify gate, fixed after the run.**
-- *How it ended.* The pipeline ended by itself at 04:30 with `stop: done`, every stage reached: 13 slices
+**A38, 2026-11-27 04:35 UTC: c1's result; a second fault found in its Verify gate, fixed after the run.**
+- *How it ended.* The pipeline ended by itself at 04:29 with `stop: done`, every stage reached: 13 slices
   in 8 waves, each gated; the whole-product check and its gate; the review; the comparison and the report.
   The bench driver was gone since the first stop (A36), so the final state was committed by hand as
   "harness final: wb-express-brief20" (9d3e961, bundle
@@ -624,3 +624,8 @@ conversations before the restart is paid for again and stays in c1's tokens.
   goes; (5) the tester's files must be out of the builder's reach, and a tester cut off must leave a file
   that parses; (6) a dropped request costs 20 minutes before the retry and counts against the tester's
   time fuse; (7) the plan step: 33 calls for a 4 KB file.
+- *Graded twice.* The product was graded at 04:31 and again at 04:45 (`results/recheck-c1.jsonl`), after an
+  operator mistake was repaired: the commit c5e46b6 carried two `node_modules` symlinks from the clone it
+  was made in, and merging it replaced the runner's and the toolchain's installed packages with links to
+  themselves. The links were removed (879101c), the packages installed again, 92 tests pass. Both gradings
+  give 87/92 with the same five failing tests; the first was made before the merge.
