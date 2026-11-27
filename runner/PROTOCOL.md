@@ -723,3 +723,42 @@ turns), against e1. Written before the run starts.**
   of them did what. One run each: a difference in tokens smaller than the two FREE runs' own (40%) is
   not a result. A score below e1's by more than 4 means the cheaper turns cost quality.
 - *Limit.* f1 runs while d1 and e1 run, on the same endpoint: wall time is not comparable.
+
+**A42, 2026-11-27 20:42 UTC: results of e1 and f1, why cart, order and payment fail in both, and the
+browser smoke gate. The rule for the next run (g1) is written here before it starts. d1 still runs.**
+- *e1* (slices only, A40): 79 of 92, fair 78 of 91; 2.66M tokens, 206 calls, 24,466 s of wall time
+  (shared machine, not comparable). By A40's rule 78 is in the 74-81 band: slicing and gates both matter.
+- *f1* (e1 + hand-over notes + cheaper turns, A41): 81 of 92, fair 80 of 91; 2.88M tokens, 202 calls,
+  26,703 s. Tokens are 8% above e1's, not below: by A41's rule (under 40% is not a result) the two parts
+  showed no saving. The score is 2 above e1's, one run each: not a result either.
+- *Why tasks 15-17 fail* (10 of e1's 12 real failures, 6 of f1's 10). The hidden tests were run again on
+  each product with their error messages, and each cause was proved by a one-line patch on a copy (the
+  graded products and scores are unchanged):
+  1. e1: the product page saves to the cart but never tells the cart button to load again, so the
+     counter stays at 0 until a reload. Patched: all 6 cart tests pass.
+  2. f1: "Add to cart" disables itself while saving and is enabled again only on an error, so a second
+     click waits for ever. Patched: all 6 cart tests and 2 order tests pass.
+  3. Left in both after the patch: "Place Order" shown with an empty cart (the brief does not ask for it
+     hidden; c1 passed it); the payment test looks for `.product-quantity` while the brief (feature 6)
+     asks for `.product_quantity`, so "Test Pay Order" fails in every run so far (c1, FREE b1 and b2,
+     e1, f1) — a second disagreement between brief and tests, after task 6's; the scoring rule is NOT
+     changed for it now; f1 pays an order for more items than are in stock and leaves a payment with too
+     few coins "Pending payment"; e1's "not enough stock" case was not traced.
+  The first two are one kind of bug: a page of one slice with a component of another, visible only in a
+  browser, at the second action. The builders check with requests to the API, and the API was right in
+  both. c1, with the tester gate, passed all cart and order tests.
+- *The change* (code 7e3ca10, in `ECCode-fix`, branch work/slices-e1; 108 runner tests pass):
+  `--gates smoke`. A slice that changes what a browser shows writes `.eccode/smoke/<id>.js`, a playwright
+  script that does what a user does, every repeatable action twice, and reads the page after each.
+  When a step says DONE the harness itself runs that script and every earlier slice's, and sends a
+  failure back with its output, at most `--gate-rounds` times (2). A slice that changed UI files and
+  wrote no script is sent back too. No tester, no second conversation. Tested with a real browser on
+  f1's bug (a button that works once: the API check passes, the gate refuses, the fix passes).
+- *Limit of the change.* The builder writes its own check, so it tests what the builder thought of; the
+  harness enforces only that it exists, runs and passes, and that earlier ones still pass.
+- *Rule for g1* (as e1 plus `--gates smoke`: `--parallel 1 --gates smoke --verify none`; same brief,
+  model, grader, ledger), read against e1 (fair 78, 2.66M tokens, 206 calls):
+  fair score 82 or more with at most 4.0M tokens (1.5 times e1): the smoke gate is worth its cost and
+  is kept; 79 to 81: no gain shown (within f1's distance from e1); 78 or less: it does not help;
+  more than 5.3M tokens (2 times e1) at any score: too dear as built. Also reported: how many of the 12
+  tests of tasks 15-17 pass (e1 2, f1 6, c1 10), how often the gate refused and what for. One run.
