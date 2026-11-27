@@ -630,7 +630,7 @@ conversations before the restart is paid for again and stays in c1's tokens.
   themselves. The links were removed (879101c), the packages installed again, 92 tests pass. Both gradings
   give 87/92 with the same five failing tests; the first was made before the merge.
 
-**A39, 2026-11-27 12:40 UTC: the cost fixes made after c1, and run d1. Written before the run starts.**
+**A39, 2026-11-27 12:35 UTC: the cost fixes made after c1, and run d1. Written before the run starts.**
 - *What c1's transcripts showed* (counted by code over every builder tool call): of the slice builders'
   561 tool calls, 273 were reads of files and 186 of those read a file already read in the same step; 78
   started, looked for or killed a server; 109 were edits. The stylesheet (1,578 lines at the end) was
