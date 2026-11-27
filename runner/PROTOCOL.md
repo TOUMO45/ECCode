@@ -671,3 +671,27 @@ conversations before the restart is paid for again and stays in c1's tokens.
   A lower cost with a score inside or below FREE's band (73 or less) is a worse pipeline, not a
   cheaper one. No target figure is promised: A34's estimate was wrong by a third, and one run of a
   weak model on a slow endpoint varies (the two FREE runs differ by 14 tests and 40% in tokens).
+
+**A40, 2026-11-27 13:05 UTC: run e1, slices only: which parts of the pipeline buy the quality? Written
+before the run starts.**
+- *Why.* c1 cost 8 to 11 times FREE. 95.4% of its tokens are input: 1,143 turns at 14.7K input tokens
+  each (FREE: 57 to 86 turns at about 27K). Testers, integrations, merges, the whole-product check and the
+  review are 9.4M of its 17.8M, and in c1 their gates caught two real defects; none caught the four fair
+  tests c1 and b4 both fail. FREE passes every hidden test of tasks 1-10 in both runs and fails only in
+  tasks 7, 9 and 11-20. So the gain may come from cutting the work into slices, each built in a fresh
+  conversation, and not from the checking around them. Nobody has measured that here.
+- *What e1 is.* The pipeline's spec, design and plan, then every slice built one after another in the
+  main repository, each in its own conversation, with the same slice task as d1 (the builder fixes of
+  A39 included). No tester, no gate, no parallel wave, no merge, no integration, no whole-product
+  check, no review, no comparison: `--parallel 1 --gates none --verify none` (code cb4fafb, made in a
+  separate clone, `ECCode-fix`, so that d1's code is not touched; d1 runs from `ECCode-lean`).
+  Same brief, model, grader, ledger.
+- *How it will be read* (one run each, so every statement is "as far as one run shows"):
+  82 or more of 91 fair: slicing alone carries the quality on this project (within 4 of the two full
+  runs, 85 and 86); the checking stages then have to earn their cost some other way. 73 or less (inside
+  FREE's band): the gates are what buys it, and the next step is the cheapest set of gates that holds
+  the score. 74 to 81: both matter; next, sparse gates (one every few slices and one at the end).
+- *Cost reported:* calls, tokens, tokens by slice, against d1's and c1's builders and against FREE.
+- *Limit known now.* e1 runs at the same time as d1 on the same free endpoint, to have both answers in
+  one day: the two runs slow each other, so wall time is reported but is not comparable with c1's or
+  FREE's; tokens and calls are.
