@@ -629,3 +629,45 @@ conversations before the restart is paid for again and stays in c1's tokens.
   was made in, and merging it replaced the runner's and the toolchain's installed packages with links to
   themselves. The links were removed (879101c), the packages installed again, 92 tests pass. Both gradings
   give 87/92 with the same five failing tests; the first was made before the merge.
+
+**A39, 2026-11-27 12:40 UTC: the cost fixes made after c1, and run d1. Written before the run starts.**
+- *What c1's transcripts showed* (counted by code over every builder tool call): of the slice builders'
+  561 tool calls, 273 were reads of files and 186 of those read a file already read in the same step; 78
+  started, looked for or killed a server; 109 were edits. The stylesheet (1,578 lines at the end) was
+  read 43 times. In the integrations: 203 calls, 77 reads (38 repeated), 36 for the server, 10 edits. The
+  review: 40 calls, 33 reads, no finding written. Four of six parallel merges conflicted (index.js, the
+  stylesheet, one view) and went to a model. The tester: 253 calls at 11 gates.
+- *The fixes* (`plugin/lean` accfec8; 98 runner tests pass):
+  1. *Builders.* (a) Context clearing cuts the only copy of a file only while the history is over the
+     budget itself, not down to the target (a cut file is read again, a whole turn). (b) `/tmp/with-app
+     '<start>' '<checks>'` in every isolated shell: starts the app on a free port, waits, runs the
+     checks, stops it, shows the app's output on failure; every step's system text says that a
+     background server ends with its command and to use it. (c) A slice is told to read a file of up to
+     300 lines whole and once, to grep in a longer one (the file map marks them), to append to a
+     stylesheet without reading it, and not to read a file again after an edit.
+  2. *Tester.* Its task now says what is already known, by code: the text of the shared launcher (not
+     to be read again), the earlier test files (not to be written again), and that playwright and its
+     browser work when the harness has just run them. Its soft budget of tool calls is 20 (was 30).
+  3. *Integration.* A merge conflict is first tried with both sides kept line by line (git's union
+     merge) and accepted only if every conflicted file still parses (JavaScript, JSON) and holds no
+     marker; otherwise a model resolves it as before. The lead is told what each slice changed, which
+     files more than one slice changed, and which were merged automatically, and to read only those.
+     Its soft budget is 20 (was 30).
+  4. *Review.* It writes an empty report first, then each finding as it has it; it is given the file
+     map and told to read the server side first; a review ended by its budget of calls is judged by the
+     file it wrote (before, it was thrown away).
+  Also: the final snapshot is made on a resumed run too (c1's had to be committed by hand).
+- *Not changed* (known, left for later): the builder can reach the tester's kept files; a tester cut
+  off mid-edit; the 20-minute request timeout; the plan step's cost.
+- *Run d1.* Same brief, model and grader; a fresh start with the bench driver
+  (`run-wbx3.sh wb-express-brief20 glm-5.3-flash pipeline zai-org/GLM-5.3-Flash d1`,
+  `--max-minutes 1440 --max-calls 2000`), same ledger (17.79M of it are c1's).
+- *Rule.* Quality as in A28/A35: PIPELINE improves only above both FREE scores (73 and 59 of 91). The
+  question is cost again, now against c1: 1,143 calls, 17.79M tokens, 24.9 h. What will be reported
+  whatever it is: the totals; tokens by kind of step against c1's (builders 8.22M, tester 3.98M,
+  integrations 2.34M, whole-product check 1.51M, review 0.62M, merges 0.42M); the share of repeated
+  reads and of server calls among the builders' calls against 33% and 14%; merges resolved without a
+  model; the review's findings and whether they were fixed; the score against c1's 86 and b4's 85.
+  A lower cost with a score inside or below FREE's band (73 or less) is a worse pipeline, not a
+  cheaper one. No target figure is promised: A34's estimate was wrong by a third, and one run of a
+  weak model on a slow endpoint varies (the two FREE runs differ by 14 tests and 40% in tokens).
