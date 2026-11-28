@@ -778,7 +778,7 @@ background watcher reached its 2-hour limit), not the pipeline. Nothing was chan
   wherever the count is compared with a limit (g1's 4.0M and 5.3M limits of A42 are not changed).
   Wall time: the 96 minutes the machine was down are not counted; time is the sum of the two parts.
 
-**A44, 2026-11-28 06:25 UTC: result of g1 (slices + browser smoke gate), read against the rule of A42.**
+**A44, 2026-11-28 06:15 UTC: result of g1 (slices + browser smoke gate), read against the rule of A42.**
 Run g1 = e1's settings plus `--gates smoke` (ECCode-fix 7e3ca10), same brief, model, grader and
 ledger. It was cut once by the machine restart of A43 and resumed; the cut step had spent about
 18K tokens (2,011,788 at S6's gate, 2,029,622 at the cut), so the redone work is under 1% of the run.
