@@ -592,3 +592,13 @@ test('harness: --gates kit gives the slice the kit note, and --context-window re
   assert.match(src, /contextWindow: Number\(o\['context-window'\] \|\| 0\)/);
   assert.match(src, /o\.gates === 'kit' \? smoke\.KIT_NOTE/);
 });
+
+test('--batch on appends the batching note to a step\'s system text; off leaves it unchanged (PROTOCOL A50)', () => {
+  const p = require('../lib/pipeline');
+  const sys = p.SYSTEM('/w');
+  assert.strictEqual(p.withBatch(sys, undefined), sys);
+  assert.strictEqual(p.withBatch(sys, 'off'), sys);
+  assert.strictEqual(p.withBatch(sys, 'on'), `${sys}\n${p.BATCH_NOTE}`);
+  assert.match(p.BATCH_NOTE, /several tool calls/);
+  assert.doesNotMatch(p.BATCH_NOTE, /\.[a-z]+-[a-z]+|product|order/i); // names nothing of the benchmark
+});

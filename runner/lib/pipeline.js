@@ -37,6 +37,11 @@ const SYSTEM = (root) =>
   `${SHELL_NOTE}\n` +
   'Work until the step is done, then reply DONE with a short summary.';
 
+// PROTOCOL A50: each reply resends the whole conversation, and a slice's cost is its turns times that
+// prompt; GLM put several calls in one reply in about 1 turn of 7. `--batch on` asks for it.
+const BATCH_NOTE = 'Each reply can hold several tool calls, and every reply resends the whole conversation, so put in ONE reply every call that does not need the result of another: read all the files you need in one reply (or with one cat of several files), write all the files of a change in one reply, then run the check. Wait for a result only when your next call depends on it.';
+const withBatch = (system, batch) => (batch === 'on' ? `${system}\n${BATCH_NOTE}` : system);
+
 const SPEC_TASK = (brief) => [
   'Product brief:',
   '',
@@ -738,4 +743,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
   ].join('\n');
 }
 
-module.exports = { unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM };
+module.exports = { unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };

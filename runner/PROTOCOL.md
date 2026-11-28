@@ -966,3 +966,35 @@ Measured offline on run g1's transcripts (zero model calls); written before roun
 - *What this rules out and what it points to.* Masking tool output is out for this model. The two
   measured drivers are turns per slice and the growing tail of small calls. A next change has to cut
   one of them without hiding what the model still needs, and is written with its rule before it runs.
+
+**A50, 2026-11-28 20:00 UTC: the next change (round 1b) and its rule, written before it runs.
+Three candidates priced offline on rounds 0-1's twelve real slices (zero model calls).**
+- *Slice pack* (the current text of the slice's planned files, and of the slices it comes after, put
+  in its task; a read of a packed file is not needed). `scripts/pack-estimate.py`: from 35% more to
+  44% less, about the same on average: the pack (13-18K tokens) is paid on every turn, and most reads
+  it saves are cheap early turns. Out.
+- *A fresh conversation every K turns* with a handoff and the slice's files read back.
+  `scripts/reset-estimate.py` (checked: with no reset it gives the measured cost exactly): K = 10 to
+  25 saves -9% to +10%. The files a slice works on are about as large as its history; there is
+  little else to drop. Out. With A49, this says the size of a prompt is close to what the work needs;
+  the lever left is the number of turns.
+- *Batching.* GLM puts more than one call in a reply in 12-25 of 105-211 turns. Merging every run of
+  back-to-back read-only or write-only turns into its first turn (`scripts/batch-estimate.py`, a
+  ceiling: it assumes each run was independent and fully batched) saves 36% and 29% on g1's loop,
+  25% and 45% on e1's, 18% and 42% on round 1's.
+- *Round 1b = g1's loop (`--gates smoke`) + `--batch on`*: one sentence added to each step's system
+  text: put every call that does not need another's result in one reply; read all needed files in
+  one reply; write all files of a change in one reply; then run the check. No context window and no
+  kit (A49: the window caused re-reads; the kit's effect cannot be told apart from it; neither is
+  kept). The CUT_OFF reply's "(one tool call)" is left as it is: it follows a cut-off reply only.
+  Committed on plugin/lean (114 tests); run from a frozen worktree at tag `bench-r1b`. Two seeds.
+- *Rule* (against round 0's g1 loop: tokens 2.12M and 3.40M, mean 2.76M; target 11 and 10):
+  1. Compliance first. Calls per turn were 1.17 and 1.09. Below 1.3 in both seeds: the model did not
+     follow the note; tokens are not read, and the entry says so.
+  2. Kept: mean tokens at most 60% (1.65M), target tests at least 9 in each seed, no test broken.
+  3. Kept as a part: mean tokens at most 80% (2.21M), target and broken as in 2. It is then combined
+     with round 2's change, and the pair is read against the 60% rule.
+  4. Otherwise not kept.
+- *Limits.* A seed of g1's loop alone ranged 2.12M-3.40M; a mean of two seeds can move about 20% by
+  chance, so the 80% line is weak evidence and is reported as such, with turns per slice beside it.
+  The bench cannot show a change that helps planning. Cost of this round: about 4-5M of the 30M left.
