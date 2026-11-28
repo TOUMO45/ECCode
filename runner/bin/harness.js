@@ -26,6 +26,7 @@ const senior = require('../lib/senior');
 const tools = require('../lib/tools');
 const sandbox = require('../lib/sandbox');
 const ledger = require('../lib/ledger');
+const smoke = require('../lib/smoke');
 const { COST_BASIS } = require('../lib/pricing');
 
 const REPO = path.resolve(__dirname, '..', '..'); // the ECCode checkout: never visible to the agent
@@ -34,6 +35,10 @@ const USAGE = `usage: harness.js --model <id> [options]
   --config free|guided|senior   configuration (default: $ECCODE_BENCH_VARIANT if known, else free)
   --gate-rounds <n>             SENIOR: done-gate refusals before DONE is accepted anyway (default 2)
   --qa-model <id>               SENIOR: the model the tester, referee and triage use (default: --model)
+  --gates <each|smoke|none>     PIPELINE: each = the independent tester's gate after each slice or wave and on the whole product (default);
+                                smoke = no tester: a slice that changes what a browser shows writes a browser check, and the harness runs
+                                every slice's check when a step says DONE
+  --verify <full|none>          PIPELINE: the stage after the slices: whole-product check, review, fixes, comparison (default full)
   --parallel <n>                PIPELINE: slices built at once by separate engineers, each in its own copy (default 3; 1 = one by one)
   --qa-max-calls <n>            SENIOR: the independent tester's tool-call fuse (default 60)
   --qa-max-minutes <n>          SENIOR: the independent tester's time fuse (default 60)
@@ -242,8 +247,11 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
   const runStep = async ({ root: stepRoot, system, task: stepTask, label, gate }) => {
     // A parallel engineer works in its own copy, through its own isolated shell.
     let stepExecute = execute;
-    if (stepRoot && stepRoot !== root) stepExecute = tools.executor({ root: stepRoot, shell: newShell(stepRoot) });
+    let stepShell = shell;
+    if (stepRoot && stepRoot !== root) { stepShell = newShell(stepRoot); stepExecute = tools.executor({ root: stepRoot, shell: stepShell }); }
     else shell.restart();
+    // A gate the harness runs itself (browser checks) works in the step's own directory and shell.
+    if (gate && gate.needsShell) gate = gate({ root: stepRoot || root, shell: stepShell });
     const left = Math.max(60000, fuse.maxMs - (Date.now() - started - total.providerWaitMs));
     const stepBudget = budget ? { ...budget, tokensBefore: (budget.tokensBefore || 0) + total.tokens, spentBefore: (budget.spentBefore || 0) + total.costUsd } : null;
     log({ type: 'step', label });
@@ -269,7 +277,12 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     root,
     brief: task,
     runStep,
-    makeSliceGate: makeGateFor ? ({ id, text }) => makeGateFor(id, text) : null,
+    makeSliceGate: o.gates === 'smoke'
+      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), log })
+      : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
+    sliceNote: o.gates === 'smoke' ? smoke.SMOKE_NOTE : null,
+    gateEachSlice: o.gates === 'smoke',
+    verifySteps: o.verify !== 'none',
     log,
     parallel: Number(o.parallel || 3) > 1,
     maxParallel: Number(o.parallel || 3),

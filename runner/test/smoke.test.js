@@ -1,0 +1,129 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const smoke = require('../lib/smoke');
+const sandbox = require('../lib/sandbox');
+const { Shell } = require('../lib/tools');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-test-'));
+const put = (root, file, text) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), text); };
+const fakeShell = (codes) => { const ran = []; return { ran, run: async (cmd) => { ran.push(cmd); const c = codes.length ? codes.shift() : 0; return { exitCode: c, output: c ? 'expected the counter 1, the page showed 0' : 'ok' }; } }; };
+
+test('smoke: the start line of a script, and which files are what a browser shows', () => {
+  assert.strictEqual(smoke.startOf('// start: rm -f /tmp/a.db && node index.js\nconst x = 1;'), 'rm -f /tmp/a.db && node index.js');
+  assert.strictEqual(smoke.startOf('const x = 1;'), null);
+  for (const f of ['views/home.pug', 'public/js/cart.js', 'public/css/a.css', 'src/components/Cart.tsx', 'index.html']) assert.ok(smoke.UI_FILE.test(f), f);
+  for (const f of ['routes/cart/api.js', 'libs/db.js', 'index.js', 'libs/setup.sql']) assert.ok(!smoke.UI_FILE.test(f), f);
+});
+
+test('smoke gate: a step that changed nothing a browser shows is done without a check', async () => {
+  const root = tmp();
+  put(root, 'views/home.pug', 'h1 hi');
+  const shell = fakeShell([]);
+  const onDone = smoke.makeSmokeGate({ id: 'S2' })({ root, shell });
+  put(root, 'routes/api.js', 'module.exports = 1;');
+  const g = await onDone('DONE');
+  assert.ok(!g.message);
+  assert.deepStrictEqual(shell.ran, []);
+  assert.strictEqual(g.report.missing, false);
+});
+
+test('smoke gate: a slice that changed a page and wrote no browser check is refused, at most maxRounds times', async () => {
+  const root = tmp();
+  const shell = fakeShell([]);
+  const onDone = smoke.makeSmokeGate({ id: 'S3', maxRounds: 2 })({ root, shell });
+  put(root, 'views/cart.pug', 'button.add Add');
+  const a = await onDone('DONE');
+  assert.match(a.message, /no browser check.*\.eccode\/smoke\/S3\.js/s);
+  const b = await onDone('DONE');
+  assert.ok(b.message);
+  const c = await onDone('DONE');
+  assert.ok(!c.message, 'after the rounds DONE is accepted, and the report says it was not resolved');
+  assert.strictEqual(c.report.resolved, false);
+  assert.strictEqual(c.report.missing, true);
+});
+
+test('smoke gate: runs the slice\'s check and every earlier one; a failing one is sent back with its output', async () => {
+  const root = tmp();
+  put(root, '.eccode/smoke/S1.js', '// start: node index.js\n');
+  const shell = fakeShell([1, 0, 0, 0]);
+  const onDone = smoke.makeSmokeGate({ id: 'S2' })({ root, shell });
+  put(root, 'public/js/cart.js', 'x');
+  put(root, '.eccode/smoke/S2.js', '// start: node index.js\n');
+  const a = await onDone('DONE');
+  assert.strictEqual(shell.ran.length, 2);
+  assert.match(shell.ran[0], /^\/tmp\/with-app 'node index\.js' 'node \.eccode\/smoke\/S1\.js'$/);
+  assert.match(a.message, /S1\.js.*failed/s);
+  assert.match(a.message, /the page showed 0/);
+  assert.match(a.message, /earlier slice.*fix your code/s);
+  const b = await onDone('DONE');
+  assert.ok(!b.message);
+  assert.deepStrictEqual(b.report.failed, []);
+  assert.strictEqual(b.report.resolved, true);
+});
+
+test('smoke gate: a check with no start line is refused; a wave\'s gate asks for no script of its own', async () => {
+  const root = tmp();
+  const shell = fakeShell([]);
+  const onDone = smoke.makeSmokeGate({ id: 'S2' })({ root, shell });
+  put(root, 'views/a.pug', 'p');
+  put(root, '.eccode/smoke/S2.js', 'const x = 1;');
+  assert.match((await onDone('DONE')).message, /first line.*\/\/ start:/s);
+  const root2 = tmp();
+  put(root2, '.eccode/smoke/S1.js', '// start: node index.js\n');
+  const shell2 = fakeShell([0]);
+  const wave = smoke.makeSmokeGate({ id: 'W2', slice: false })({ root: root2, shell: shell2 });
+  put(root2, 'views/a.pug', 'p');
+  const g = await wave('DONE');
+  assert.ok(!g.message);
+  assert.deepStrictEqual(g.report.ran, ['S1']);
+});
+
+// The bug of run f1, for real: the button stays disabled after the first click. The API is
+// right (a request to it passes); only a second click in a browser shows it.
+const APP = (fixed) => `const http = require('http');
+let n = 0;
+http.createServer((req, res) => {
+  if (req.url === '/api/add') { n += 1; res.end(JSON.stringify({ count: n })); return; }
+  res.setHeader('content-type', 'text/html');
+  res.end('<button class="add">Add</button><span class="count">0</span><script>const b=document.querySelector(".add");b.onclick=()=>{b.disabled=true;fetch("/api/add").then(r=>r.json()).then(d=>{document.querySelector(".count").textContent=d.count;${fixed ? 'b.disabled=false;' : ''}})}</script>');
+}).listen(process.env.PORT, '127.0.0.1');
+`;
+const CHECK = `// start: node index.js
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(process.env.URL + '/');
+    for (const want of ['1', '2']) {
+      await page.click('.add');
+      await page.waitForFunction((w) => document.querySelector('.count').textContent === w, want);
+    }
+    console.log('ok');
+  } catch (e) { console.log('FAILED: ' + e.message.split('\\n')[0]); process.exitCode = 1; } finally { await browser.close(); }
+})();
+`;
+test('smoke gate (real browser): a button that works once is caught, and passes when fixed', { skip: !sandbox.bwrapWorks(), timeout: 120000 }, async (t) => {
+  const root = tmp();
+  put(root, 'index.js', APP(false));
+  const shell = new Shell({ root, isolate: true, timeoutMs: 60000 });
+  const pw = await shell.run('node -e "require(\'playwright\').chromium.launch().then((b) => b.close()).then(() => console.log(\'pw-ok\'))"');
+  if (!/pw-ok/.test(pw.output)) { t.skip('playwright and its browser are not on this machine'); return; }
+  const onDone = smoke.makeSmokeGate({ id: 'S1' })({ root, shell });
+  put(root, 'public/app.js', '// the page script');
+  put(root, '.eccode/smoke/S1.js', CHECK);
+  const api = await shell.run('/tmp/with-app \'node index.js\' \'curl -s $URL/api/add\'');
+  assert.match(api.output, /"count":1/, 'the API alone looks right');
+  const a = await onDone('DONE');
+  assert.match(a.message || '', /S1\.js failed/);
+  assert.match(a.message, /FAILED: /);
+  put(root, 'index.js', APP(true));
+  const b = await onDone('DONE');
+  assert.ok(!b.message, b.message);
+  assert.deepStrictEqual(b.report.ran, ['S1']);
+});
