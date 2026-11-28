@@ -762,3 +762,18 @@ browser smoke gate. The rule for the next run (g1) is written here before it sta
   is kept; 79 to 81: no gain shown (within f1's distance from e1); 78 or less: it does not help;
   more than 5.3M tokens (2 times e1) at any score: too dear as built. Also reported: how many of the 12
   tests of tasks 15-17 pass (e1 2, f1 6, c1 10), how often the gate refused and what for. One run.
+
+**A43, 2026-11-28 02:35 UTC: the machine restarted under runs d1 and g1; both resumed from their
+checkpoints.** The last transcript lines of both runs are at 00:53-00:54 UTC; at 02:29 UTC the
+machine's uptime was 0 minutes and no harness process was left. Neither run wrote an end line or an
+API error: the cause is the machine (it was restarted while this session was idle, about when the
+background watcher reached its 2-hour limit), not the pipeline. Nothing was changed in the code.
+  State at the cut: d1 had spent 4,948,251 tokens (plan done, 9 slices done, 5 waves done); g1 had
+  spent 2,029,622 tokens (plan done, 6 slices done, all six accepted by the smoke gate on the first
+  run, no refusal). Both were restarted at 02:29 UTC with resume-wbx3.sh in their own workspaces
+  (d1 with ECCode-lean, g1 with ECCode-fix, unchanged), and both continued with the next slice.
+  How the results are read: a run's tokens and calls are the sum of its parts before and after the
+  cut, from the ledger. The step that was cut is done again, so each run pays for part of one step
+  twice: its token count is an upper bound of what an uncut run would have spent, and that is said
+  wherever the count is compared with a limit (g1's 4.0M and 5.3M limits of A42 are not changed).
+  Wall time: the 96 minutes the machine was down are not counted; time is the sum of the two parts.
