@@ -858,3 +858,50 @@ transcripts and the product; no new run.**
   disagreement. task-11 hover: in the spec (AC29) and in a check (S6), still fails; not traced yet.
   Reading: on what the brief states, g1 is close to the top of this benchmark. The distance left to
   the goal is cost, time and proof on other briefs, more than score on this one.
+
+**A47, 2026-11-28 12:01 UTC: the goal in numbers, the roadmap with a rule for each step, and the fast bench.
+Written before any of its results exist.**
+- *The goal, as measured here.* On wb-express-brief20, with GLM-5.3-Flash, no human: (G1) fair score
+  85 of 91 or more; (G2) at most 2.5M tokens, the plain model's own cost (FREE spent 2.25M and 1.59M);
+  (G3) at most 3 hours; then (G4) the same configuration, unchanged, beats FREE by 10 tests or more at
+  at most 1.5 times FREE's tokens on a second Web-Bench project and with a second model. Today: G1 met
+  (g1 87, d1 86); G2 not (best at G1 is 5.55M); G3 not (7.7 h); G4 not tried.
+- *Why the gap is cost (A46).* 96% of tokens are the conversation sent again; a slice is 20-48 turns;
+  the runner tells the model to make one tool call per turn; most browser-check runs fail on the
+  check itself. The levers measured elsewhere and not used here: several tool calls per turn,
+  whole-file writes, a fixed window of recent tool outputs with older outputs and old file-write
+  inputs blanked (JetBrains measured about half the cost at no loss), harness-run checks that return
+  only the failing lines, frozen checks that must fail before the build.
+- *The fast bench: wb-express-tail3.* Start = run d1's code after its slices S1-S9 (commit 8424985),
+  with its plan and a checkpoint that says S1-S9 are done; the pipeline builds S10-S12 (orders,
+  payment, refunds, admin orders, comments, ratings, referrals) and stops (`--parallel 1 --verify none`). The start passes 76 of 92 hidden tests; the 13
+  it fails in tasks 17-20 are the target
+  (2 of them cannot be passed from the brief: the selector disagreement and the stock rule). The other
+  3 failures (task-6 defect, task-13, task-14) are reported apart; a replay that breaks a passing test
+  loses it. One replay is three of the hardest slices: about 1M tokens and 1-2 h, four at once.
+  `runner/scripts/replay-tail.sh <label> [options]`. Every replay of a round runs from one frozen copy
+  of the code (a git worktree at a tag), never from a copy being edited.
+- *Round 0 (baseline and noise).* Two seeds of e1's loop (`--gates none`) and two of g1's
+  (`--gates smoke`), same code as g1. Reported: target tests passed, tests broken, tokens, turns,
+  time. The spread between two seeds of one loop is the noise the next rounds are read against.
+- *Round 1 (cost, quality held).* One change set to the loop, made after round 0 and tested on the
+  branch: several tool calls per turn allowed (and the one-call rule removed), a fixed window of
+  recent tool outputs with older ones and old write inputs blanked, the browser check run by the
+  harness on DONE with only failing lines returned, a shared helper so checks are short. Two seeds.
+  Rule against g1's loop in round 0: tokens at most 60% of its mean, and target tests at least its
+  lower seed minus 1, with no more tests broken: kept. Tokens lower but score below that: the change
+  hurts the weak model; it is split and the parts tried one at a time. Tokens above 60%: not enough.
+- *Round 2 (quality of checks).* Checks frozen once written (a later slice cannot edit them), a check
+  must fail before its slice is built, at most two failed fix rounds per check. Rule: target tests
+  above round 1's higher seed with tokens at most 10% higher: kept.
+- *Round 3 (full run).* The kept loop on the whole brief, once. G1 and G2 met: the roadmap goes on
+  to time; one of them missed: the entry says which and by how much, and no further change is made
+  before that is read.
+- *Round 4 (time).* Slices that share no files built in parallel, and an idle timeout on requests in
+  place of the 20-minute one. Rule: G3 at a fair score within 2 of round 3.
+- *Round 5 (G4).* A second Web-Bench project with Playwright tests, and a second free model, against
+  FREE on each.
+- *Budget.* The ledger stands at about 39M of the 85M stop. Planned: rounds 0-2 about 14M, round 3
+  at most 5M, round 5 about 12M; about 15M is left for reruns. The ceiling is not raised.
+- *Limits known now.* The bench's start is one run's code and one plan; a loop that is better at
+  planning shows nothing here (rounds 3 and 5 test that). Two seeds measure noise only roughly.
