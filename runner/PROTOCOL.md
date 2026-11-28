@@ -838,3 +838,23 @@ d1's totals are an upper bound: an uncut run would have spent about 9.4M.
   against the same rule. Scoring is unchanged (`.product-quantity` still counted as a failure).
   Code: work/slices-e1 is merged into plugin/lean (107 tests pass). work/loop-f1 is not merged: A41's
   rule found no saving.
+
+**A46, 2026-11-28 10:18 UTC: where g1's tokens went, and what its remaining failures are. Measured from the
+transcripts and the product; no new run.**
+  Cost. Output is 4% of g1's slice tokens (234K of 5.28M); the rest is the conversation sent again
+  at each turn. Slice turns: g1 324 at 15.6K prompt tokens on average; e1 177 at 14.0K; f1 189 at
+  12.2K. So g1's extra cost is turns, not prompt size. 134 of g1's 380 slice tool calls touch a smoke
+  script. Tokens spent before a slice first wrote its script: 3.09M; after: 2.13M.
+  What the browser checks found. 50 runs of a script by the builders, 19 failed. After a failed run
+  the builder changed only the script 14 times, the product 4 times, both once. So about 5 product
+  bugs were found, and three quarters of the failures were the script's own (seed data assumed, a
+  database left from the last run, a selector). In slice S10, 30 of 53 calls were an edit of one line
+  of the script and a new run.
+  Remaining failures. Of 71 selectors and routes named in the brief, g1's product has all (the three
+  not found by a plain search, .rate-N-star, are built at run time). The failing hidden tests are
+  not missing names. task-13: the test wants the admin link hidden from a non-admin; the brief does
+  not say so, and the spec (AC34) has no condition. task-17 quantity: the brief says "if payment
+  fails" and does not name stock as a cause. task-17 Test Pay Order: the brief/test selector
+  disagreement. task-11 hover: in the spec (AC29) and in a check (S6), still fails; not traced yet.
+  Reading: on what the brief states, g1 is close to the top of this benchmark. The distance left to
+  the goal is cost, time and proof on other briefs, more than score on this one.
