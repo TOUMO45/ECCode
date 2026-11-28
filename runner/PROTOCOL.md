@@ -801,3 +801,40 @@ ledger. It was cut once by the machine restart of A43 and resumed; the cut step 
   Where the tokens went: plan 271K (as in e1); 12 slices took 5.28M, about 440K a slice against
   e1's about 200K. Not measured yet: how much of that is the browser scripts' own text and output
   re-sent each turn. That is the next thing to measure before any change.
+
+**A45, 2026-11-28 07:50 UTC: result of d1 (full pipeline with the cost fixes of A39), and the four
+runs together.** d1 was cut once by the machine restart of A43 and resumed. The slice in progress at
+the cut had spent 636K tokens (4,312,303 at its start, 4,948,251 at the cut) and was built again, so
+d1's totals are an upper bound: an uncut run would have spent about 9.4M.
+  d1: 86 of 92 raw, fair 86 of 91 (regrade-brief20-pipeline-glm-5.3-flash-d1.jsonl, commit 3e17dba).
+  Failing: task-13 admin portal visibility, task-14 wishlist requires authentication, task-17 Test Pay
+  Order, task-17 quantity not enough, task-18 Test Refund Order, task-6 (known-defect test).
+  Tasks 15-17: 10 of 12. Cost: 10,054,485 tokens (4,948,251 + 5,106,234), 707 model calls (506
+  builder-side turns, 193 tester, 8 referee), 63,510 s of run time (44,452 + 19,058).
+  Against c1 (fair 86, 17.79M tokens, 1,143 calls, 24.9 h): the same score with 43% fewer tokens (47%
+  by the uncut estimate), 38% fewer calls. By the rule of A39 the pipeline is cheaper, not worse.
+  Tokens by kind, from the transcripts' usage (they sum to 10.21M, 1.5% over the ledger), against c1:
+  builders 5.20M (8.22M), tester 2.25M (3.98M), integrations 0.86M (2.34M), whole-product check 0.80M
+  (1.51M), review 0.61M (0.62M), plan 0.24M, fix/compare 0.18M, referee 0.06M.
+  Builders' calls: 373; 105 were reads of files, 46 of them of files already read in the same step
+  (12% of calls; c1 33%); 49 calls started or called the server (13%; c1 14%).
+  Merges: 9 slices merged in waves, 4 of them with conflicts settled without a model (home.pug once,
+  index.js three times). Tester gates: 8, every one passed in round 1 with no failure sent back.
+  Review: stopped at its call budget (budget_calls) and recorded no finding, so nothing was fixed.
+  All runs on this brief (same model and grader, one run each except FREE; wall time not comparable):
+    FREE          fair 73 and 59   2.25M and 1.59M tokens    86 and 57 calls
+    c1 pipeline   fair 86          17.79M                    1,143 calls
+    d1 pipeline   fair 86          10.05M (upper bound)      707 calls
+    e1 slices     fair 78          2.66M                     206 calls
+    f1 e1+handover fair 80         2.88M                     202 calls
+    g1 e1+smoke   fair 87          5.55M                     350 calls
+  What they say together. (1) Slicing alone is worth about +5 over the better FREE run for about the
+  same tokens. (2) A browser check per slice, written and run by the builder, reaches the full
+  pipeline's score (87 against 86) for 55% of d1's tokens and no tester, referee, integration or
+  review step. (3) In d1 the tester passed every slice at once and the review found nothing: 2.9M
+  tokens that changed nothing that the grader sees in this run. (4) g1 is still over the cost limit
+  set for it in A42; its slices cost twice e1's and that is not explained yet.
+  Next, in this order: measure what g1's slices spend the extra 240K each on; cut it; run again
+  against the same rule. Scoring is unchanged (`.product-quantity` still counted as a failure).
+  Code: work/slices-e1 is merged into plugin/lean (107 tests pass). work/loop-f1 is not merged: A41's
+  rule found no saving.
