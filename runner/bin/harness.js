@@ -36,6 +36,7 @@ const USAGE = `usage: harness.js --model <id> [options]
   --gate-rounds <n>             SENIOR: done-gate refusals before DONE is accepted anyway (default 2)
   --qa-model <id>               SENIOR: the model the tester, referee and triage use (default: --model)
   --batch <on|off>              ask for every independent tool call of a step in one reply (PROTOCOL A50; default off)
+  --check-runs <n>              --gates smoke: a step may run browser checks at most n times; then DONE is asked for and the gate accepts (PROTOCOL A51; default 0 = no limit)
   --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
   --gates <each|smoke|kit|none> PIPELINE: kit = smoke with /tmp/smoke-kit.js and /tmp/smoke-run (PROTOCOL A48); each = the independent tester's gate after each slice or wave and on the whole product (default);
                                 smoke = no tester: a slice that changes what a browser shows writes a browser check, and the harness runs
@@ -253,7 +254,10 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     if (stepRoot && stepRoot !== root) { stepShell = newShell(stepRoot); stepExecute = tools.executor({ root: stepRoot, shell: stepShell }); }
     else shell.restart();
     // A gate the harness runs itself (browser checks) works in the step's own directory and shell.
-    if (gate && gate.needsShell) gate = gate({ root: stepRoot || root, shell: stepShell });
+    if (gate && gate.needsShell) {
+      if (gate.runs) stepExecute = smoke.capRuns(stepExecute, gate.runs);
+      gate = gate({ root: stepRoot || root, shell: stepShell });
+    }
     const left = Math.max(60000, fuse.maxMs - (Date.now() - started - total.providerWaitMs));
     const stepBudget = budget ? { ...budget, tokensBefore: (budget.tokensBefore || 0) + total.tokens, spentBefore: (budget.spentBefore || 0) + total.costUsd } : null;
     log({ type: 'step', label });
@@ -280,9 +284,9 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     brief: task,
     runStep,
     makeSliceGate: o.gates === 'smoke' || o.gates === 'kit'
-      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', log })
+      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), log })
       : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
-    sliceNote: o.gates === 'smoke' ? smoke.SMOKE_NOTE : o.gates === 'kit' ? smoke.KIT_NOTE : null,
+    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : null,
     gateEachSlice: o.gates === 'smoke' || o.gates === 'kit',
     verifySteps: o.verify !== 'none',
     log,

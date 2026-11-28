@@ -173,3 +173,54 @@ test('smoke-run: a check with no start line is refused with how to write it', { 
   assert.strictEqual(r.exitCode, 65);
   assert.match(r.output, /first line .* must be: \/\/ start:/);
 });
+
+test('check runs (A51): which commands are runs of a browser check', () => {
+  for (const c of ["/tmp/with-app 'node scripts/dev.js . $PORT' 'node .eccode/smoke/S11.js' 2>&1 | tail -30", 'node ./.eccode/smoke/S2.js', "/tmp/smoke-run .eccode/smoke/S3.js", 'cd /x && node ".eccode/smoke/S1.js" > /tmp/o.txt']) assert.ok(smoke.isCheckRun(c), c);
+  for (const c of ['sed -n 1,40p .eccode/smoke/S10.js', 'cat .eccode/smoke/S1.js', 'node --check .eccode/smoke/S11.js', 'grep -n login .eccode/smoke/S11.js', 'node scripts/dev.js']) assert.ok(!smoke.isCheckRun(c), c);
+});
+
+test('check runs (A51): counted, told how many are left, refused past the cap; other calls pass through', async () => {
+  const calls = [];
+  const execute = async (name, input) => { calls.push(input.command || input.path); return { content: 'FAIL: expected 1, saw 0', isError: false, full: 'x', meta: { exitCode: 0 } }; };
+  const state = { cap: 2, runs: 0 };
+  const run = smoke.capRuns(execute, state);
+  const cmd = "/tmp/with-app 'npm start' 'node .eccode/smoke/S4.js' | tail -5";
+  const a = await run('bash', { command: cmd });
+  assert.match(a.content, /run 1 of 2/);
+  const r = await run('bash', { command: 'cat .eccode/smoke/S4.js' });
+  assert.doesNotMatch(r.content, /run \d of/);
+  const b = await run('bash', { command: cmd });
+  assert.match(b.content, /last of this step's 2 browser-check runs: reply DONE/);
+  const c = await run('bash', { command: cmd });
+  assert.strictEqual(c.isError, true);
+  assert.match(c.content, /^Not run: .*reply DONE now/);
+  assert.strictEqual(calls.filter((x) => /smoke\/S4/.test(x) && !/^cat/.test(x)).length, 2, 'the third run is not made');
+  const e = await run('str_replace_based_edit_tool', { command: 'view', path: 'a.js' });
+  assert.strictEqual(e.content, 'FAIL: expected 1, saw 0');
+});
+
+test('check runs (A51): once the runs are used, the gate runs the checks once, records the failure, and accepts', async () => {
+  const root = tmp();
+  put(root, '.eccode/smoke/S5.js', '// start: node index.js\n');
+  const shell = fakeShell([1, 1]);
+  const gate = smoke.makeSmokeGate({ id: 'S5', runCap: 1 });
+  assert.deepStrictEqual(gate.runs, { cap: 1, runs: 0 });
+  const onDone = gate({ root, shell });
+  const a = await onDone('DONE');
+  assert.ok(a.message, 'runs left: a failing check is sent back as before');
+  gate.runs.runs = 1;
+  const b = await onDone('DONE');
+  assert.ok(!b.message);
+  assert.strictEqual(b.report.resolved, false);
+  assert.deepStrictEqual(b.report.failed, ['S5']);
+  assert.strictEqual(shell.ran.length, 2);
+  assert.strictEqual(smoke.makeSmokeGate({ id: 'S6' }).runs, null, 'no cap: no counter');
+});
+
+test('check runs (A51): the capped note asks for a short check and names the cap; it names nothing of the benchmark', () => {
+  const n = smoke.RUNS_NOTE('S7', 3);
+  assert.match(n, /3 to 6 checks \(under 80 lines\)/);
+  assert.doesNotMatch(n, /5 to 15 checks/);
+  assert.match(n, /at most 3 times in this step/);
+  assert.doesNotMatch(n, /order|refund|cart|admin|product/i);
+});

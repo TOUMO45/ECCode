@@ -998,3 +998,40 @@ Three candidates priced offline on rounds 0-1's twelve real slices (zero model c
 - *Limits.* A seed of g1's loop alone ranged 2.12M-3.40M; a mean of two seeds can move about 20% by
   chance, so the 80% line is weak evidence and is reported as such, with turns per slice beside it.
   The bench cannot show a change that helps planning. Cost of this round: about 4-5M of the 30M left.
+
+**A51, 2026-11-28 23:00 UTC: the next change (round 2) and its rule, written before it runs.
+Measured offline on the eight replays of rounds 0-1b (zero model calls). Round 1b's s1 is still
+running; its result is entered when it ends and changes nothing below.**
+- *Where a gated slice's tokens go.* With `--gates smoke`, 44-99% of a slice's tokens come after
+  the builder first runs its own browser check (e1's loop, no check: 13-42%). The builder ran its
+  check 11-28 times per replay. From 5 of 25 (r0 s2) to 26 of 28 (r1b s1) runs were piped through
+  `tail`/`grep` or into a file, so the exit code is 0 and says nothing; the harness's limit
+  (`maxRounds` 2) counts only refused DONEs, not these runs. In r1b s1's S11 (118 turns, 3.34M),
+  turns 40-90 went to mending the check script itself (logout races, a perl edit that deleted
+  calls, a stray login left in), turns 91-124 to real app faults the check found (a refund note
+  never shown, a page missing its script tag).
+- *Round 2 = g1's loop (`--gates smoke`) + `--check-runs 3`* (lib/smoke.js `capRuns`, 4 new tests,
+  118 in all). The harness counts a step's runs of `.eccode/smoke/*.js` (by command, whatever
+  the pipe); each run's result ends with "run k of 3"; a fourth is not run and the builder is asked
+  to reply DONE and say what still fails. Once the runs are used the done gate runs the checks
+  once, records what fails, and accepts. The slice task asks for 3 to 6 checks (under 80 lines),
+  written once the code is built, in place of 5 to 15. No `--batch` (round 1b is not kept: its
+  mean is at least 2.95M whatever s1 ends at, over the 80% line).
+- *Estimate.* Cutting each slice two turns after its third check run (a ceiling: it assumes the
+  work cut was not needed): g1's loop 2.14M to 1.76M and 3.48M to 2.41M (mean 2.09M, 76% of
+  2.76M); on round 1b's replays 3.91M to 1.06M and 1.98M to 1.40M. The shorter check cannot be
+  priced offline. So the 60% line is likely missed; the round is run because the cap is what
+  removes the largest single waste, and its quality cost must be measured, not assumed.
+- *Rule* (against round 0's g1 loop: tokens 2.12M and 3.40M, mean 2.76M; target 11 and 10). Two seeds.
+  1. Kept: mean tokens at most 1.65M (60%), target tests at least 9 in each seed, no test broken.
+  2. Kept as a part: mean at most 2.21M (80%), quality as in 1. It is then combined with the next
+     change and the pair is read against the 60% rule.
+  3. Cheaper but worse: mean at most 2.21M with a seed under 9 or a test broken. The cap cuts fixes
+     the product needs; it is not kept, and the entry names the slices where the cap was reached
+     and the target tests they own.
+  4. Otherwise not kept.
+- *Reported beside it:* turns and tokens per slice; check runs per slice and where the cap was
+  reached; slices the gate accepted with a failing check; edits to check scripts.
+- *Limits.* A two-seed mean moves about 20% by chance (g1's loop alone: 2.12M-3.40M). The estimate
+  is a ceiling. The change has two parts (cap, shorter check) aimed at one cause; if it is cheaper
+  but worse, they are split. Cost: about 4-5M of the about 23M left after round 1b.

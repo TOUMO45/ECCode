@@ -50,6 +50,40 @@ const KIT_NOTE = (id) => [
   'A slice with nothing in the browser (only an API, only the database) needs no browser check.',
 ].join('\n');
 
+/**
+ * A budget of browser-check runs for one step (PROTOCOL A51). In rounds 0-1b most of a gated
+ * slice's tokens came after its first check run: the builder ran its own check 20-28 times per
+ * replay, mostly piped through tail or into a file (so the exit code said nothing), and spent up
+ * to 50 turns mending the check script itself. With `--check-runs N` the harness counts the
+ * builder's runs of a check; each result says how many are left; past N a run is not made and the
+ * builder is asked to reply DONE. The done gate then runs the checks once, records what fails,
+ * and accepts.
+ */
+const CHECK_RUN = /(?:\bnode|smoke-run)\s+['"]?(?:\.\/)?\.eccode\/smoke\//;
+const isCheckRun = (command) => CHECK_RUN.test(String(command || ''));
+const RUNS_NOTE = (id, cap) => {
+  const base = SMOKE_NOTE(id);
+  if (!base.includes('5 to 15 checks')) throw new Error('SMOKE_NOTE changed: update RUNS_NOTE');
+  return `${base.replace('5 to 15 checks', '3 to 6 checks (under 80 lines)')}\n- You can run browser checks at most ${cap} times in this step; the harness counts them. Write the check once the slice's code is built, then run it.`;
+};
+const capNote = (cap) => `Not run: this step has used its ${cap} runs of a browser check. Do not change the check further; reply DONE now and say in one line what still fails, if anything.`;
+
+/** The step's executor with its runs of a browser check counted against state.cap. */
+function capRuns(execute, state) {
+  return async (name, input) => {
+    if (name !== 'bash' || !input || !isCheckRun(input.command)) return execute(name, input);
+    if (state.runs >= state.cap) {
+      state.refused = (state.refused || 0) + 1;
+      return { content: capNote(state.cap), isError: true, full: capNote(state.cap), meta: { checkRunCap: true } };
+    }
+    state.runs += 1;
+    const out = await execute(name, input);
+    const left = state.cap - state.runs;
+    const note = left > 0 ? `\n[browser check run ${state.runs} of ${state.cap} in this step]` : `\n[that was the last of this step's ${state.cap} browser-check runs: reply DONE next and say what still fails, if anything]`;
+    return { ...out, content: typeof out.content === 'string' ? out.content + note : out.content, meta: { ...(out.meta || {}), checkRun: state.runs } };
+  };
+}
+
 /** The UI files under root with their size and time of change: to see later which ones a step changed. */
 function uiState(root) {
   const out = new Map();
@@ -93,7 +127,8 @@ const tail = (s, n) => (String(s).length > n ? `...${String(s).slice(-n)}` : Str
  * changed UI files) or another step's (a wave's integration, the whole product: only the
  * scripts there are are run). Returns a function {root, shell} => onDone.
  */
-function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, kit = false, log = () => {} }) {
+function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, kit = false, runCap = 0, log = () => {} }) {
+  const runs = runCap > 0 ? { cap: runCap, runs: 0 } : null;
   const gate = ({ root, shell }) => {
     const before = uiState(root);
     const report = { kind: 'smoke', id, rounds: 0, ui: [], ran: [], failed: [], missing: false, resolved: true };
@@ -103,6 +138,11 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
       const all = scripts(root);
       const own = all.find((s) => s.id === id);
       const refuse = (message) => {
+        if (runs && runs.runs >= runs.cap) {
+          report.resolved = false;
+          log({ type: 'smoke_gate', id, accepted: 'check_runs', failed: report.failed, missing: report.missing });
+          return { report };
+        }
         if (report.rounds >= maxRounds) {
           report.resolved = false;
           log({ type: 'smoke_gate', id, accepted: 'rounds', failed: report.failed, missing: report.missing });
@@ -139,7 +179,8 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
     };
   };
   gate.needsShell = true;
+  gate.runs = runs;
   return gate;
 }
 
-module.exports = { SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
+module.exports = { CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
