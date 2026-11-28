@@ -49,7 +49,7 @@ const EMPTY = 'Your previous response was empty. Continue.';
 const HARD_STOP = 'Not run: this step has used its whole budget of tool calls. Reply DONE now, and say what is left undone.';
 const softNote = (n) => `\n\n[Step budget: you have made ${n} tool calls, which is this step's budget. Finish what you are doing in the next few calls, then reply DONE and say what is left undone, if anything. Do not start new improvements.]`;
 
-async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 3, maxContinues = 6, budget = null, log = () => {}, signal = { cancelled: false }, now = Date.now, onDone = null, contextBudget = 0, softCalls = 0, hardCalls = 0 }) {
+async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 3, maxContinues = 6, budget = null, log = () => {}, signal = { cancelled: false }, now = Date.now, onDone = null, contextBudget = 0, contextWindow = 0, softCalls = 0, hardCalls = 0 }) {
   const started = now();
   const messages = [{ role: 'user', content: task }];
   const usage = {};
@@ -118,6 +118,11 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
         result.contextClears += c.cleared;
         log({ type: 'context_cleared', results: c.cleared, reasoning: c.reasoning, before: c.before, after: c.after });
       }
+    }
+    // A fixed window of recent results and writes (lib/context.js mask); 0 = off.
+    if (contextWindow > 0) {
+      const w = context.mask(messages, { window: contextWindow });
+      if (w.results || w.writes) { result.contextClears += w.results; log({ type: 'context_masked', results: w.results, writes: w.writes }); }
     }
     let resp;
     try {

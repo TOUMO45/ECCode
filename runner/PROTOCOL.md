@@ -905,3 +905,26 @@ Written before any of its results exist.**
   at most 5M, round 5 about 12M; about 15M is left for reruns. The ceiling is not raised.
 - *Limits known now.* The bench's start is one run's code and one plan; a loop that is better at
   planning shows nothing here (rounds 3 and 5 test that). Two seeds measure noise only roughly.
+
+**A48, 2026-11-28 12:09 UTC: what a builder's prompt is made of, what masking would save, and the round-1 loop.
+Measured offline on run g1's transcripts (zero model calls); written before round 1 runs.**
+- *The endpoint does not bill reasoning sent back.* Between two turns where only the model's
+  reasoning was added to the conversation (26,719 to 33,842 characters of it), billed input grew by
+  45 tokens. So the 25% of each request that is old reasoning costs nothing here, and the billed
+  prompt of a g1 builder turn (about 14.9K tokens) is: the slice task 23%, the model's old tool
+  inputs (file writes, heredocs) 32%, old tool outputs 42%, the system text 2%.
+- *What masking would save* (`runner/scripts/context-policies.js`: each turn's billed input scaled by
+  what a policy would have sent, actions held fixed). On g1's slices (5.28M input): hiding old
+  command outputs only, 2-3%; all old outputs with a window of 3, 30%; all old outputs and the text of
+  old writes, window 3, 46% (window 2: 50%, window 5: 39%). On e1: 32% for the last. A read hidden
+  and made again costs some of it back; that is not in the figure.
+- *Round 1 = `--gates kit --context-window 3`* (committed on plugin/lean after bench-r0; 113 tests):
+  the context window of lib/context.js `mask` (the last 3 tool results whole; in all but the last 3
+  replies, a write's text replaced by a note naming the file, an old long command cut to its start);
+  the editor refuses a write of that note (the lesson of A35 that a weak model copies what it sees of
+  its own calls). The browser check with `/tmp/smoke-kit.js` (go, click, fill, hover, see, gone,
+  text, count, at, expect: each waits 5 s and on failure prints one line of what was expected and
+  what the page showed) and `/tmp/smoke-run <file>` (a fresh database in $SMOKE_DB every run,
+  output cut to its last 25 lines); the gate runs the checks the same way. The kit's example in the
+  slice task names no selector of this benchmark.
+- The rule is A47's round-1 rule, against round 0's g1 loop.

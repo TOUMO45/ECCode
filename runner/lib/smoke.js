@@ -31,6 +31,25 @@ const SMOKE_NOTE = (id) => [
   'A slice with nothing in the browser (only an API, only the database) needs no browser check.',
 ].join('\n');
 
+/** The same check written with the harness's kit (PROTOCOL A48): short, on a fresh database, output trimmed. */
+const KIT_NOTE = (id) => [
+  `Browser check. If this slice adds or changes anything a user sees or clicks in a browser, also write ${SMOKE_DIR}/${id}.js before you reply DONE, with the harness's kit, like this:`,
+  '```',
+  '// start: DB_FILE=$SMOKE_DB npm start',
+  "const { smoke } = require('/tmp/smoke-kit.js');",
+  'smoke(async ({ go, click, fill, see, gone, text, count, hover, at, expect, uid, page, newPage }) => {',
+  "  await go('/signup'); await fill('#name', 'u' + uid); await fill('#password', 'pw123456'); await click('.signup-button');",
+  "  await go('/items/1'); await click('.like-button'); await text('.like-count', '1');",
+  "  await click('.like-button'); await text('.like-count', '2');   // a repeatable action, done twice",
+  '});',
+  '```',
+  '- First line: `// start: <command>` that starts the app on the fresh database file in $SMOKE_DB, listening on $PORT (adapt the example to how this app starts).',
+  '- Helpers (each waits up to 5 s, and on failure prints what it expected and what the page showed): go(path), click(sel), fill(sel, value), hover(sel), see(sel), gone(sel), text(sel, part), count(sel, n), at(urlPart), expect(what, condition, actual); page is the playwright page, newPage() starts a second user. uid makes names unique.',
+  '- Check what a user of this slice does and sees, without reloading where the brief expects the page to update: every repeatable action twice. Data it needs, it makes itself (register, add a product as admin) or takes from the seed data in the code.',
+  `- Run it with /tmp/smoke-run ${SMOKE_DIR}/${id}.js (a fresh database every run; prints PASS or the first failed check). It must pass, and so must the checks of earlier slices in ${SMOKE_DIR}/: all are run when you reply DONE. When a check fails, first decide whether the app or the check is wrong.`,
+  'A slice with nothing in the browser (only an API, only the database) needs no browser check.',
+].join('\n');
+
 /** The UI files under root with their size and time of change: to see later which ones a step changed. */
 function uiState(root) {
   const out = new Map();
@@ -74,7 +93,7 @@ const tail = (s, n) => (String(s).length > n ? `...${String(s).slice(-n)}` : Str
  * changed UI files) or another step's (a wave's integration, the whole product: only the
  * scripts there are are run). Returns a function {root, shell} => onDone.
  */
-function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, log = () => {} }) {
+function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, kit = false, log = () => {} }) {
   const gate = ({ root, shell }) => {
     const before = uiState(root);
     const report = { kind: 'smoke', id, rounds: 0, ui: [], ran: [], failed: [], missing: false, resolved: true };
@@ -104,7 +123,7 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, lo
       report.failed = [];
       const outputs = [];
       for (const s of start ? all : []) {
-        const r = await shell.run(`/tmp/with-app ${quote(startOf(s.text) || start)} ${quote(`node ${s.file}`)}`, { timeoutMs });
+        const r = await shell.run(kit ? `/tmp/smoke-run ${quote(s.file)}` : `/tmp/with-app ${quote(startOf(s.text) || start)} ${quote(`node ${s.file}`)}`, { timeoutMs });
         report.ran.push(s.id);
         if (r.exitCode !== 0) { report.failed.push(s.id); outputs.push(`[${s.file}${s.id === id ? '' : ' (an earlier slice\'s check)'}] exit code ${r.exitCode}\n${tail(r.output, 1500)}`); }
       }
@@ -115,7 +134,7 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, lo
         `Not done yet: the browser check${report.failed.length > 1 ? 's' : ''} ${report.failed.map((x) => `${SMOKE_DIR}/${x}.js`).join(', ')} failed when the harness ran ${report.failed.length > 1 ? 'them' : 'it'} just now.`,
         outputs.join('\n\n'),
         earlier.length ? `A check of an earlier slice failed: your change broke that page, so fix your code and leave that check as it is (change it only where this slice's criteria change what the page must show).` : '',
-        'Find the cause in the code, fix it, run the check again with /tmp/with-app, then reply DONE.',
+        kit ? `Find the cause in the code, fix it, run the check again with /tmp/smoke-run, then reply DONE.` : 'Find the cause in the code, fix it, run the check again with /tmp/with-app, then reply DONE.',
       ].filter(Boolean).join('\n\n'));
     };
   };
@@ -123,4 +142,4 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, lo
   return gate;
 }
 
-module.exports = { SMOKE_DIR, SMOKE_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
+module.exports = { SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };

@@ -35,7 +35,8 @@ const USAGE = `usage: harness.js --model <id> [options]
   --config free|guided|senior   configuration (default: $ECCODE_BENCH_VARIANT if known, else free)
   --gate-rounds <n>             SENIOR: done-gate refusals before DONE is accepted anyway (default 2)
   --qa-model <id>               SENIOR: the model the tester, referee and triage use (default: --model)
-  --gates <each|smoke|none>     PIPELINE: each = the independent tester's gate after each slice or wave and on the whole product (default);
+  --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
+  --gates <each|smoke|kit|none> PIPELINE: kit = smoke with /tmp/smoke-kit.js and /tmp/smoke-run (PROTOCOL A48); each = the independent tester's gate after each slice or wave and on the whole product (default);
                                 smoke = no tester: a slice that changes what a browser shows writes a browser check, and the harness runs
                                 every slice's check when a step says DONE
   --verify <full|none>          PIPELINE: the stage after the slices: whole-product check, review, fixes, comparison (default full)
@@ -262,7 +263,7 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
       running.set(label, e.tokensSoFar);
       return log({ ...e, step: label, tokensSoFar: ledger.runningTotal(total.tokens, running) });
     };
-    const rr = await runTask({ adapter, system, task: stepTask, execute: stepExecute, fuse: { maxCalls: Math.max(10, fuse.maxCalls - calls), maxMs: left }, maxAutoReplies: 1, budget: stepBudget, log: stepLog, signal, onDone: gate || null, contextBudget, softCalls: require('../lib/pipeline').softCallsFor(label), hardCalls: require('../lib/pipeline').hardCallsFor(label) });
+    const rr = await runTask({ adapter, system, task: stepTask, execute: stepExecute, fuse: { maxCalls: Math.max(10, fuse.maxCalls - calls), maxMs: left }, maxAutoReplies: 1, budget: stepBudget, log: stepLog, signal, onDone: gate || null, contextBudget, contextWindow: Number(o['context-window'] || 0), softCalls: require('../lib/pipeline').softCallsFor(label), hardCalls: require('../lib/pipeline').hardCallsFor(label) });
     calls += rr.toolCalls;
     running.delete(label);
     for (const k of ['turns', 'toolCalls', 'malformedCalls', 'toolErrors', 'autoReplies', 'truncations', 'emptyReplies', 'recoveredCalls', 'costUsd', 'tokens', 'providerWaitMs', 'contextClears']) total[k] += rr[k] || 0;
@@ -277,11 +278,11 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     root,
     brief: task,
     runStep,
-    makeSliceGate: o.gates === 'smoke'
-      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), log })
+    makeSliceGate: o.gates === 'smoke' || o.gates === 'kit'
+      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', log })
       : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
-    sliceNote: o.gates === 'smoke' ? smoke.SMOKE_NOTE : null,
-    gateEachSlice: o.gates === 'smoke',
+    sliceNote: o.gates === 'smoke' ? smoke.SMOKE_NOTE : o.gates === 'kit' ? smoke.KIT_NOTE : null,
+    gateEachSlice: o.gates === 'smoke' || o.gates === 'kit',
     verifySteps: o.verify !== 'none',
     log,
     parallel: Number(o.parallel || 3) > 1,

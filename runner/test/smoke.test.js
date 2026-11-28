@@ -127,3 +127,49 @@ test('smoke gate (real browser): a button that works once is caught, and passes 
   assert.ok(!b.message, b.message);
   assert.deepStrictEqual(b.report.ran, ['S1']);
 });
+
+// PROTOCOL A48: the kit and /tmp/smoke-run, in the isolated shell with a real browser.
+const KIT_CHECK = [
+  '// start: node index.js',
+  "const { smoke } = require('/tmp/smoke-kit.js');",
+  'smoke(async ({ go, click, text }) => {',
+  "  await go('/');",
+  "  await click('.add'); await text('.count', '1');",
+  "  await click('.add'); await text('.count', '2');",
+  '});',
+  '',
+].join('\n');
+
+test('smoke kit (real browser): a short check catches a button that works once, says what the page showed, and passes when fixed', { skip: !sandbox.bwrapWorks(), timeout: 120000 }, async (t) => {
+  const root = tmp();
+  put(root, 'index.js', APP(false));
+  const shell = new Shell({ root, isolate: true, timeoutMs: 60000 });
+  const pw = await shell.run('node -e "require(\'playwright\').chromium.launch().then((b) => b.close()).then(() => console.log(\'pw-ok\'))"');
+  if (!/pw-ok/.test(pw.output)) { t.skip('playwright and its browser are not on this machine'); return; }
+  put(root, '.eccode/smoke/S1.js', KIT_CHECK);
+  const bad = await shell.run('/tmp/smoke-run .eccode/smoke/S1.js');
+  assert.notStrictEqual(bad.exitCode, 0);
+  assert.match(bad.output, /FAIL check 4 failed: click \.add/);
+  assert.match(bad.output, /the page showed: present but disabled/);
+  assert.ok(bad.output.split('\n').length <= 30, 'only the end of the output');
+  const onDone = smoke.makeSmokeGate({ id: 'S1', kit: true })({ root, shell });
+  put(root, 'public/app.js', '// the page script');
+  const a = await onDone('DONE');
+  assert.match(a.message || '', /S1\.js failed/);
+  assert.match(a.message, /smoke-run/);
+  put(root, 'index.js', APP(true));
+  const good = await shell.run('/tmp/smoke-run .eccode/smoke/S1.js');
+  assert.strictEqual(good.exitCode, 0, good.output);
+  assert.match(good.output, /PASS: 5 checks/);
+  const b = await onDone('DONE');
+  assert.ok(!b.message, b.message);
+});
+
+test('smoke-run: a check with no start line is refused with how to write it', { skip: !sandbox.bwrapWorks() }, async () => {
+  const root = tmp();
+  put(root, '.eccode/smoke/S1.js', "const { smoke } = require('/tmp/smoke-kit.js');\n");
+  const shell = new Shell({ root, isolate: true, timeoutMs: 30000 });
+  const r = await shell.run('/tmp/smoke-run .eccode/smoke/S1.js');
+  assert.strictEqual(r.exitCode, 65);
+  assert.match(r.output, /first line .* must be: \/\/ start:/);
+});

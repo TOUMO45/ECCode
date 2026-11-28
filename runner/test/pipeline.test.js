@@ -581,3 +581,14 @@ test('the harness with --gates smoke: a slice that changed a page is sent back f
   assert.deepStrictEqual(s1.gate.ran, ['S1']);
   assert.deepStrictEqual(s1.gate.failed, []);
 });
+
+test('harness: --gates kit gives the slice the kit note, and --context-window reaches the loop', () => {
+  const smoke = require('../lib/smoke');
+  const note = smoke.KIT_NOTE('S4');
+  assert.match(note, /\.eccode\/smoke\/S4\.js/);
+  assert.match(note, /\/tmp\/smoke-kit\.js/);
+  assert.match(note, /\/tmp\/smoke-run \.eccode\/smoke\/S4\.js/);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'bin', 'harness.js'), 'utf8');
+  assert.match(src, /contextWindow: Number\(o\['context-window'\] \|\| 0\)/);
+  assert.match(src, /o\.gates === 'kit' \? smoke\.KIT_NOTE/);
+});

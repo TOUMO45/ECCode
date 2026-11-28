@@ -46,7 +46,12 @@ class Shell {
     // the next: models lost many turns to an empty /tmp at every command, PROTOCOL A32).
     this.tmp = isolate ? fs.mkdtempSync(path.join(os.tmpdir(), 'harness-tmp-')) : null;
     // The harness's helpers for the model, in the shell's /tmp (lib/helpers.js).
-    if (this.tmp) fs.writeFileSync(path.join(this.tmp, 'with-app'), require('./helpers').WITH_APP, { mode: 0o755 });
+    if (this.tmp) {
+      const h = require('./helpers');
+      fs.writeFileSync(path.join(this.tmp, 'with-app'), h.WITH_APP, { mode: 0o755 });
+      fs.writeFileSync(path.join(this.tmp, 'smoke-run'), h.SMOKE_RUN, { mode: 0o755 });
+      fs.writeFileSync(path.join(this.tmp, 'smoke-kit.js'), h.SMOKE_KIT);
+    }
     this.env = sandbox.agentEnv(env, { home: this.home });
     // Where each command records its final directory: inside .git when there is
     // one, so the file can never show up in the change being graded.
@@ -140,6 +145,11 @@ function listDir(dir, root, depth = 2) {
 /** The text editor tool (text_editor_20250728): view, create, str_replace, insert. */
 function editor(root, input) {
   if (!input || typeof input !== 'object') throw new ToolError('input must be an object');
+  // A write of the note that stands in for an old write's text (lib/context.js mask) is refused: the
+  // model copied what it saw of its own earlier call, not the file's content.
+  for (const k of ['file_text', 'new_str', 'insert_text']) {
+    if (typeof input[k] === 'string' && input[k].includes(require('./context').WRITTEN_MARK)) throw new ToolError(`${k} holds the note "${require('./context').WRITTEN_MARK} ..." that stands for an earlier write, not real content. Nothing was changed. Read the file (cat) and write the real text.`);
+  }
   const { command } = input;
   const file = confine(root, input.path);
   switch (command) {

@@ -126,4 +126,45 @@ function compact(messages, { budgetChars = 0, targetChars = null, keepRecent = 6
   return { cleared, reasoning, before, after: size };
 }
 
-module.exports = { compact, historyChars, messageChars, readsOf, KEEP_HEAD, MIN_CLEARABLE };
+// The fixed window (PROTOCOL A48). With --context-window n, every turn keeps only the last n tool
+// results whole and, in all but the last n replies of the model, the text of its file writes: older
+// results are cut to their first lines, an old write's text is replaced by a note, whatever the size
+// of the history. On run g1's conversations, with its actions held fixed, n = 3 sends 46% fewer input
+// tokens than the budget alone; old writes were a third of every prompt and old results 42%
+// (the endpoint does not bill reasoning sent back). The cost of a file read again is not in that
+// figure: a live run decides. A write of the note itself is refused by the editor (lib/tools.js).
+const WRITTEN_MARK = '[eccode: earlier write';
+const maskedBlocks = new WeakSet();
+function mask(messages, { window = 3 } = {}) {
+  let results = 0;
+  let writes = 0;
+  const all = [];
+  for (const m of messages) if (m.role === 'user' && Array.isArray(m.content)) for (const b of m.content) if (b.type === 'tool_result') all.push(b);
+  for (const b of all.slice(0, Math.max(0, all.length - window))) {
+    if (maskedBlocks.has(b) || done.has(b) || typeof b.content !== 'string' || b.content.length < MIN_CLEARABLE) continue;
+    b.content = b.content.slice(0, KEEP_HEAD) + note(b.content.length - KEEP_HEAD);
+    maskedBlocks.add(b);
+    results += 1;
+  }
+  const replies = messages.filter((m) => m.role === 'assistant' && Array.isArray(m.content));
+  for (const m of replies.slice(0, Math.max(0, replies.length - window))) {
+    for (const b of m.content) {
+      if (b.type !== 'tool_use' || maskedBlocks.has(b)) continue;
+      maskedBlocks.add(b);
+      const i = b.input || {};
+      let changed = false;
+      if (b.name === 'str_replace_based_edit_tool') {
+        for (const k of ['file_text', 'new_str', 'old_str', 'insert_text']) {
+          if (typeof i[k] === 'string' && i[k].length > 400) { i[k] = `${WRITTEN_MARK}: ${i[k].length} characters, now on disk in ${i.path}]`; changed = true; }
+        }
+      } else if (b.name === 'bash' && typeof i.command === 'string' && i.command.length > 800) {
+        i.command = `${i.command.slice(0, 200)}\n# [eccode: the rest of this old command (${i.command.length - 200} characters) was cleared; what it wrote is on disk]`;
+        changed = true;
+      }
+      if (changed) writes += 1;
+    }
+  }
+  return { results, writes };
+}
+
+module.exports = { mask, WRITTEN_MARK, compact, historyChars, messageChars, readsOf, KEEP_HEAD, MIN_CLEARABLE };
