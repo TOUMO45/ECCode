@@ -777,3 +777,27 @@ background watcher reached its 2-hour limit), not the pipeline. Nothing was chan
   twice: its token count is an upper bound of what an uncut run would have spent, and that is said
   wherever the count is compared with a limit (g1's 4.0M and 5.3M limits of A42 are not changed).
   Wall time: the 96 minutes the machine was down are not counted; time is the sum of the two parts.
+
+**A44, 2026-11-28 06:25 UTC: result of g1 (slices + browser smoke gate), read against the rule of A42.**
+Run g1 = e1's settings plus `--gates smoke` (ECCode-fix 7e3ca10), same brief, model, grader and
+ledger. It was cut once by the machine restart of A43 and resumed; the cut step had spent about
+18K tokens (2,011,788 at S6's gate, 2,029,622 at the cut), so the redone work is under 1% of the run.
+  Score: 87 of 92 raw, fair 87 of 91 (regrade-brief20-pipeline-glm-5.3-flash-g1.jsonl, commit
+  de19c79). Failing: task-11 header dropdown on hover, task-13 admin portal visibility, task-17 Test
+  Pay Order (the `.product-quantity` test/brief disagreement, fails in every run), task-17 quantity
+  not enough, task-6 product detail (the known-defect test). Tasks 15-17: 10 of 12 (e1 2, f1 6, c1 10).
+  Cost: 5,550,756 tokens (2,029,622 + 3,521,134), 350 turns, 406 tool calls, 27,636 s of run time
+  (14,210 + 13,426; the 96 minutes of downtime not counted). e1: 2.66M tokens, 206 turns, 24,466 s.
+  The gate: 12 slices, 12 gate runs, 0 refusals. Every script passed when the harness ran it, the
+  earlier slices' scripts too. Eleven slices wrote a script (S2, the data layer, changed no UI file
+  and wrote none). So the gate never sent anything back: what changed the product is that each
+  builder wrote and ran a browser check of its own slice before saying DONE.
+  Reading by the rule written before the run: the score band is the top one (82 or more), but the
+  run spent more than 5.3M tokens (2.09 times e1), and the rule says that at any score this is too
+  dear as built. That verdict stands. What is also true and is reported with it: g1 has the highest
+  fair score of all runs on this brief (c1 86 at 17.79M tokens, FREE 73 and 59), at 31% of c1's
+  tokens. One run each; e1 and f1 differ by 2 tests with no cause, so a 9-test gain is outside that
+  noise but is still one run.
+  Where the tokens went: plan 271K (as in e1); 12 slices took 5.28M, about 440K a slice against
+  e1's about 200K. Not measured yet: how much of that is the browser scripts' own text and output
+  re-sent each turn. That is the next thing to measure before any change.
