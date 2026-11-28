@@ -15,6 +15,7 @@ R=$(cd "$(dirname "$0")/.." && pwd)            # runner/
 SU=$R/suites/wb-express-tail3
 WS=/tmp/rb/replay-tail-$L
 [ -e "$WS" ] && { echo "REPLAY-END $L exists: $WS"; exit 1; }
+[ -d "$R/suites/wb-express-brief20/_toolchain/node_modules" ] || { echo "REPLAY-END $L no grading toolchain in $R/suites/wb-express-brief20/_toolchain (link or npm install it)"; exit 1; }
 mkdir -p /tmp/rb
 git clone -q "$SU/start.bundle" "$WS" && git -C "$WS" checkout -q -B replay replay-start || exit 1
 mkdir -p "$WS/.git/eccode" && cp "$SU/state.json" "$WS/.git/eccode/pipeline-state.json"

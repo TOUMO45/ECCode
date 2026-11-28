@@ -928,3 +928,41 @@ Measured offline on run g1's transcripts (zero model calls); written before roun
   output cut to its last 25 lines); the gate runs the checks the same way. The kit's example in the
   slice task names no selector of this benchmark.
 - The rule is A47's round-1 rule, against round 0's g1 loop.
+
+**A49, 2026-11-28 19:20 UTC: rounds 0 and 1 on the fast bench, read by A47's rules.**
+- *The bench works.* Every replay built S10-S12, stopped by itself and was graded from its final
+  commit. No replay broke a test that passed at the start; every failure outside tasks 17-20 is one
+  of the three the start already had (task-6 defect, task-13, task-14). The first grade of r1-kit-s2
+  failed with "toolchain not found": the bench-r1 worktree had no `_toolchain/node_modules` (it is not
+  in git). The product was not affected; it was regraded after linking the toolchain.
+  `replay-tail.sh` now refuses to start without it.
+
+  | Replay | Loop | Target (of 13) | All (of 92) | Tokens | Turns | Hours |
+  |---|---|---|---|---|---|---|
+  | r0-none-s1 | e1 (`--gates none`) | 7 | 83 | 1.25M | 67 | 2.9 |
+  | r0-none-s2 | e1 | 11 | 87 | 1.78M | 105 | 2.8 |
+  | r0-smoke-s1 | g1 (`--gates smoke`) | 11 | 87 | 2.12M | 112 | 3.2 |
+  | r0-smoke-s2 | g1 | 10 | 86 | 3.40M | 168 | 4.7 |
+  | r1-kit-s1 | round 1 (`--gates kit --context-window 3`) | 11 | 87 | 3.73M | 211 | 4.3 |
+  | r1-kit-s2 | round 1 | 11 | 87 | 3.23M | 181 | 3.9 |
+
+  11 of 13 is the most a replay can reach (the two tests the brief cannot pass).
+- *Noise.* Two seeds of one loop differ by up to 4 target tests (e1: 7 and 11) and by 1.6x in
+  tokens (g1: 2.12M and 3.40M). The difference between e1 and g1 here is inside that noise.
+- *Round 1 verdict: not enough.* Rule floor: tokens at most 60% of g1's mean (2.76M), so 1.65M;
+  target tests at least 10 - 1 = 9. Round 1: 3.48M mean (126% of g1's), target 11 and 11. Quality
+  held; cost rose. By the rule it is not kept.
+- *Why the A48 estimate was wrong (measured from the transcripts).*
+  1. Billed input per turn fell only about 10% (17.4K and 17.7K against 18.5K and 20.2K): with the
+     kit, a check prints one line, so almost every tool output is under the 800 characters the
+     window cuts. In r1-kit-s2's last slice, all 71 results left in context were short, and the
+     prompt still grew from 4K to 27K tokens over 56 turns. A48's estimate assumed g1's long outputs.
+  2. Turns rose 43% (196 mean against 140). The model read the same file again in the same slice
+     32 and 69 times, against 14 and 22 under g1's loop: what the window hid, it read again.
+  So the cost of a slice is (turns) x (a prompt that grows by about 400 tokens a turn), and hiding
+  old outputs raises the first factor more than it lowers the second.
+- *Budget.* Rounds 0-1 cost 15.5M (plan for rounds 0-2: 14M). The ledger stands at 54.7M of the 85M
+  stop: 30M left.
+- *What this rules out and what it points to.* Masking tool output is out for this model. The two
+  measured drivers are turns per slice and the growing tail of small calls. A next change has to cut
+  one of them without hiding what the model still needs, and is written with its rule before it runs.
