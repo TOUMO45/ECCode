@@ -1035,3 +1035,29 @@ running; its result is entered when it ends and changes nothing below.**
 - *Limits.* A two-seed mean moves about 20% by chance (g1's loop alone: 2.12M-3.40M). The estimate
   is a ceiling. The change has two parts (cap, shorter check) aimed at one cause; if it is cheaper
   but worse, they are split. Cost: about 4-5M of the about 23M left after round 1b.
+
+**A52, 2026-11-29 03:40 UTC: rounds 1b and 2 on the fast bench, read by A50's and A51's rules.**
+
+| Replay | Target (of 13) | All (of 92) | Broken | Tokens | Turns S10/S11/S12 | Hours |
+|---|---|---|---|---|---|---|
+| r1b-batch-s1 | 9 | 85 | 0 | 5.88M | 31/129/56 | 4.5 |
+| r1b-batch-s2 | 11 | 87 | 0 | 1.98M | 28/28/52 | 2.6 |
+| r2-cap-s1 | 11 | 86 | 1 (task-16 My Orders) | 2.76M | 23/25/87 | 3.4 |
+| r2-cap-s2 | 5 | 76 | 5 (task-15 x4, task-16 place order) | 1.99M | 40/25/54 | 3.8 |
+
+- *Round 1b: not kept (A50 rule 1).* Calls per turn 1.16 and 1.29, both under 1.3: GLM did not
+  follow the batching note, so its tokens are not read. Mean 3.93M. s1's S11 alone took 129 turns
+  and 3.91M, most of it mending its own browser check (A51).
+- *Round 2: not kept (A51 rule 4).* Mean 2.38M (86% of 2.76M), over the 80% line, and quality fell:
+  6 tests broken, s2's target 5. Two causes, both read in the transcripts:
+  1. The cap bounds check runs, not turns. s1's S12 used its 3 runs and went on for 87 turns
+     (1.83M), probing the app by other means.
+  2. Accepting on the cap lets a regression through. In s2's S12 the gate found the checks of S10,
+     S11 and S12 failing (S12 had broken the cart and order pages); the runs were used, so the gate
+     accepted. Those earlier-slice checks are the part of the gate that protects quality.
+- *What this says.* No change tried so far (window, kit, batching, run cap) has moved cost by more
+  than the noise without costing quality. The cost is the weak model's long repair loops inside a
+  slice; a limit that ends the loop ships what the loop was fixing.
+- *Budget.* The ledger stands at 67.3M of the 85M stop; about 17.7M is left (three to four rounds
+  of two seeds). The ceiling is not raised. No change is made before the next one is written here
+  with its rule.
