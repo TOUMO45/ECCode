@@ -401,7 +401,18 @@ function main(input) {
     if (denial) out('deny', denial);
   }
 
-  if (tool === 'Bash') {
+  // PowerShell: its write verbs are not parsed like a POSIX shell's, so any command that both names
+  // the record (or an .eccode path) and writes is refused; reads (Get-Content) still pass.
+  if (tool === 'PowerShell') {
+    const cmd = String(ti.command || '');
+    if (/\.eccode/i.test(cmd) && /(\bSet-Content|\bAdd-Content|\bOut-File|\bNew-Item|\bRemove-Item|\bMove-Item|\bCopy-Item|\bRename-Item|\bClear-Content|\bTee-Object|\bsc\b|\bac\b|\bni\b|\bri\b|\bdel\b|\bmv\b|\bcp\b|\brm\b|>|\[IO\.File\]|WriteAll)/i.test(cmd)) {
+      out('deny', 'This PowerShell command writes under .eccode. The record is written only by eccode commands; read it with Get-Content.');
+    }
+    return;
+  }
+
+  // Monitor runs a shell command like Bash does: the same checks apply.
+  if (tool === 'Bash' || tool === 'Monitor') {
     const cmd = String(ti.command || '');
     if (writesRecord(cmd, { subagent: Boolean(role) })) {
       out('deny', 'This command touches the ECCode record (events.jsonl, state.json, config, evidence, improvements, memory records) with something other than a read-only tool or the eccode CLI. The record is written only by eccode commands; read it with cat, jq, grep or git diff/log/show.');
@@ -513,8 +524,21 @@ function realInside(root, abs) {
   } catch { return null; }
 }
 
-/** The shared ownership policy; returns a denial reason or null. */
+/**
+ * The shared ownership policy; returns a denial reason or null. A path inside the project is also
+ * judged where it really lands: a link such as ev -> .eccode/events.jsonl is the record.
+ */
 function ownershipDenial(root, lib, role, abs) {
+  const first = ownershipDenialAt(root, lib, role, abs);
+  if (first) return first;
+  const { toPosix } = require(path.join(lib, 'util'));
+  const rel = toPosix(path.relative(root, abs));
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  const real = realInside(root, abs);
+  return real && real !== rel ? ownershipDenialAt(root, lib, role, path.join(root, real)) : null;
+}
+
+function ownershipDenialAt(root, lib, role, abs) {
   const { matchesAny, toPosix } = require(path.join(lib, 'util'));
   let rel = toPosix(path.relative(root, abs));
   if (rel.startsWith('..') || path.isAbsolute(rel)) {

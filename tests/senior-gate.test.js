@@ -124,3 +124,16 @@ test('the hook script: a blocking decision on stdout as Claude Code reads it; a 
   assert.strictEqual(bad.status, 0);
   assert.strictEqual(bad.stdout, '');
 });
+
+test('A53: kept tests run without a shell: a backtick in a test file name or a skipped name runs nothing', () => {
+  const { root } = project();
+  const qa = path.join(root, '.eccode', 'senior', 'qa', 'T1');
+  fs.mkdirSync(qa, { recursive: true });
+  const name = 'bad `touch PWNED` $(touch PWNED2).test.js';
+  fs.writeFileSync(path.join(qa, name), "const test = require('node:test'); test('a `touch PWNED3` name', () => {}); test('ok', () => {});\n");
+  fs.writeFileSync(path.join(qa, 'skip.json'), JSON.stringify(['a `touch PWNED3` name']));
+  const r = gate.runChecks(root, 'T2');
+  for (const f of ['PWNED', 'PWNED2', 'PWNED3']) assert.ok(!fs.existsSync(path.join(root, f)), f);
+  assert.deepStrictEqual(r.failing, []);
+  assert.deepStrictEqual(r.quarantined, []);
+});

@@ -87,7 +87,9 @@ test('project install copies components, rewrites paths, merges hooks idempotent
   install({ target: dir }); // idempotent
   const settings = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
   assert.deepStrictEqual(settings.permissions, { allow: ['Bash(npm test)'] }, 'existing settings preserved');
-  assert.strictEqual(settings.hooks.Stop.length, 1);
+  assert.strictEqual(settings.hooks.Stop.length, 2, 'the user\'s own Stop hook is kept beside the senior check (A53)');
+  assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => /senior-gate\.js/.test(h.command))));
+  assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => h.command === 'echo bye')));
   assert.strictEqual(settings.hooks.PreToolUse.length, 1);
   assert.strictEqual(settings.hooks.SessionStart.length, 1);
   assert.ok(fs.existsSync(path.join(dir, '.claude', 'agents', 'technical-reviewer.md')));
@@ -99,6 +101,9 @@ test('project install copies components, rewrites paths, merges hooks idempotent
   assert.strictEqual(run.status, 0, run.stderr);
   const status = spawnSync(process.execPath, ['.claude/eccode/bin/eccode.js', 'status', '--brief'], { cwd: dir, encoding: 'utf8' });
   assert.match(status.stdout, /NEXT: start-gate/);
+  // A53: `eccode build` loads the pipeline's checks from the installed runtime.
+  const build = spawnSync(process.execPath, ['.claude/eccode/bin/eccode.js', 'build', 'check', 'spec'], { cwd: dir, encoding: 'utf8' });
+  assert.doesNotMatch(build.stderr, /Cannot find module/, build.stderr);
 });
 
 test('AGENTS.md export covers every role and the workflow for other harnesses', () => {
