@@ -38,7 +38,7 @@ const USAGE = `usage: harness.js --model <id> [options]
   --batch <on|off>              ask for every independent tool call of a step in one reply (PROTOCOL A50; default off)
   --check-runs <n>              --gates smoke: a step may run browser checks at most n times; then DONE is asked for and the gate accepts (PROTOCOL A51; default 0 = no limit)
   --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
-  --gates <each|smoke|kit|none> PIPELINE: kit = smoke with /tmp/smoke-kit.js and /tmp/smoke-run (PROTOCOL A48); each = the independent tester's gate after each slice or wave and on the whole product (default);
+  --gates <each|smoke|kit|frozen|none> PIPELINE: frozen = each slice's browser check written first by a step of its own and frozen, one fresh fix step after the gate (PROTOCOL A53); kit = smoke with /tmp/smoke-kit.js and /tmp/smoke-run (PROTOCOL A48); each = the independent tester's gate after each slice or wave and on the whole product (default);
                                 smoke = no tester: a slice that changes what a browser shows writes a browser check, and the harness runs
                                 every slice's check when a step says DONE
   --verify <full|none>          PIPELINE: the stage after the slices: whole-product check, review, fixes, comparison (default full)
@@ -92,12 +92,14 @@ function parse(argv) {
  * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
  */
 const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-const CHOICES = { gates: ['each', 'smoke', 'kit', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const CHOICES = { gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
 const NUMBERS = ['max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
 function validate(o) {
   for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
   for (const [k, allowed] of Object.entries(CHOICES)) if (o[k] !== undefined && !allowed.includes(o[k])) throw new Error(`--${k} must be one of ${allowed.join(', ')} (got ${o[k]})`);
   for (const k of NUMBERS) if (o[k] !== undefined && !(String(o[k]).trim() !== '' && Number.isFinite(Number(o[k])))) throw new Error(`--${k} needs a number (got ${o[k]})`);
+  // A check is written in the main repository before its slice; parallel engineers build in copies.
+  if (o.gates === 'frozen' && Number(o.parallel || 3) > 1) throw new Error('--gates frozen needs --parallel 1');
   return o;
 }
 
@@ -261,13 +263,19 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
   const started = Date.now();
   let calls = 0;
   const running = new Map();
-  const runStep = async ({ root: stepRoot, system, task: stepTask, label, gate }) => {
+  const runStep = async ({ root: stepRoot, system, task: stepTask, label, gate, fix = null }) => {
     // A parallel engineer works in its own copy, through its own isolated shell.
     let stepExecute = execute;
     let stepShell = shell;
     if (stepRoot && stepRoot !== root) { stepShell = newShell(stepRoot); stepExecute = tools.executor({ root: stepRoot, shell: stepShell }); }
     else shell.restart();
     // A gate the harness runs itself (browser checks) works in the step's own directory and shell.
+    // --gates frozen (A53): the browser checks are frozen for every step but the one that writes a
+    // check (its own) and the fresh fix step (the slice's own).
+    if (o.gates === 'frozen') {
+      const own = /^check-(.+)$/.exec(label);
+      stepExecute = smoke.freezeChecks(stepExecute, stepRoot || root, { except: own ? own[1] : fix });
+    }
     if (gate && gate.needsShell) {
       if (gate.runs) stepExecute = smoke.capRuns(stepExecute, gate.runs);
       gate = gate({ root: stepRoot || root, shell: stepShell });
@@ -297,11 +305,12 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     root,
     brief: task,
     runStep,
-    makeSliceGate: o.gates === 'smoke' || o.gates === 'kit'
-      ? ({ id }) => smoke.makeSmokeGate({ id, slice: !/^(W\d+|V-)/.test(id), maxRounds: Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), log })
+    makeSliceGate: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen'
+      ? ({ id, rounds }) => smoke.makeSmokeGate({ id, slice: o.gates !== 'frozen' && !/^(W\d+|V-)/.test(id), maxRounds: rounds !== undefined ? rounds : Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), log })
       : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
-    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : null,
-    gateEachSlice: o.gates === 'smoke' || o.gates === 'kit',
+    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : o.gates === 'frozen' ? smoke.FROZEN_NOTE : null,
+    gateEachSlice: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen',
+    checkFirst: o.gates === 'frozen' ? { task: smoke.CHECK_TASK, gate: ({ id }) => smoke.makeCheckGate({ id, log }), fixTask: smoke.CHECKFIX_TASK } : null,
     verifySteps: o.verify !== 'none',
     log,
     parallel: Number(o.parallel || 3) > 1,

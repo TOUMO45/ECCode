@@ -1061,3 +1061,74 @@ running; its result is entered when it ends and changes nothing below.**
 - *Budget.* The ledger stands at 67.3M of the 85M stop; about 17.7M is left (three to four rounds
   of two seeds). The ceiling is not raised. No change is made before the next one is written here
   with its rule.
+
+**A53, 2026-11-29 UTC: a review of the whole code, a search of prior art, the defects fixed, and the
+next change (round 3) with its rule, written before it runs. Zero model calls spent.**
+- *Code review.* Two reviewers read runner/ and the plugin; each finding below was checked against the
+  code and fixed with a test that fails before the fix (runner 135 tests, plugin 1,777 pass, 0 fail).
+  Runner: a reply whose tool calls were cut off had no limit (a model resending a too-long write
+  looped until the time fuse); quit, truncated and empty stops skipped the done gate (so the earlier
+  slices' checks never ran); the wrap-up note was added to every result past the soft budget (it
+  stays in the history: about 60K tokens over 45 calls); a spent item fuse was not fatal (later
+  slices ran with 10 calls and were checkpointed as built, and resume skipped them); a plan step
+  cut off after writing a valid file threw the file away; the gate ran wherever the builder last
+  cd'd to; several checks failing with the same output repeated it (up to 18K characters a round);
+  the editor showed the wrong lines after an edit while the task says not to re-read; a failure
+  hidden by a pipe (`node check.js | tail`) showed exit 0 (now reported, except a search's "no
+  match" and a closed pipe); the editor followed a dangling link out of the repository; a
+  misspelt option or bad number was ignored (`--gate smoke` ran the costly tester gate,
+  `--max-minutes 10m` gave no time fuse); the report printed "undefined kept test files".
+  Plugin: Monitor commands skipped the record checks, PowerShell writes under .eccode passed;
+  a link inside the project (ev -> .eccode/events.jsonl) passed the ownership check; kept-test
+  names reached a shell (a backtick in a name ran a command); a project install had no senior
+  Stop hook and no runner/lib (`eccode build` crashed); the sandbox deny list missed the
+  rejection log and contracts. Open, not fixed: the VERIFY/INTEGRATE text promises a tester that
+  --gates smoke does not run (g1's 87 was reached with it: to A/B, not to change blind); a whole
+  failing earlier suite is quarantined by the senior gate; the 20-minute request timeout (G3).
+- *Do the fixes move the baseline?* In the eight replays no reply was cut off with a tool call, no
+  step ended quit/truncated/empty, and no gate ran in a wrong folder. What the model now sees
+  differs in three places (the pipe note, the edit snippet, fewer wrap-up notes); round 3 runs on
+  the fixed code and round 0 did not. This is a limit of the comparison.
+- *Prior art (two searches, sources in the session notes).* Nearly every system that builds whole
+  apps keeps the check apart from the builder: Anthropic's long-running harness lets the coder only
+  flip a pass flag ("unacceptable to remove or edit tests") and has a separate evaluator drive
+  Playwright; AgentCoder's test designer never sees the code; ImpossibleBench measures models
+  editing tests to pass; most failing LLM-written tests have a wrong oracle, not wrong code (88.9%
+  on HumanEval in Nexus). Repair decays fast (most models lose 60-80% of their debugging power in 2-3
+  attempts) and a fresh start beats going on; superpowers caps a fix loop at 3, then escalates.
+  Frameworks that publish nothing measured (BMAD, spec-kit, claude-flow) and role-play pipelines
+  (MetaGPT, ChatDev: independent executability 0.11-0.37) are not followed.
+- *Where full-build tokens go.* In g1 (fair 87, 5.55M) 95% of tokens are in the slices, and its slices
+  cost about twice e1's (fair 78, 2.66M). On the fast bench, 20-59% of a replay's tokens (37-38% on
+  g1's loop) are turns that only touch the browser check: writing it, reading it, running it,
+  mending it. The check is worth +9 fair points; its cost is the builder owning it.
+- *Round 3 = `--gates frozen`* (lib/smoke.js, lib/pipeline.js, bin/harness.js; 135 tests, one an
+  end-to-end run of the harness with a scripted model). Before each slice, a short step of its own
+  (`check-<id>`, budget 20 calls) writes `.eccode/smoke/<id>.js` from the slice's criteria, the
+  design and the code of the earlier slices; its gate wants a script that parses and fails now (the
+  slice is not built), or "no browser check". The builder is told the check exists, to read it once,
+  make the app pass it, and that it may run it; every change to `.eccode/smoke/` is undone after the
+  call and the result says so. At DONE the gate runs every check (2 rounds, as in g1). If checks still
+  fail, one fresh step (`checkfix-<id>`, budget 15) gets the criteria, the failing output and the
+  builder's last words (a CHECK DISPUTE line), may fix the slice's own check or the app, and the gate
+  then records the result. `--parallel 1` only. No --batch, no --check-runs, no context window.
+- *Estimate.* The builder keeps its app turns (g1's loop minus its check-only turns: 2.14M to 1.33M,
+  3.48M to 2.18M); the check step about 8 turns at about 11K (0.09M a slice, 0.27M a replay); a fix
+  step about 0.12M where a gate is left failing. Mean about 2.15M, 78% of 2.76M. The 60% line is
+  not expected. The hope is quality as much as cost: the check is written from the criteria like
+  the hidden tests are, and the builder can no longer weaken it.
+- *Rule* (against round 0's g1 loop: 2.12M and 3.40M, mean 2.76M; target 11 and 10). Two seeds.
+  Revised from A47's single 60% line, and written before the result: a change that cuts a fifth of
+  the cost at equal quality is a step toward G2 that the 60% line would throw away.
+  1. Kept as the new loop: mean tokens at most 2.21M (80%), target at least 10 in each seed, no test
+     broken. Then round 4 is a full build with it (G1/G2 read on the whole brief).
+  2. Kept, cost only: mean at most 2.21M with a seed at 9, no test broken: kept as a part, combined
+     with the next change.
+  3. Cheaper but worse: mean at most 2.21M with a seed under 9 or a test broken: not kept; the entry
+     names the slices whose check was wrong (from the checkfix steps and CHECK DISPUTE lines).
+  4. Otherwise not kept.
+- *Reported beside it:* tokens and turns of the check, slice and checkfix steps per slice; how many
+  checks failed before the build; changes undone by the freeze; CHECK DISPUTE lines; gates left failing.
+- *Limits.* A two-seed mean moves about 20% by chance. The fixes above changed what the model sees in
+  three places. A check written by the same weak model can be wrong in ways the builder can no
+  longer mend; the checkfix step is the only way out, once per slice. Cost: about 4-5M of the 17.7M left.

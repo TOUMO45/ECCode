@@ -635,3 +635,60 @@ test('A53: the report reads a browser-check gate as such and names a step that d
   assert.match(r, /AC2 \(S2\): sub — browser checks still failing: S2 \(step ended: quit\)/);
   assert.doesNotMatch(r, /undefined/);
 });
+
+test('A53 frozen: a check step before each slice, once; a fresh fix step only when the slice\'s gate is left failing', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-frozen-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  const runStep = async ({ label, gate, fix }) => {
+    calls.push(fix ? `${label}(${fix})` : label);
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+    if (label === 'slice-S2') return { stop: 'done', finalText: 'DONE. CHECK DISPUTE: it wants a page the spec has not', gate: { kind: 'smoke', resolved: false, failed: ['S2'], output: 'expected .x' } };
+    if (label === 'checkfix-S2') return { stop: 'done', gate: { kind: 'smoke', resolved: true, ran: ['S1', 'S2'], failed: [] } };
+    return { stop: 'done', gate: label.startsWith('slice') ? { kind: 'smoke', resolved: true, ran: ['S1'], failed: [] } : null };
+  };
+  const tasks = [];
+  const checkFirst = { task: (a) => { tasks.push(a.slice.id); return 'write the check'; }, gate: () => null, fixTask: (a) => { tasks.push(`fix:${a.failed.join(',')}:${/CHECK DISPUTE/.test(a.said)}`); return 'fix'; } };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: ({ rounds }) => ({ rounds }), verifySteps: false, gateEachSlice: true, checkFirst });
+  assert.strictEqual(p.stop, 'done');
+  assert.deepStrictEqual(calls, ['spec', 'design', 'plan', 'check-S1', 'slice-S1', 'check-S2', 'slice-S2', 'checkfix-S2(S2)']);
+  assert.deepStrictEqual(tasks, ['S1', 'S2', 'fix:S2:true']);
+  const s2 = p.slices.find((x) => x.id === 'S2');
+  assert.strictEqual(s2.gate.resolved, true);
+  assert.deepStrictEqual(s2.gate.before, ['S2']);
+});
+
+test('A53 the harness with --gates frozen: the check is written first and fails before; the builder cannot weaken it; the gate runs it', { skip: !sandbox.bwrapWorks() }, () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-fz-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const plan1 = JSON.stringify({ slices: [{ id: 'S1', title: 'add and sub', criteria: ['AC1', 'AC2'], files: ['public/index.html'] }] });
+  const check = "// start: node -e \"require('http').createServer((q, s) => s.end('ok')).listen(process.env.PORT)\"\nif (!require('fs').existsSync('public/index.html')) { console.log('expected public/index.html'); process.exit(1); }\nconsole.log('ok');";
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', plan1), fake.say('DONE'),
+    write('.eccode/smoke/S1.js', check), fake.say('DONE'),
+    write('.eccode/smoke/S1.js', "// start: true\nconsole.log('weakened')"),
+    write('public/index.html', '<button>add</button>'), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 120000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(line.harness.stop, 'done');
+  const s1 = line.harness.pipeline.slices.find((s) => s.id === 'S1');
+  assert.strictEqual(s1.gate.kind, 'smoke');
+  assert.deepStrictEqual(s1.gate.ran, ['S1']);
+  assert.deepStrictEqual(s1.gate.failed, []);
+  assert.strictEqual(fs.readFileSync(path.join(root, '.eccode/smoke/S1.js'), 'utf8').trim(), check, 'the weakened check was undone');
+  const steps = line.harness.pipeline.steps.map((s) => s.label);
+  assert.deepStrictEqual(steps.slice(-2), ['check-S1', 'slice-S1']);
+  const t = fs.readdirSync(tx).map((f) => fs.readFileSync(path.join(tx, f), 'utf8')).join('\n');
+  assert.match(t, /"failsBefore":true/);
+  assert.match(t, /frozenUndone/);
+});

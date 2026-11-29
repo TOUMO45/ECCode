@@ -218,6 +218,8 @@ function softCallsFor(label) {
   if (/^(spec|design|plan|review|compare)/.test(label)) return 20;
   if (/^merge-/.test(label)) return 15;
   if (/^integrate-/.test(label)) return 20; // c1: every integration reached 30 re-reading the merged code (A39)
+  if (/^check-/.test(label)) return 20; // a slice's browser check written first (A53)
+  if (/^checkfix-/.test(label)) return 15;
   return 45;
 }
 
@@ -445,7 +447,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -533,15 +535,41 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   const sliceText = (slice) => `${slice.id} "${slice.title}": ${slice.criteria.map((c) => `${c}: ${(ac.find((a) => a.id === c) || {}).text || ''}`).join(' | ')}`;
   const allWaves = waves(plan.slices, parallel ? maxParallel : 1);
   log({ type: 'waves', waves: allWaves.map((w) => w.map((x) => x.id)) });
+  // Checks written first (A53, --gates frozen): a short step writes the slice's browser check before
+  // the slice is built; after the slice's gate, one fresh step may fix the check or the app.
+  state.checks = state.checks || {};
+  async function checkStep(slice) {
+    if (!checkFirst || state.checks[slice.id]) return null;
+    const label = `check-${slice.id}`;
+    const r = await runStep({ system: SYSTEM(root), task: checkFirst.task({ design, slice, criteria: criteriaFor(slice), done, files: repoMap(root) }), label, gate: checkFirst.gate({ id: slice.id }) });
+    steps.push({ label, stop: r.stop });
+    if (fatal(r)) return r;
+    state.checks[slice.id] = { stop: r.stop, gate: r.gate || null };
+    save();
+    return null;
+  }
+  async function fixStep(slice, r) {
+    const g = r.gate;
+    if (!checkFirst || !g || g.kind !== 'smoke' || g.resolved || !(g.failed || []).length) return r;
+    const label = `checkfix-${slice.id}`;
+    const f = await runStep({ system: SYSTEM(root), task: checkFirst.fixTask({ slice, criteria: criteriaFor(slice), failed: g.failed, output: g.output, said: r.finalText }), label, gate: makeSliceGate({ id: slice.id, text: sliceText(slice), rounds: 0 }), fix: slice.id });
+    steps.push({ label, stop: f.stop });
+    if (fatal(f)) return f;
+    return { ...r, gate: f.gate ? { ...f.gate, fixed: true, before: g.failed } : g };
+  }
   // One slice built in the main repository under its gate; a fatal stop leaves it to be built again.
   async function buildHere(slice, label, extra = {}) {
-    const r = await runStep({
+    const c = await checkStep(slice);
+    if (c) return c;
+    let r = await runStep({
       system: SYSTEM(root),
       task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: sliceNote ? sliceNote(slice.id) : '' }),
       label,
       gate: makeSliceGate ? makeSliceGate({ id: slice.id, text: sliceText(slice) }) : null,
     });
     steps.push({ label, stop: r.stop });
+    if (fatal(r)) return r;
+    r = await fixStep(slice, r);
     if (fatal(r)) return r;
     slices.push({ id: slice.id, stop: r.stop, gate: r.gate || null, ...extra });
     done.push(`${slice.id} "${slice.title}"`);

@@ -244,3 +244,48 @@ test('A53: several checks failing with the same output are reported once', async
   assert.strictEqual(g.message.split('Cannot find module').length - 1, 1);
   assert.match(g.message, /S1\.js, \.eccode\/smoke\/S2\.js, \.eccode\/smoke\/S3\.js: the same output/);
 });
+
+test('A53 frozen: a change to .eccode/smoke/ is undone after the call and the result says so; the step\'s own check may change', async () => {
+  const root = tmp();
+  put(root, '.eccode/smoke/S1.js', 'one');
+  put(root, '.eccode/smoke/S2.js', 'two');
+  const execute = async (name, input) => { input.act(); return { content: 'ok', isError: false }; };
+  const run = smoke.freezeChecks(execute, root, { except: 'S2' });
+  const a = await run('bash', { act: () => { put(root, '.eccode/smoke/S1.js', 'weakened'); put(root, '.eccode/smoke/dbg.js', 'x'); } });
+  assert.match(a.content, /frozen: the change to (S1\.js, dbg\.js|dbg\.js, S1\.js) was undone/);
+  assert.strictEqual(fs.readFileSync(path.join(root, '.eccode/smoke/S1.js'), 'utf8'), 'one');
+  assert.ok(!fs.existsSync(path.join(root, '.eccode/smoke/dbg.js')));
+  const b = await run('bash', { act: () => { put(root, '.eccode/smoke/S2.js', 'fixed'); fs.rmSync(path.join(root, '.eccode/smoke/S1.js')); } });
+  assert.match(b.content, /S1\.js was undone/);
+  assert.strictEqual(fs.readFileSync(path.join(root, '.eccode/smoke/S2.js'), 'utf8'), 'fixed');
+  assert.strictEqual(fs.readFileSync(path.join(root, '.eccode/smoke/S1.js'), 'utf8'), 'one');
+  const c = await run('bash', { act: () => {} });
+  assert.strictEqual(c.content, 'ok');
+});
+
+test('A53 frozen: the check step\'s gate wants a parsing script that fails before the slice is built', async () => {
+  const root = tmp();
+  const codes = [];
+  const shell = { root, cwd: root, ran: [], run: async (cmd) => { shell.ran.push(cmd); const c = codes.shift(); return { exitCode: c, output: c ? 'expected .refund-button, saw nothing' : 'all passed' }; } };
+  const done = smoke.makeCheckGate({ id: 'S3' })({ root, shell });
+  assert.match((await done('DONE')).message, /there is no \.eccode\/smoke\/S3\.js/);
+  put(root, '.eccode/smoke/S3.js', "// start: npm start\nconsole.log('x')\n");
+  codes.push(0, 0);
+  assert.match((await done('DONE')).message, /passes before the slice is built/);
+  codes.push(0, 1);
+  const g = await done('DONE');
+  assert.ok(!g.message);
+  assert.strictEqual(g.report.failsBefore, true);
+  assert.match(shell.ran[0], /^node --check/);
+  const root2 = tmp();
+  const none = await smoke.makeCheckGate({ id: 'S4' })({ root: root2, shell })('DONE: no browser check');
+  assert.ok(!none.message);
+  assert.strictEqual(none.report.written, false);
+});
+
+test('A53 frozen: the notes name nothing of the benchmark', () => {
+  const t = smoke.CHECK_TASK({ design: '# Design', slice: { id: 'S2', title: 't' }, criteria: [{ id: 'AC1', text: 'x' }], done: [], files: '' }) + smoke.FROZEN_NOTE('S2') + smoke.CHECKFIX_TASK({ slice: { id: 'S2', title: 't' }, criteria: [], failed: ['S2'], output: '', said: '' });
+  assert.doesNotMatch(t, /order|refund|cart|admin|pug|express/i, "\"product\" is the generic word the slice task uses too");
+  assert.match(t, /must fail now/);
+  assert.match(t, /CHECK DISPUTE:/);
+});
