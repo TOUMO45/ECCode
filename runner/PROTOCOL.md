@@ -1152,3 +1152,28 @@ next change (round 3) with its rule, written before it runs. Zero model calls sp
   Tokens of seed 1 = its first run (1.80M) + the resumed run. The rule of A53 is applied unchanged.
 - *Seen in the checkpoint.* S10's check did not fail before the build (`failsBefore:false`) and was
   left unresolved after 2 rounds; S11's check failed before the build as it should.
+
+#### A54 result: round 3 (`--gates frozen`), not kept
+
+| Seed | Target (of 13) | All (of 92) | Broken | Tokens | Hours |
+|---|---|---|---|---|---|
+| r3-s1 | 11 | 87 | 0 | 7.33M (1.80M + 5.53M after resume) | 5.6 after resume |
+| r3-s2 | 11 | 87 | 0 | 2.87M | 3.7 |
+
+- *Rule of A53:* mean 5.10M > 2.21M, so not kept as the loop (point 1). Not "cheaper but worse" either:
+  it is dearer and better. Point 4: not kept.
+- *Quality* is the best pair so far (r1b 9/11, r2 11/5, r3 11/11), with nothing broken. Both seeds fail
+  the same two task-17 tests (pay order, stock not enough).
+- *Tokens per step* (transcripts): s1 check 2.04M, slice 4.67M (S12 alone 3.67M in 139 turns), checkfix
+  0.17M; s2 check 1.29M, slice 1.51M, checkfix 0.03M. Writing checks cost more than building in s2.
+- *Checks:* 5 of 6 failed before the build as they should. s1's S10 check never did (2 rounds,
+  left unresolved). The freeze undid no change in either seed.
+- *Where the money went:* a wrong frozen check. In s1, S12's check passed an array as one argument to
+  `waitForFunction`, so it could never pass; the builder spent ~3.5M before saying CHECK DISPUTE and
+  reaching checkfix, which fixed it in 14 turns. In s2, S10's check compared the string "true" with
+  `true`; same pattern, 2 gate rounds, then checkfix in 6 turns. CHECK DISPUTE lines: s1 2, s2 3, all
+  correct.
+- *Lesson:* freezing the check stops the builder from weakening it, and quality held. But a wrong check
+  now costs a whole debug loop, because a dispute only reaches checkfix after the gate rounds run out.
+  The next change would send a CHECK DISPUTE straight to checkfix. Not run: the ledger is at 77.5M of
+  the 85M stop, less than one more pair of replays at this cost.
