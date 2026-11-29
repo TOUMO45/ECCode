@@ -456,7 +456,9 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   const read = (f) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), 'utf8') : '');
   const out = (o) => { save(); return { ...o, steps, resumes: state.resumes }; };
   // A spent budget, a cancel or a broken endpoint stops the run where it is, to be resumed.
-  const fatal = (r) => r && ['ceiling', 'cancelled', 'api_error'].includes(r.stop);
+  // The item's own fuses too (A53): a step only gets what is left of them, so once they are spent
+  // every later slice ran with 10 calls or a minute and was checkpointed as built.
+  const fatal = (r) => r && ['ceiling', 'cancelled', 'api_error', 'fuse_calls', 'fuse_time'].includes(r.stop);
 
   // One planning step: write, check, and fix at most maxFixes times.
   async function planStep(label, task, check) {
@@ -466,7 +468,8 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     // A step ended by its budget of tool calls may have written its file all the same (a review
     // writes its findings as it goes): the file is checked like any other. In c1 the review was cut
     // at 40 calls and its 0.62M tokens were thrown away without a look at what it had (A38).
-    if (r.stop !== 'done' && r.stop !== 'quit' && r.stop !== 'budget_calls') return { ok: false, stop: r.stop, reason: `${label}: ${r.stop}` };
+    // Any other stop that is not fatal (cut off, empty) may still have left a valid file (A53).
+    if (fatal(r)) return { ok: false, stop: r.stop, reason: `${label}: ${r.stop}` };
     for (let i = 0; ; i++) {
       const problems = check();
       log({ type: 'plan_check', step: label, problems });
@@ -718,10 +721,18 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
 
 /** The final report, written by code from what the steps recorded. */
 function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
-  const gateLine = (g) => (!g ? 'no gate' : g.resolved ? `acceptance tests pass (${g.qaTests} kept test files)` : `still failing: ${(g.qaFailed || []).slice(0, 5).join('; ') || 'see the transcript'}`);
+  // By the kind of gate (A53): a browser-check gate has no kept test files, and names what it ran.
+  const gateLine = (g) => {
+    if (!g) return 'no gate';
+    if (g.kind === 'smoke') {
+      if (!g.ran || !g.ran.length) return g.missing ? 'no browser check written' : 'no browser check ran';
+      return g.resolved ? `browser checks pass (${g.ran.join(', ')})` : `browser checks still failing: ${(g.failed || []).join(', ') || 'see the transcript'}`;
+    }
+    return g.resolved ? `acceptance tests pass (${g.qaTests} kept test files)` : `still failing: ${(g.qaFailed || []).slice(0, 5).join('; ') || 'see the transcript'}`;
+  };
   const assumptions = (/## Assumptions\s*\n([\s\S]*?)(?=\n## |\s*$)/.exec(spec) || [])[1] || '';
   const sliceOf = (id) => plan.slices.find((x) => x.criteria.includes(id));
-  const resultOf = (id) => { const s = sliceOf(id); const r = s && slices.find((x) => x.id === s.id); return r ? gateLine(r.gate) : 'not built'; };
+  const resultOf = (id) => { const s = sliceOf(id); const r = s && slices.find((x) => x.id === s.id); return r ? `${gateLine(r.gate)}${r.stop && r.stop !== 'done' ? ` (step ended: ${r.stop})` : ''}` : 'not built'; };
   return [
     '# Project report',
     '',

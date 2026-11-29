@@ -68,7 +68,9 @@ class Shell {
   /** Run one command; resolves {output, exitCode, timedOut, ms}. Never rejects for the command's own failure. */
   run(command, { timeoutMs = this.timeoutMs } = {}) {
     const state = this.stateFile;
-    const script = `cd ${JSON.stringify(this.cwd)} 2>/dev/null || cd ${JSON.stringify(this.root)}\n{\n${command}\n} </dev/null 2>&1\n__harness_status=$?\npwd > ${JSON.stringify(state)} 2>/dev/null\nexit $__harness_status\n`;
+    // A pipe's earlier stages are reported when the last one hides their failure (A53: the builder
+    // piped most check runs through tail, so the exit code said 0); 141 is a closed pipe (head).
+    const script = `cd ${JSON.stringify(this.cwd)} 2>/dev/null || cd ${JSON.stringify(this.root)}\n{\n${command}\n} </dev/null 2>&1\n__harness_pipe="\${PIPESTATUS[*]}"; __harness_status=\${__harness_pipe##* }\n{ pwd; echo "$__harness_pipe"; } > ${JSON.stringify(state)} 2>/dev/null\nexit $__harness_status\n`;
     const [bin, args] = this.argv(script);
     const started = Date.now();
     return new Promise((resolve) => {
@@ -93,9 +95,11 @@ class Shell {
         let output = Buffer.concat(chunks).toString('utf8');
         if (size > 4 * 1024 * 1024) output += `\n[output truncated: ${size} bytes in total]`;
         try {
-          const next = fs.readFileSync(state, 'utf8').trim();
+          const [next, pipe] = fs.readFileSync(state, 'utf8').split('\n');
           fs.rmSync(state, { force: true });
           if (next && sandbox.under(next, this.root)) this.cwd = next;
+          const codes = String(pipe || '').trim().split(/\s+/).filter(Boolean);
+          if (!timedOut && pipeHidesFailure(command, codes)) output += `\n[a command in the pipe failed: exit codes ${codes.join(' ')}]`;
         } catch { /* the command exited before recording its directory */ }
         if (timedOut) output += `\n[command timed out after ${Math.round(timeoutMs / 1000)}s and was killed]`;
         resolve({ output, exitCode: timedOut ? null : code, signal, timedOut, ms: Date.now() - started });
@@ -112,6 +116,21 @@ class Shell {
   }
 }
 
+/**
+ * Whether the last pipe of a command hid a failing stage behind a last stage that exited 0
+ * (A53). Not for 141 (a closed pipe: head) or a search whose exit 1 means "no match".
+ */
+function pipeHidesFailure(command, codes) {
+  if (codes.length < 2 || codes[codes.length - 1] !== '0') return false;
+  const last = String(command).trim().split('\n').pop();
+  const stages = last.split(/\|(?!\|)/);
+  return codes.slice(0, -1).some((c, i) => {
+    if (c === '0' || c === '141') return false;
+    const stage = (stages[i] || '').replace(/^.*(&&|;)/, '').trim();
+    return !(c === '1' && /^(grep|egrep|fgrep|rg|pgrep|git grep|diff|cmp|test|\[)\b/.test(stage));
+  });
+}
+
 /** Resolve a model-supplied path inside root; throws ToolError when it escapes (.., absolute, links). */
 function confine(root, p) {
   if (typeof p !== 'string' || !p) throw new ToolError('path must be a non-empty string');
@@ -121,6 +140,14 @@ function confine(root, p) {
   while (!fs.existsSync(probe)) probe = path.dirname(probe);
   const real = path.join(fs.realpathSync(probe), path.relative(probe, target));
   if (!sandbox.under(real, root)) throw new ToolError(`${p} is outside the repository (${root})`);
+  // A link whose target does not exist passes the check above and would be followed by a write (A53).
+  let st = null;
+  try { st = fs.lstatSync(real); } catch { /* not there */ }
+  if (st && st.isSymbolicLink()) {
+    const to = path.resolve(path.dirname(real), fs.readlinkSync(real));
+    if (!sandbox.under(to, root)) throw new ToolError(`${p} is a link to outside the repository (${root})`);
+    return confine(root, to);
+  }
   return real;
 }
 
@@ -182,7 +209,8 @@ function editor(root, input) {
       if (count > 1) throw new ToolError(`old_str occurs ${count} times in ${input.path}; give more context so it occurs once`);
       const next = text.replace(input.old_str, () => (typeof input.new_str === 'string' ? input.new_str : ''));
       fs.writeFileSync(file, next);
-      const at = next.indexOf(typeof input.new_str === 'string' ? input.new_str : '');
+      // Where the edit was made (A53: indexOf(new_str) found the first match anywhere, line 1 for an empty one).
+      const at = text.indexOf(input.old_str);
       const line = next.slice(0, Math.max(0, at)).split('\n').length;
       const lines = next.split('\n');
       return `The file ${file} has been edited. Lines ${Math.max(1, line - 3)}-${Math.min(lines.length, line + 6)} now read:\n${numbered(lines.slice(Math.max(0, line - 4), line + 6).join('\n'), Math.max(1, line - 3))}`;
@@ -238,4 +266,4 @@ function executor({ root, shell }) {
   };
 }
 
-module.exports = { Shell, editor, executor, confine, clip, ToolError, OUTPUT_LIMIT };
+module.exports = { Shell, editor, executor, confine, clip, ToolError, OUTPUT_LIMIT, pipeHidesFailure };

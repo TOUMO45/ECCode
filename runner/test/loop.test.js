@@ -204,3 +204,31 @@ test('the anthropic adapter refuses models it was not written for', () => {
   const a = create({ model: 'claude-haiku-5-5', client: {} });
   assert.deepStrictEqual(a.tools.map((t) => t.type), ['bash_20250124', 'text_editor_20250728']);
 });
+
+test('A53: a model whose tool calls keep being cut off stops after maxContinues, through its done gate', async () => {
+  const cut = () => ({ ...fake.edit({ command: 'create', path: 'big.js', file_text: 'x' }), stop_reason: 'max_tokens' });
+  const { adapter, execute } = setup(Array.from({ length: 20 }, cut));
+  let gated = 0;
+  const r = await runTask({ adapter, system: 's', task: 't', execute, fuse: FUSE, maxContinues: 3, onDone: async () => { gated += 1; return {}; } });
+  assert.strictEqual(r.stop, 'truncated');
+  assert.strictEqual(r.toolCalls, 0);
+  assert.strictEqual(r.turns, 4);
+  assert.strictEqual(gated, 1, 'the done gate ran once');
+});
+
+test('A53: a step that gives up without DONE meets its done gate, and a refusal sends it back', async () => {
+  const { adapter, execute } = setup([fake.say('I cannot go on.'), fake.bash('echo fixed'), fake.say('DONE')]);
+  const seen = [];
+  const r = await runTask({ adapter, system: 's', task: 't', execute, fuse: FUSE, maxAutoReplies: 0, onDone: async (text) => { seen.push(text); return seen.length === 1 ? { message: 'Not done: the earlier check fails.' } : {}; } });
+  assert.strictEqual(r.stop, 'done');
+  assert.match(seen[0], /the step ended: quit/);
+  assert.strictEqual(r.toolCalls, 1);
+});
+
+test('A53: past the soft budget the wrap-up note is added once, then every 10 calls', async () => {
+  const { adapter, execute } = setup([...Array.from({ length: 14 }, () => fake.bash('true')), fake.say('DONE')]);
+  const r = await runTask({ adapter, system: 's', task: 't', execute, fuse: FUSE, softCalls: 2 });
+  assert.strictEqual(r.stop, 'done');
+  const notes = adapter.requests.at(-1).messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => b.type === 'tool_result' && /Step budget/.test(b.content));
+  assert.strictEqual(notes.length, 2);
+});

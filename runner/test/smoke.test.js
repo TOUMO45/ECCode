@@ -224,3 +224,23 @@ test('check runs (A51): the capped note asks for a short check and names the cap
   assert.match(n, /at most 3 times in this step/);
   assert.doesNotMatch(n, /order|refund|cart|admin|product/i);
 });
+
+test('A53: the gate runs from the repository root whatever the builder last cd\'d to, and keeps its directory', async () => {
+  const root = tmp();
+  put(root, '.eccode/smoke/S1.js', '// start: node index.js\n');
+  const seen = [];
+  const shell = { root, cwd: path.join(root, 'public'), run: async () => { seen.push(shell.cwd); return { exitCode: 0, output: 'ok' }; } };
+  const g = await smoke.makeSmokeGate({ id: 'S2' })({ root, shell })('DONE');
+  assert.ok(!g.message);
+  assert.deepStrictEqual(seen, [root]);
+  assert.strictEqual(shell.cwd, path.join(root, 'public'));
+});
+
+test('A53: several checks failing with the same output are reported once', async () => {
+  const root = tmp();
+  for (const id of ['S1', 'S2', 'S3']) put(root, `.eccode/smoke/${id}.js`, '// start: node index.js\n');
+  const shell = { run: async () => ({ exitCode: 1, output: 'Error: Cannot find module express' }) };
+  const g = await smoke.makeSmokeGate({ id: 'S3' })({ root, shell })('DONE');
+  assert.strictEqual(g.message.split('Cannot find module').length - 1, 1);
+  assert.match(g.message, /S1\.js, \.eccode\/smoke\/S2\.js, \.eccode\/smoke\/S3\.js: the same output/);
+});

@@ -162,17 +162,28 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
       report.ran = [];
       report.failed = [];
       const outputs = [];
+      // Run from the repository root, not wherever the builder last cd'd to (A53); its directory is kept.
+      const cwd = shell.cwd;
+      if (typeof cwd === 'string' && shell.root) shell.cwd = shell.root;
       for (const s of start ? all : []) {
         const r = await shell.run(kit ? `/tmp/smoke-run ${quote(s.file)}` : `/tmp/with-app ${quote(startOf(s.text) || start)} ${quote(`node ${s.file}`)}`, { timeoutMs });
         report.ran.push(s.id);
-        if (r.exitCode !== 0) { report.failed.push(s.id); outputs.push(`[${s.file}${s.id === id ? '' : ' (an earlier slice\'s check)'}] exit code ${r.exitCode}\n${tail(r.output, 1500)}`); }
+        if (r.exitCode !== 0) {
+          report.failed.push(s.id);
+          // The same output for several checks (the app does not start) is sent once (A53).
+          const body = tail(r.output, 1500).replace(/\b(listening on|port) \d+/gi, '$1 N');
+          const same = outputs.find((o) => o.body === body);
+          if (same) same.files.push(s.file);
+          else outputs.push({ files: [s.file], own: s.id === id, body });
+        }
       }
+      if (typeof cwd === 'string' && shell.root) shell.cwd = cwd;
       log({ type: 'smoke_gate', id, ran: report.ran, failed: report.failed, round: report.rounds });
       if (!report.failed.length) { report.resolved = true; return { report }; }
       const earlier = report.failed.filter((x) => x !== id);
       return refuse([
         `Not done yet: the browser check${report.failed.length > 1 ? 's' : ''} ${report.failed.map((x) => `${SMOKE_DIR}/${x}.js`).join(', ')} failed when the harness ran ${report.failed.length > 1 ? 'them' : 'it'} just now.`,
-        outputs.join('\n\n'),
+        outputs.map((o) => `[${o.files.join(', ')}${o.files.length > 1 ? ': the same output' : ''}${o.own ? '' : ' (an earlier slice\'s check)'}]\n${o.body}`).join('\n\n').slice(-6000),
         earlier.length ? `A check of an earlier slice failed: your change broke that page, so fix your code and leave that check as it is (change it only where this slice's criteria change what the page must show).` : '',
         kit ? `Find the cause in the code, fix it, run the check again with /tmp/smoke-run, then reply DONE.` : 'Find the cause in the code, fix it, run the check again with /tmp/with-app, then reply DONE.',
       ].filter(Boolean).join('\n\n'));

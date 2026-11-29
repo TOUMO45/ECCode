@@ -602,3 +602,36 @@ test('--batch on appends the batching note to a step\'s system text; off leaves 
   assert.match(p.BATCH_NOTE, /several tool calls/);
   assert.doesNotMatch(p.BATCH_NOTE, /\.[a-z]+-[a-z]+|product|order/i); // names nothing of the benchmark
 });
+
+test('A53: a plan step cut off after writing a valid file keeps it; a spent item fuse stops the run and the slice is built again on resume', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-a53-')));
+  const dir = path.join(root, '.eccode', 'plan');
+  const calls = [];
+  let fuse = true;
+  const runStep = async ({ label }) => {
+    calls.push(label);
+    if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+    if (label === 'design') fs.writeFileSync(path.join(dir, 'design.md'), DESIGN);
+    if (label === 'plan') { fs.writeFileSync(path.join(dir, 'plan.json'), PLAN); return { stop: 'truncated' }; }
+    if (label === 'slice-S2' && fuse) return { stop: 'fuse_time' };
+    return { stop: 'done', gate: null };
+  };
+  const p = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: null, verifySteps: false });
+  assert.strictEqual(p.stop, 'fuse_time');
+  assert.deepStrictEqual(calls, ['spec', 'design', 'plan', 'slice-S1', 'slice-S2'], 'the plan it wrote is kept, not replaced or fixed');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8')), JSON.parse(PLAN));
+  calls.length = 0;
+  fuse = false;
+  const q = await pipeline.runPipeline({ root, brief: 'calc', runStep, makeSliceGate: null, verifySteps: false });
+  assert.strictEqual(q.stop, 'done');
+  assert.deepStrictEqual(calls, ['slice-S2'], 'only the slice the fuse stopped is built again');
+});
+
+test('A53: the report reads a browser-check gate as such and names a step that did not end with DONE', () => {
+  const plan = { slices: [{ id: 'S1', title: 'a', criteria: ['AC1'] }, { id: 'S2', title: 'b', criteria: ['AC2'] }] };
+  const slices = [{ id: 'S1', stop: 'done', gate: { kind: 'smoke', resolved: true, ran: ['S1'], failed: [] } }, { id: 'S2', stop: 'quit', gate: { kind: 'smoke', resolved: false, ran: ['S1', 'S2'], failed: ['S2'] } }];
+  const r = pipeline.report({ spec: SPEC, ac: [{ id: 'AC1', text: 'add' }, { id: 'AC2', text: 'sub' }], plan, slices, verify: {}, findings: [], alternatives: '' });
+  assert.match(r, /AC1 \(S1\): add — browser checks pass \(S1\)/);
+  assert.match(r, /AC2 \(S2\): sub — browser checks still failing: S2 \(step ended: quit\)/);
+  assert.doesNotMatch(r, /undefined/);
+});

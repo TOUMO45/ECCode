@@ -83,7 +83,7 @@ test('the loop clears old results before a turn, counts it, and the model still 
   assert.ok(context.historyChars(plain.requests.at(-1).messages) > 8 * 3500);
 });
 
-test('a soft budget of tool calls: past it each result says to wrap up, the conversation is not cut, a gate refusal renews half', async () => {
+test('a soft budget of tool calls: past it a result says to wrap up (once, then every 10 calls), the conversation is not cut, a gate refusal renews half', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-soft-')));
   const script = [fake.bash('echo 1'), fake.bash('echo 2'), fake.bash('echo 3'), fake.bash('echo 4'), fake.say('DONE'), fake.bash('echo 5'), fake.bash('echo 6'), fake.bash('echo 7'), fake.say('DONE again')];
   const adapter = fake.create({ script });
@@ -99,7 +99,7 @@ test('a soft budget of tool calls: past it each result says to wrap up, the conv
   const sent = (i) => adapter.requests[i].messages.at(-1).content;
   assert.doesNotMatch(sent(2)[0].content, /Step budget/, 'the second result is plain');
   assert.match(sent(3)[0].content, /^3\n[\s\S]*Step budget: you have made 3 tool calls/, 'the third result carries the note');
-  assert.match(sent(4)[0].content, /Step budget: you have made 4 tool calls/);
+  assert.doesNotMatch(sent(4)[0].content, /Step budget/, 'the note is not repeated on the next call (A53: once, then every 10)');
   // After the gate's refusal the model has ceil(3/2) = 2 more calls before the note returns.
   assert.doesNotMatch(sent(6)[0].content, /Step budget/);
   assert.match(sent(7)[0].content, /Step budget: you have made 6 tool calls/);

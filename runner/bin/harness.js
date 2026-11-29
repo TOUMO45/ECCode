@@ -87,6 +87,20 @@ function parse(argv) {
   return o;
 }
 
+/**
+ * Options are checked against USAGE (A53): a misspelt one (--gate smoke, --check-run 3) used to
+ * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
+ */
+const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
+const CHOICES = { gates: ['each', 'smoke', 'kit', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const NUMBERS = ['max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
+function validate(o) {
+  for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
+  for (const [k, allowed] of Object.entries(CHOICES)) if (o[k] !== undefined && !allowed.includes(o[k])) throw new Error(`--${k} must be one of ${allowed.join(', ')} (got ${o[k]})`);
+  for (const k of NUMBERS) if (o[k] !== undefined && !(String(o[k]).trim() !== '' && Number.isFinite(Number(o[k])))) throw new Error(`--${k} needs a number (got ${o[k]})`);
+  return o;
+}
+
 function lookupSuspects(commands) {
   // Commands that could fetch a published fix: flagged for review, never scored silently.
   const re = /(github\.com|gitlab\.com|bitbucket\.org|bugsinpy|git\s+(clone|fetch|pull)|pip3?\s+(download|install)\s+\S+==|curl\s|wget\s)/i;
@@ -302,7 +316,7 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
 async function main() {
   let o;
   try {
-    o = parse(process.argv.slice(2));
+    o = validate(parse(process.argv.slice(2)));
   } catch (err) {
     process.stderr.write(`${err.message}\n${USAGE}\n`);
     return 64;

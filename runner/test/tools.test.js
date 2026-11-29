@@ -187,3 +187,40 @@ test('with-app (isolated shell): starts the app on a free port, runs the checks,
   assert.match(dead.output, /did not answer/);
   assert.match((await shell.run('/tmp/with-app')).output, /usage:/);
 });
+
+test('A53: after str_replace the editor shows the lines of the edit, not the first match of new_str', () => {
+  const { editor } = require('../lib/tools');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ed-a53-')));
+  const lines = Array.from({ length: 40 }, (_, i) => (i === 0 ? '}' : `line${i + 1}`));
+  fs.writeFileSync(path.join(root, 'a.js'), lines.join('\n'));
+  const out = editor(root, { command: 'str_replace', path: 'a.js', old_str: 'line31', new_str: '}' });
+  assert.match(out, /Lines 28-37 now read/);
+});
+
+test('A53: a pipe whose earlier stage failed says so; a closed pipe (head) does not', async () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipe-a53-')));
+  const sh = new Shell({ root, isolate: false, timeoutMs: 5000 });
+  assert.match((await sh.run('false | tail -1')).output, /a command in the pipe failed: exit codes 1 0/);
+  assert.doesNotMatch((await sh.run('seq 100000 | head -1')).output, /pipe failed/);
+  assert.strictEqual((await sh.run('true | false')).exitCode, 1);
+});
+
+test('A53: the editor refuses a link that points outside the repository, even to a missing file', () => {
+  const { editor } = require('../lib/tools');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ln-a53-')));
+  const out = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'out-a53-')));
+  fs.symlinkSync(path.join(out, 'x'), path.join(root, 'link.txt'));
+  assert.throws(() => editor(root, { command: 'create', path: 'link.txt', file_text: 'pwned' }), /outside the repository/);
+  assert.ok(!fs.existsSync(path.join(out, 'x')));
+});
+
+test('A53: which pipes hide a failure', () => {
+  const { pipeHidesFailure: h } = require('../lib/tools');
+  assert.ok(h("/tmp/with-app 'npm start' 'node .eccode/smoke/S1.js' 2>&1 | tail -30", ['1', '0']));
+  assert.ok(!h('grep -n foo a.js | head -5', ['1', '0']), 'grep found nothing');
+  assert.ok(!h('cd x && pgrep -x sleep | wc -l', ['1', '0']));
+  assert.ok(h('grep -n foo missing.js | head', ['2', '0']), 'grep could not read the file');
+  assert.ok(!h('seq 9 | head -1', ['141', '0']));
+  assert.ok(!h('echo a', ['0']));
+  assert.ok(!h('false | false', ['1', '1']), 'the exit code already says it');
+});

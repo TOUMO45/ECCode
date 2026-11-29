@@ -133,3 +133,13 @@ test('ECCode bench end to end: FREE fixes the task and the hidden check passes',
   assert.strictEqual(quit.agentExit, 1);
   assert.match(quit.usage.answer, /cannot continue/);
 });
+
+test('A53: a misspelt option, a bad choice or a bad number is refused (exit 64), not silently ignored', () => {
+  const { spawnSync } = require('child_process');
+  const bin = require('path').join(__dirname, '..', 'bin', 'harness.js');
+  for (const [args, msg] of [[['--gate', 'smoke'], /unknown option --gate/], [['--gates', 'smok'], /--gates must be one of/], [['--max-minutes', '10m'], /--max-minutes needs a number/], [['--check-run', '3'], /unknown option --check-run/]]) {
+    const r = spawnSync(process.execPath, [bin, '--model', 'x', ...args], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 64, args.join(' '));
+    assert.match(r.stderr, msg);
+  }
+});

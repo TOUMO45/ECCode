@@ -100,11 +100,23 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
       log({ type: 'gate_reply', round: g.report ? g.report.rounds : null });
       messages.push({ role: 'user', content: g.message });
       if (softCalls > 0) softLimit = result.toolCalls + Math.ceil(softCalls / 2);
+      result.softNotedAt = 0;
       if (hardCalls > 0) hardLimit = result.toolCalls + Math.ceil(hardCalls / 2);
       refusedTurns = 0;
       return 'again';
     }
     return 'done';
+  };
+
+  // A step that ends without DONE (it gave up, or kept being cut off) still meets its done gate,
+  // so the checks of earlier slices run before it is recorded as built (A53). A refusal goes back
+  // to the model like any other; the gate's own rounds bound how often.
+  const endThroughGate = async (stop) => {
+    if (!onDone) { result.stop = stop; return stop; }
+    const g = await finish(`DONE (the step ended: ${stop})`);
+    if (g === 'again') { result.truncations = 0; result.emptyReplies = 0; result.autoReplies = 0; return 'again'; }
+    result.stop = g === 'error' ? 'api_error' : stop;
+    return result.stop;
   };
 
   while (true) {
@@ -154,10 +166,16 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
       const results = [];
       let fused = false;
       let refused = false;
+      if (resp.stop_reason === 'max_tokens') {
+        // A turn whose calls were cut off counts like a cut-off reply: without this a model that
+        // keeps sending a too-long write loops until the time fuse (A53).
+        result.truncations += 1;
+        log({ type: 'continue', kind: 'truncations', n: result.truncations, calls: calls.length });
+      }
       for (const call of calls) {
         if (resp.stop_reason === 'max_tokens') {
           // A call cut off at the output limit may parse as a partial input: never run it.
-          results.push({ type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'Your response reached the output token limit and this tool call was cut off, so it was not run. Send it again in smaller pieces.' });
+          results.push({ type: 'tool_result', tool_use_id: call.id, is_error: true, content: 'Your response reached the output token limit and this tool call was cut off, so it was not run. Send it again in smaller pieces: create a long file short first, then add the rest with further edits.' });
           continue;
         }
         if (result.toolCalls >= fuse.maxCalls || over()) {
@@ -183,11 +201,18 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
       }
       if (result.toolCalls >= softLimit && !fused) {
         const lastResult = results[results.length - 1];
-        if (lastResult && typeof lastResult.content === 'string') lastResult.content += softNote(result.toolCalls);
+        // Once, then every 10 calls: each note stays in the history and is sent again every turn (A53).
+        const noteDue = !result.softNotedAt || result.toolCalls - result.softNotedAt >= 10;
+        if (noteDue && lastResult && typeof lastResult.content === 'string') { lastResult.content += softNote(result.toolCalls); result.softNotedAt = result.toolCalls; }
         if (!result.softBudgetAt) { result.softBudgetAt = result.toolCalls; log({ type: 'soft_budget', calls: result.toolCalls }); }
       }
       messages.push({ role: 'user', content: results });
       if (fused) { result.stop = over() || 'fuse_calls'; break; }
+      if (resp.stop_reason === 'max_tokens' && result.truncations + result.emptyReplies > maxContinues) {
+        const g = await endThroughGate('truncated');
+        if (g === 'again') continue;
+        break;
+      }
       if (refused) {
         refusedTurns += 1;
         if (!result.hardBudgetAt) { result.hardBudgetAt = result.toolCalls; log({ type: 'hard_budget', calls: result.toolCalls }); }
@@ -211,7 +236,11 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
     if (resp.stop_reason === 'max_tokens' || !text) {
       const kind = resp.stop_reason === 'max_tokens' ? 'truncations' : 'emptyReplies';
       result[kind] += 1;
-      if (result.truncations + result.emptyReplies > maxContinues) { result.stop = kind === 'truncations' ? 'truncated' : 'empty'; break; }
+      if (result.truncations + result.emptyReplies > maxContinues) {
+        const g = await endThroughGate(kind === 'truncations' ? 'truncated' : 'empty');
+        if (g === 'again') continue;
+        break;
+      }
       log({ type: 'continue', kind, n: result[kind] });
       messages.push({ role: 'user', content: kind === 'truncations' ? CUT_OFF : EMPTY });
       continue;
@@ -222,7 +251,11 @@ async function runTask({ adapter, system, task, execute, fuse, maxAutoReplies = 
       result.stop = f === 'error' ? 'api_error' : 'done';
       break;
     }
-    if (result.autoReplies >= maxAutoReplies) { result.stop = 'quit'; break; }
+    if (result.autoReplies >= maxAutoReplies) {
+      const g = await endThroughGate('quit');
+      if (g === 'again') continue;
+      break;
+    }
     result.autoReplies += 1;
     result.questions.push(text.slice(0, 1000));
     log({ type: 'auto_reply', n: result.autoReplies, after: text.slice(0, 1000) });
