@@ -288,3 +288,29 @@ test('balance: read from the provider when it reports one', async () => {
     server.close();
   }
 });
+
+// A54: a slow model filling a large max_tokens times out the same way on every retry.
+const timeoutError = () => { const e = new Error('The operation was aborted due to timeout'); e.name = 'TimeoutError'; return e; };
+
+test('a request with no reply in time is retried with half the output, not waited on for hours', async () => {
+  const asked = [];
+  const fetchImpl = async (_, opts) => {
+    const b = JSON.parse(opts.body);
+    asked.push(b.max_tokens);
+    if (b.max_tokens > 16000) throw timeoutError();
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(completion({ content: 'DONE' }, 'stop').json) };
+  };
+  const a = oc.create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x', prices: PRICES, maxTokens: 32000, fetchImpl, sleep: async () => {} });
+  const r = await a.send({ system: 's', messages: [{ role: 'user', content: 't' }], tools: a.tools });
+  assert.strictEqual(r.stop_reason, 'end_turn');
+  assert.deepStrictEqual(asked, [32000, 16000]);
+  assert.strictEqual(a.state.timeouts, 1);
+});
+
+test('a request that never replies fails after three timeouts', async () => {
+  let n = 0;
+  const fetchImpl = async () => { n += 1; throw timeoutError(); };
+  const a = oc.create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x', prices: PRICES, maxTokens: 32000, fetchImpl, sleep: async () => {} });
+  await assert.rejects(a.send({ system: 's', messages: [{ role: 'user', content: 't' }], tools: a.tools }), /no reply within 20 minutes, 3 times/);
+  assert.strictEqual(n, 3);
+});

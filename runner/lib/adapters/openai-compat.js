@@ -209,7 +209,7 @@ function fromChat(body) {
   return { content, stop_reason: stop, stop_details: stop === 'refusal' ? { type: 'refusal', category: choice.finish_reason } : null, usage, model: body.model, finish_reason: choice.finish_reason, served_by: body.provider || null };
 }
 
-function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const p = PROVIDERS[provider];
   if (!p) throw new UnsupportedError(`unknown provider ${provider}`);
   const base = (baseUrl || p.baseUrl || '').replace(/\/$/, '');
@@ -230,6 +230,7 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
     let attempt = 0;
     let inFlightWaits = 0;
     let transientWaits = 0;
+    let timeouts = 0;
     waitedMs = 0;
     // A provider that is busy, rate-limited or briefly unreachable: wait as it asks
     // (Retry-After) or with growing pauses up to two minutes, for up to maxWaitMs per
@@ -252,7 +253,18 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
         });
         text = await res.text();
       } catch (err) {
-        // Connection reset, timeout, DNS: transient.
+        // No reply within timeoutMs. A slow model filling a large max_tokens hits this
+        // the same way on every retry (A54: about 35 tokens/s, so 32000 tokens take over
+        // 15 minutes), so the retry asks for half the output, and the request fails after
+        // maxTimeouts of these instead of retrying for hours.
+        if (err && (err.name === 'TimeoutError' || (err.cause && err.cause.name === 'TimeoutError'))) {
+          timeouts += 1;
+          if (timeouts >= maxTimeouts) throw new ApiError(null, `no reply within ${Math.round(timeoutMs / 60000)} minutes, ${timeouts} times`);
+          if (body && body.max_tokens > 4096) body = { ...body, max_tokens: Math.max(4096, Math.floor(body.max_tokens / 2)) };
+          state.timeouts = (state.timeouts || 0) + 1;
+          continue;
+        }
+        // Connection reset, DNS: transient.
         if (await transient(0)) continue;
         throw new ApiError(null, `network error: ${err.cause && err.cause.code || err.message}`);
       }

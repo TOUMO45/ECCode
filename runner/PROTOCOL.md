@@ -1132,3 +1132,23 @@ next change (round 3) with its rule, written before it runs. Zero model calls sp
 - *Limits.* A two-seed mean moves about 20% by chance. The fixes above changed what the model sees in
   three places. A check written by the same weak model can be wrong in ways the builder can no
   longer mend; the checkfix step is the only way out, once per slice. Cost: about 4-5M of the 17.7M left.
+
+### A54. Round 3, mid-run: a request that times out on every retry (29 Nov)
+
+- *Seen.* Seed 1 sent one request at 12:51 UTC in step `slice-S11` and got no reply for over an hour.
+  Its socket closed and reopened every ~20 minutes: the 20-minute request timeout fired, and the
+  adapter sent the same request again. Seed 2 lost 52 minutes the same way before a retry got through;
+  earlier rounds show 20-26 minute gaps too.
+- *Cause.* The model writes about 35 tokens/s (measured: 3,000 tokens in 87 s), and the runner allows
+  `--max-tokens 32000`. A long reply on a long prompt on a busy server passes 20 minutes, so every retry
+  of the same request times out the same way. The time lost to timeouts was not counted toward the
+  2-hour wait limit (only the sleeps between tries were), so nothing bounded it.
+- *Fix* (`lib/adapters/openai-compat.js`, two tests in `test/openai-compat.test.js`): on a timeout the
+  retry asks for half the output (not under 4,096); the cut-off reply then ends as `max_tokens`, which
+  the loop already handles. After 3 timeouts the request fails as `api_error` (fatal, checkpointed)
+  instead of retrying for hours. Runner tests: 137 pass.
+- *Resume.* Seed 1 was stopped and resumed from its checkpoint (S10 done, check-S11 done; slice-S11
+  restarts) with the fixed runner. Seed 2 keeps the round-3 code; the script it uses is not edited.
+  Tokens of seed 1 = its first run (1.80M) + the resumed run. The rule of A53 is applied unchanged.
+- *Seen in the checkpoint.* S10's check did not fail before the build (`failsBefore:false`) and was
+  left unresolved after 2 rounds; S11's check failed before the build as it should.
