@@ -187,15 +187,15 @@ function freezeChecks(execute, root, { except = null } = {}) {
     const changed = [];
     const dir = path.join(root, SMOKE_DIR);
     for (const [f, buf] of now) {
-      if (except && f === `${except}.js`) continue;
+      if (except && f.replace(/\.(js|json)$/, '') === except) continue;
       const was = frozen.get(f);
       if (!was) { fs.rmSync(path.join(dir, f), { force: true }); changed.push(f); } else if (!was.equals(buf)) { fs.writeFileSync(path.join(dir, f), was); changed.push(f); }
     }
     for (const [f, buf] of frozen) {
-      if (except && f === `${except}.js`) continue;
+      if (except && f.replace(/\.(js|json)$/, '') === except) continue;
       if (!now.has(f)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, f), buf); changed.push(f); }
     }
-    if (except) { const own = now.get(`${except}.js`); if (own) frozen.set(`${except}.js`, own); }
+    if (except) for (const ext of ['js', 'json']) { const own = now.get(`${except}.${ext}`); if (own) frozen.set(`${except}.${ext}`, own); else frozen.delete(`${except}.${ext}`); }
     if (!changed.length) return out;
     const note = `\n[the checks in ${SMOKE_DIR}/ are frozen: the change to ${changed.join(', ')} was undone. Make the app pass them as they are.]`;
     return { ...out, content: typeof out.content === 'string' ? out.content + note : out.content, meta: { ...(out.meta || {}), frozenUndone: changed } };
@@ -228,11 +228,13 @@ function changedUi(before, root) {
 function scripts(root) {
   const dir = path.join(root, SMOKE_DIR);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map((f) => ({ id: f.replace(/\.js$/, ''), file: `${SMOKE_DIR}/${f}`, text: fs.readFileSync(path.join(dir, f), 'utf8') }));
+  return fs.readdirSync(dir).filter((f) => /\.(js|json)$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map((f) => ({ id: f.replace(/\.(js|json)$/, ''), file: `${SMOKE_DIR}/${f}`, json: f.endsWith('.json'), text: fs.readFileSync(path.join(dir, f), 'utf8') }));
 }
 
 /** The start command a script names in its "// start: <command>" line, or null. */
 function startOf(text) {
+  const t = String(text || '').trim();
+  if (t.startsWith('{')) { try { const j = JSON.parse(t); return typeof j.start === 'string' && j.start.trim() ? j.start.trim() : null; } catch { return null; } }
   const m = /^\s*\/\/\s*start:\s*(.+?)\s*$/m.exec(String(text || '').split('\n').slice(0, 5).join('\n'));
   return m ? m[1] : null;
 }
@@ -245,12 +247,13 @@ const tail = (s, n) => (String(s).length > n ? `...${String(s).slice(-n)}` : Str
  * changed UI files) or another step's (a wave's integration, the whole product: only the
  * scripts there are are run). Returns a function {root, shell} => onDone.
  */
-function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, kit = false, runCap = 0, log = () => {} }) {
+function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, kit = false, runCap = 0, fuse = false, dispute = false, log = () => {} }) {
   const runs = runCap > 0 ? { cap: runCap, runs: 0 } : null;
   const gate = ({ root, shell }) => {
     const before = uiState(root);
     const report = { kind: 'smoke', id, rounds: 0, ui: [], ran: [], failed: [], missing: false, resolved: true };
-    return async () => {
+    let lastFlows = null;
+    return async (text) => {
       const ui = changedUi(before, root);
       report.ui = ui.slice(0, 20);
       const all = scripts(root);
@@ -284,7 +287,8 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
       const cwd = shell.cwd;
       if (typeof cwd === 'string' && shell.root) shell.cwd = shell.root;
       for (const s of start ? all : []) {
-        const r = await shell.run(kit ? `/tmp/smoke-run ${quote(s.file)}` : `/tmp/with-app ${quote(startOf(s.text) || start)} ${quote(`node ${s.file}`)}`, { timeoutMs });
+        const cmd = s.json ? `/tmp/check ${quote(s.file)}` : kit ? `/tmp/smoke-run ${quote(s.file)}` : `/tmp/with-app ${quote(startOf(s.text) || start)} ${quote(`node ${s.file}`)}`;
+        const r = await shell.run(cmd, { timeoutMs });
         report.ran.push(s.id);
         if (r.exitCode !== 0) {
           report.failed.push(s.id);
@@ -299,12 +303,31 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
       log({ type: 'smoke_gate', id, ran: report.ran, failed: report.failed, round: report.rounds });
       report.output = outputs.map((o) => `[${o.files.join(', ')}]\n${o.body}`).join('\n\n').slice(-4000);
       if (!report.failed.length) { report.resolved = true; report.output = ''; return { report }; }
+      // A55: the failing flows of JSON checks, counted from the runner's FAIL lines.
+      const flows = (report.output.match(/^FAIL "/gm) || []).length;
+      report.flowsFailing = (report.flowsFailing || []).concat(flows);
+      // Dispute fast path (A55): the builder says its own check is wrong while it fails: no more
+      // rounds, the checkfix step decides.
+      if (dispute && report.failed.includes(id) && /^\s*CHECK DISPUTE:/m.test(String(text || ''))) {
+        report.resolved = false;
+        report.disputed = true;
+        log({ type: 'smoke_gate', id, accepted: 'dispute', failed: report.failed });
+        return { report };
+      }
+      // Progress fuse (A55): a round that did not lower the failing flows ends the gate.
+      if (fuse && lastFlows !== null && flows >= lastFlows && report.rounds > 0) {
+        report.resolved = false;
+        report.fused = true;
+        log({ type: 'smoke_gate', id, accepted: 'no_progress', failed: report.failed, flows });
+        return { report };
+      }
+      lastFlows = flows;
       const earlier = report.failed.filter((x) => x !== id);
       return refuse([
         `Not done yet: the browser check${report.failed.length > 1 ? 's' : ''} ${report.failed.map((x) => `${SMOKE_DIR}/${x}.js`).join(', ')} failed when the harness ran ${report.failed.length > 1 ? 'them' : 'it'} just now.`,
         outputs.map((o) => `[${o.files.join(', ')}${o.files.length > 1 ? ': the same output' : ''}${o.own ? '' : ' (an earlier slice\'s check)'}]\n${o.body}`).join('\n\n').slice(-6000),
         earlier.length ? `A check of an earlier slice failed: your change broke that page, so fix your code and leave that check as it is (change it only where this slice's criteria change what the page must show).` : '',
-        kit ? `Find the cause in the code, fix it, run the check again with /tmp/smoke-run, then reply DONE.` : 'Find the cause in the code, fix it, run the check again with /tmp/with-app, then reply DONE.',
+        kit ? `Find the cause in the code, fix it, run the check again with /tmp/smoke-run, then reply DONE.` : all.some((x) => x.json) ? `Find the cause in the code, fix it, run the check again with /tmp/check ${id}, then reply DONE.${dispute ? ' If the failing step itself is wrong by the criteria, reply DONE with a line that starts with CHECK DISPUTE: (flow, step, why).' : ''}` : 'Find the cause in the code, fix it, run the check again with /tmp/with-app, then reply DONE.',
       ].filter(Boolean).join('\n\n'));
     };
   };
@@ -313,4 +336,130 @@ function makeSmokeGate({ id, slice = true, maxRounds = 2, timeoutMs = 180000, ki
   return gate;
 }
 
-module.exports = { CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
+// ---- A55: checks as data (--check-format json) --------------------------------------------
+const checkrun = require('./checkrun');
+const projmap = require('./projmap');
+
+const STEP_GUIDE = [
+  'Steps (each step has exactly one of these keys; selectors are CSS; ${run} is unique per run; ${name} is a value saved by "save"):',
+  '  {"goto": "/login"}   {"reload": true}   {"acceptDialogs": true}',
+  '  {"fill": "#username", "value": "u${run}"}   {"select": "#sort", "value": "price"}   {"check": "#agree"}   {"press": "#q", "key": "Enter"}   {"click": ".add-to-cart"}',
+  '  {"waitFor": ".cart-popover"}   {"expectVisible": ".order-row"}   {"expectHidden": ".cart-empty"}',
+  '  {"expectText": ".order-status", "equals": "Failed"}   {"expectText": "h1", "contains": "Orders"}   (add "not": true to negate)',
+  '  {"expectCount": ".cart-item", "is": 2}   (or "min" / "max")   {"expectValue": "#qty", "equals": "1"}   {"expectUrl": "", "contains": "/order/"}',
+  '  {"request": "/api/auth/register", "method": "POST", "json": {"username": "u${run}", "password": "p"}, "expectStatus": 200, "save": {"uid": "id"}, "expectJson": {"ok": true}}',
+  'A request runs with the flow\'s cookies (log in through the page or a request first). Each flow starts in a fresh browser with no login.',
+].join('\n');
+
+const CHECK_TASK_JSON = ({ design, slice, criteria, done, files, root, map = root ? projmap.projectMap(root) : '' }) => [
+  `You write the browser check of one slice of a product before the slice is built. The plan is in .eccode/plan/ (brief.md, spec.md, and design.md, which follows).`,
+  '',
+  design,
+  '',
+  map ? `Project map (made by a script from the code now):\n${map}\n` : '',
+  files ? `Files in the repository now (lines):\n${files}\n` : '',
+  `The slice: ${slice.id} "${slice.title}". Its acceptance criteria, in the spec's exact words:`,
+  ...criteria.map((c) => `- ${c.id}: ${c.text}`),
+  done.length ? `Already built: ${done.join(', ')}.` : 'Nothing is built yet.',
+  `Write ${SMOKE_DIR}/${slice.id}.json, a check as data that the harness's fixed runner carries out (you write no test code):`,
+  `{"start": "<command that starts the app on a fresh database, listening on $PORT, as design.md says>", "flows": [{"name": "...", "criteria": ["${(criteria[0] || { id: 'AC1' }).id}"], "steps": [...]}], "skip": {"<criterion id>": "<why no browser shows it>"}}`,
+  STEP_GUIDE,
+  '- One flow per user journey: it does what the user does in a real page and reads what the page then shows, without reloading where the page must update. A repeatable action (add, remove, submit, toggle) it does twice.',
+  '- Every criterion above is in the "criteria" of a flow, or in "skip" with the reason.',
+  '- It uses the exact names the criteria give (element classes and ids, texts, routes); where they name none, the names design.md gives or the map shows. The harness refuses a selector name found neither in the code nor in the plan.',
+  '- It makes the data it needs itself (names with ${run}), through the pages or routes the earlier slices built, as the map and the files show them.',
+  '- 2 to 6 flows, at most 15 steps each.',
+  `- The slice is not built, so the check must fail now, at the first thing this slice adds. Run it once: /tmp/check ${slice.id}. If it fails earlier (a log-in that does not work as written, a page of an earlier slice), fix the check and run it again. Do not build any part of the slice.`,
+  'If nothing in this slice is seen or done in a browser, write no file and reply DONE: no browser check. Otherwise reply DONE.',
+].filter((l) => l !== '').join('\n');
+
+const FROZEN_NOTE_JSON = (id, root) => [
+  `Browser checks. ${SMOKE_DIR}/${id}.json (if it is there) was written from this slice's criteria before your code; the checks of the earlier slices are in ${SMOKE_DIR}/ too. They are frozen: the harness undoes any change to ${SMOKE_DIR}/. Make the app pass them.`,
+  `- Read ${SMOKE_DIR}/${id}.json first, once: its flows name the pages, elements and texts the slice must have.`,
+  `- When the slice is built, run /tmp/check ${id} (it prints, for each failing flow, the step, what it expected and what the page showed), then reply DONE; the harness then runs every check.`,
+  '- If a step of the check asks for something the criteria do not, or cannot pass whatever the app does, do not work around it: reply DONE at once with one line that starts with CHECK DISPUTE: (flow, step, why). A fix step follows.',
+  root ? `\nProject map (made by a script from the code now):\n${projmap.projectMap(root, 3500)}` : '',
+].filter(Boolean).join('\n');
+
+const CHECKFIX_TASK_JSON = ({ slice, criteria, failed, output, said, root }) => [
+  `Slice ${slice.id} "${slice.title}" is built, but these browser checks still fail: ${failed.map((x) => `${SMOKE_DIR}/${x}.json`).join(', ')}.`,
+  'The slice\'s acceptance criteria, in the spec\'s exact words:',
+  ...criteria.map((c) => `- ${c.id}: ${c.text}`),
+  said ? `The builder's last words: ${String(said).slice(0, 800)}` : '',
+  `What the harness saw when it ran them:\n${String(output || '').slice(-3000)}`,
+  `Decide, by the criteria, whether the app or a check is wrong. ${failed.includes(slice.id) ? `${SMOKE_DIR}/${slice.id}.json is this slice's check: if a step asks for something the criteria do not, or follows a flow the app does not have, fix that step. ` : ''}A check of an earlier slice is frozen: when it fails, this slice's change broke that page, so fix the app.`,
+  STEP_GUIDE,
+  root ? `Project map:\n${projmap.projectMap(root, 3000)}` : '',
+  `Fix with small edits where it is wrong. Run /tmp/check ${failed.join(' ')}, then reply DONE. At most 15 tool calls.`,
+].filter(Boolean).join('\n');
+
+/** The plan's text (spec, design), to tell a planned name from an invented one. */
+function planText(root) {
+  return ['spec.md', 'design.md', 'brief.md'].map((f) => { try { return fs.readFileSync(path.join(root, '.eccode/plan', f), 'utf8'); } catch { return ''; } }).join('\n');
+}
+
+/** Selector names of a check found neither in the code nor in the plan. */
+function inventedNames(spec, root) {
+  const n = checkrun.names(spec);
+  const code = projmap.allNames(root);
+  const plan = planText(root);
+  const inPlan = (x) => new RegExp(`(^|[^\\w-])${x.replace(/[-]/g, '\\-')}($|[^\\w-])`).test(plan);
+  return [
+    ...n.ids.filter((x) => !code.ids.has(x) && !inPlan(x)).map((x) => `#${x}`),
+    ...n.classes.filter((x) => !code.classes.has(x) && !inPlan(x)).map((x) => `.${x}`),
+  ];
+}
+
+/** Criteria of the slice in no flow and not skipped. */
+function uncovered(spec, ids) {
+  const seen = new Set();
+  for (const f of spec.flows || []) for (const c of f.criteria || []) seen.add(String(c));
+  for (const c of Object.keys(spec.skip || {})) seen.add(c);
+  return (ids || []).filter((x) => !seen.has(x));
+}
+
+/** The done gate of a JSON check step: well formed, names not invented, criteria covered, fails now. */
+function makeCheckGateJson({ id, criteria = [], maxRounds = 2, timeoutMs = 180000, log = () => {} }) {
+  const gate = ({ root, shell }) => {
+    const report = { kind: 'check', id, format: 'json', rounds: 0, written: false, failsBefore: null, resolved: true, flows: 0, steps: 0, invented: [], skipped: [] };
+    return async (text) => {
+      const file = path.join(root, SMOKE_DIR, `${id}.json`);
+      const refuse = (message) => {
+        if (report.rounds >= maxRounds) { report.resolved = false; log({ type: 'check_gate', id, accepted: 'rounds' }); return { report }; }
+        report.rounds += 1;
+        return { message, report };
+      };
+      if (!fs.existsSync(file)) {
+        report.written = false;
+        if (/no browser check/i.test(String(text || ''))) return { report };
+        return refuse(`Not done yet: there is no ${SMOKE_DIR}/${id}.json. Write it as your task says, or reply DONE: no browser check if nothing in this slice is seen in a browser.`);
+      }
+      report.written = true;
+      let spec;
+      try { spec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return refuse(`Not done yet: ${SMOKE_DIR}/${id}.json is not valid JSON: ${e.message}`); }
+      const bad = checkrun.validate(spec);
+      if (bad.length) return refuse(`Not done yet: ${SMOKE_DIR}/${id}.json is not a well-formed check:\n- ${bad.slice(0, 12).join('\n- ')}`);
+      report.flows = spec.flows.length;
+      report.steps = spec.flows.reduce((n, f) => n + f.steps.length, 0);
+      report.skipped = Object.keys(spec.skip || {});
+      const left = uncovered(spec, criteria);
+      if (left.length) return refuse(`Not done yet: ${left.join(', ')} ${left.length > 1 ? 'are' : 'is'} in no flow's "criteria" and not in "skip". Check each criterion in a flow, or put it in "skip" with why no browser shows it.`);
+      const inv = inventedNames(spec, root);
+      report.invented = inv;
+      if (inv.length) { log({ type: 'check_gate', id, invented: inv }); return refuse(`Not done yet: these selector names appear neither in the code nor in .eccode/plan/ (spec.md, design.md): ${inv.join(' ')}. Use the names the criteria, design.md or the project map give.`); }
+      const cwd = shell.cwd;
+      if (typeof cwd === 'string' && shell.root) shell.cwd = shell.root;
+      const r = await shell.run(`/tmp/check ${quote(`${SMOKE_DIR}/${id}.json`)}`, { timeoutMs });
+      if (typeof cwd === 'string' && shell.root) shell.cwd = cwd;
+      if ([2, 64, 70].includes(r.exitCode)) return refuse(`Not done yet: the check did not run (a malformed check, or the app did not start):\n${tail(r.output, 1200)}`);
+      report.failsBefore = r.exitCode !== 0;
+      log({ type: 'check_gate', id, failsBefore: report.failsBefore, round: report.rounds, flows: report.flows, steps: report.steps });
+      if (report.failsBefore) return { report };
+      return refuse(`Not done yet: ${SMOKE_DIR}/${id}.json passes before the slice is built, so it does not check what the slice adds. Make its flows check each criterion of this slice in the page, run /tmp/check ${id} again (it must fail now), then reply DONE.\n${tail(r.output, 800)}`);
+    };
+  };
+  gate.needsShell = true;
+  return gate;
+}
+
+module.exports = { CHECK_TASK_JSON, FROZEN_NOTE_JSON, CHECKFIX_TASK_JSON, makeCheckGateJson, inventedNames, uncovered, STEP_GUIDE, CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };

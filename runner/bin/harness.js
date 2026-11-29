@@ -36,6 +36,7 @@ const USAGE = `usage: harness.js --model <id> [options]
   --gate-rounds <n>             SENIOR: done-gate refusals before DONE is accepted anyway (default 2)
   --qa-model <id>               SENIOR: the model the tester, referee and triage use (default: --model)
   --batch <on|off>              ask for every independent tool call of a step in one reply (PROTOCOL A50; default off)
+  --check-format <js|json>      --gates frozen: json = checks as data run by a fixed runner, a project map, names and coverage checked, a dispute fast path and a progress fuse (PROTOCOL A55); js = round 3 (default)
   --check-runs <n>              --gates smoke: a step may run browser checks at most n times; then DONE is asked for and the gate accepts (PROTOCOL A51; default 0 = no limit)
   --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
   --gates <each|smoke|kit|frozen|none> PIPELINE: frozen = each slice's browser check written first by a step of its own and frozen, one fresh fix step after the gate (PROTOCOL A53); kit = smoke with /tmp/smoke-kit.js and /tmp/smoke-run (PROTOCOL A48); each = the independent tester's gate after each slice or wave and on the whole product (default);
@@ -92,7 +93,7 @@ function parse(argv) {
  * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
  */
 const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-const CHOICES = { gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const CHOICES = { 'check-format': ['js', 'json'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
 const NUMBERS = ['max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
 function validate(o) {
   for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
@@ -100,6 +101,7 @@ function validate(o) {
   for (const k of NUMBERS) if (o[k] !== undefined && !(String(o[k]).trim() !== '' && Number.isFinite(Number(o[k])))) throw new Error(`--${k} needs a number (got ${o[k]})`);
   // A check is written in the main repository before its slice; parallel engineers build in copies.
   if (o.gates === 'frozen' && Number(o.parallel || 3) > 1) throw new Error('--gates frozen needs --parallel 1');
+  if (o['check-format'] === 'json' && o.gates !== 'frozen') throw new Error('--check-format json needs --gates frozen');
   return o;
 }
 
@@ -301,16 +303,17 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     if (rr.error) total.error = rr.error;
     return rr;
   };
+  const json = o['check-format'] === 'json';
   const p = await require('../lib/pipeline').runPipeline({
     root,
     brief: task,
     runStep,
     makeSliceGate: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen'
-      ? ({ id, rounds }) => smoke.makeSmokeGate({ id, slice: o.gates !== 'frozen' && !/^(W\d+|V-)/.test(id), maxRounds: rounds !== undefined ? rounds : Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), log })
+      ? ({ id, rounds }) => smoke.makeSmokeGate({ id, slice: o.gates !== 'frozen' && !/^(W\d+|V-)/.test(id), maxRounds: rounds !== undefined ? rounds : Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), fuse: json, dispute: json, log })
       : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
-    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : o.gates === 'frozen' ? smoke.FROZEN_NOTE : null,
+    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : o.gates === 'frozen' ? (json ? smoke.FROZEN_NOTE_JSON : smoke.FROZEN_NOTE) : null,
     gateEachSlice: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen',
-    checkFirst: o.gates === 'frozen' ? { task: smoke.CHECK_TASK, gate: ({ id }) => smoke.makeCheckGate({ id, log }), fixTask: smoke.CHECKFIX_TASK } : null,
+    checkFirst: o.gates === 'frozen' ? (json ? { task: smoke.CHECK_TASK_JSON, gate: ({ id, criteria }) => smoke.makeCheckGateJson({ id, criteria, log }), fixTask: smoke.CHECKFIX_TASK_JSON } : { task: smoke.CHECK_TASK, gate: ({ id }) => smoke.makeCheckGate({ id, log }), fixTask: smoke.CHECKFIX_TASK }) : null,
     verifySteps: o.verify !== 'none',
     log,
     parallel: Number(o.parallel || 3) > 1,

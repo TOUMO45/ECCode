@@ -143,3 +143,13 @@ test('A53: a misspelt option, a bad choice or a bad number is refused (exit 64),
     assert.match(r.stderr, msg);
   }
 });
+
+test('A55: --check-format json needs --gates frozen; a bad format is refused', () => {
+  const { spawnSync } = require('child_process');
+  const bin = require('path').join(__dirname, '..', 'bin', 'harness.js');
+  for (const [args, msg] of [[['--check-format', 'json', '--gates', 'smoke'], /--check-format json needs --gates frozen/], [['--check-format', 'yaml'], /--check-format must be one of/]]) {
+    const r = spawnSync(process.execPath, [bin, '--model', 'x', ...args], { encoding: 'utf8' });
+    assert.strictEqual(r.status, 64, args.join(' '));
+    assert.match(r.stderr, msg);
+  }
+});

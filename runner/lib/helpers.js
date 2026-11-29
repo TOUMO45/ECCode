@@ -121,7 +121,24 @@ rm -f "$SMOKE_DB"
 exit $code
 `;
 
+// check: runs JSON browser checks (PROTOCOL A55) with the harness's fixed runner, /tmp/check-run.js.
+const CHECK = `#!/bin/bash
+# check <id or file>...: starts the app with the check's "start" command and runs the check's flows.
+[ $# -gt 0 ] || { echo "usage: /tmp/check S10   (runs .eccode/smoke/S10.json)"; exit 64; }
+code=0
+for a in "$@"; do
+  f="$a"; [ -f "$f" ] || f=".eccode/smoke/$a.json"
+  [ -f "$f" ] || { echo "check: no $f"; code=2; continue; }
+  start=$(node -e 'try{const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(s.start||""))}catch(e){}' "$f")
+  [ -n "$start" ] || { echo "check: $f is not valid JSON or has no \\"start\\""; node /tmp/check-run.js "$f" 2>&1 | head -5; code=2; continue; }
+  echo "== $f"
+  /tmp/with-app "$start" "node /tmp/check-run.js $f"; c=$?
+  [ $c -ne 0 ] && [ $code -eq 0 ] && code=$c
+done
+exit $code
+`;
+
 /** What a pipeline step is told about its shell and this helper. */
 const SHELL_NOTE = 'Each bash command runs in a fresh shell: a server started in the background is stopped when the command ends, so start the app and check it in ONE command. /tmp/with-app does that: /tmp/with-app \'<start command>\' \'<check commands>\' starts the app on a free port (it sets PORT; your checks use $URL), waits until it answers, runs your checks, stops the app and shows the app\'s output if a check fails. Example: /tmp/with-app \'npm run dev\' \'curl -s -i $URL/ | head -5\'.';
 
-module.exports = { WITH_APP, SHELL_NOTE, SMOKE_KIT, SMOKE_RUN };
+module.exports = { WITH_APP, SHELL_NOTE, SMOKE_KIT, SMOKE_RUN, CHECK };

@@ -541,7 +541,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   async function checkStep(slice) {
     if (!checkFirst || state.checks[slice.id]) return null;
     const label = `check-${slice.id}`;
-    const r = await runStep({ system: SYSTEM(root), task: checkFirst.task({ design, slice, criteria: criteriaFor(slice), done, files: repoMap(root) }), label, gate: checkFirst.gate({ id: slice.id }) });
+    const r = await runStep({ system: SYSTEM(root), task: checkFirst.task({ design, slice, criteria: criteriaFor(slice), done, files: repoMap(root), root }), label, gate: checkFirst.gate({ id: slice.id, criteria: criteriaFor(slice).map((c) => c.id) }) });
     steps.push({ label, stop: r.stop });
     if (fatal(r)) return r;
     state.checks[slice.id] = { stop: r.stop, gate: r.gate || null };
@@ -552,7 +552,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     const g = r.gate;
     if (!checkFirst || !g || g.kind !== 'smoke' || g.resolved || !(g.failed || []).length) return r;
     const label = `checkfix-${slice.id}`;
-    const f = await runStep({ system: SYSTEM(root), task: checkFirst.fixTask({ slice, criteria: criteriaFor(slice), failed: g.failed, output: g.output, said: r.finalText }), label, gate: makeSliceGate({ id: slice.id, text: sliceText(slice), rounds: 0 }), fix: slice.id });
+    const f = await runStep({ system: SYSTEM(root), task: checkFirst.fixTask({ slice, criteria: criteriaFor(slice), failed: g.failed, output: g.output, said: r.finalText, root }), label, gate: makeSliceGate({ id: slice.id, text: sliceText(slice), rounds: 0 }), fix: slice.id });
     steps.push({ label, stop: f.stop });
     if (fatal(f)) return f;
     return { ...r, gate: f.gate ? { ...f.gate, fixed: true, before: g.failed } : g };
@@ -563,7 +563,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     if (c) return c;
     let r = await runStep({
       system: SYSTEM(root),
-      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: sliceNote ? sliceNote(slice.id) : '' }),
+      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: sliceNote ? sliceNote(slice.id, root) : '' }),
       label,
       gate: makeSliceGate ? makeSliceGate({ id: slice.id, text: sliceText(slice) }) : null,
     });

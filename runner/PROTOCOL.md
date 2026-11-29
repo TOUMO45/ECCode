@@ -1177,3 +1177,52 @@ next change (round 3) with its rule, written before it runs. Zero model calls sp
   now costs a whole debug loop, because a dispute only reaches checkfix after the gate rounds run out.
   The next change would send a CHECK DISPUTE straight to checkfix. Not run: the ledger is at 77.5M of
   the 85M stop, less than one more pair of replays at this cost.
+
+### A55. Round 4: checks as data, a project map, a dispute fast path, a progress fuse, coverage (written before any run)
+
+*Why.* Round 3 kept quality (11/13 both seeds) but cost 5.10M mean. 57% of its tokens were turns that
+run the app or a check and debug it; 19% were reading. Most of the extra cost came from frozen checks
+that were wrong as code (an array passed as one argument; the string "true" compared with `true`),
+debugged by the builder until the gate rounds ran out. Research: turn count, not turn size, drives
+cost (TurnCost: 84% vs 4%); wrong oracles are the main failure of agent testing; the steady designs
+let the model plan the test and fixed code run it (JSON test DSLs, compiled replays).
+
+*The change* (`--gates frozen --check-format json`; `--check-format js`, the default, is round 3):
+1. **Checks as data.** The check step writes `.eccode/smoke/<id>.json`: `start` (the start command)
+   and `flows`, each with `name`, `criteria` (ids) and `steps` (goto, fill, click, press, select,
+   check, reload, waitFor, expectText, expectVisible, expectHidden, expectCount, expectUrl,
+   expectValue, request with expectStatus and save; `${run}` is unique per run, `${name}` a saved
+   value). A fixed runner (`lib/checkrun.js`, as `/tmp/check-run.js`; `/tmp/check <id>` starts the app
+   and runs it) carries them out, each flow in a fresh browser context. The model writes no test code.
+2. **Exact failure reports.** The runner prints, per failing flow, the step number, the step, what it
+   expected and what the page showed, and goes on to the next flow.
+3. **Names checked before the build.** The check gate refuses a check whose element ids or classes
+   appear neither in the code nor in the plan (spec.md, design.md): invented names.
+4. **Coverage.** The check gate refuses a check that leaves a criterion of the slice in no flow and
+   not under `skip` (criterion id -> why no browser shows it).
+5. **Project map.** A script (`lib/projmap.js`, no model) lists routes, database tables and the ids
+   and classes each view and script uses; it goes into the check, slice and checkfix tasks.
+6. **Dispute fast path.** A builder that replies DONE with a `CHECK DISPUTE:` line while its own check
+   fails ends the step at once; the checkfix step follows. The note asks to dispute as soon as the
+   check, not the app, is shown wrong.
+7. **Progress fuse.** A gate round that does not lower the number of failing flows ends the gate
+   (to the checkfix step) instead of another round.
+
+*Bench, rule and report* as A53: `wb-express-tail3`, two seeds, `--parallel 1 --verify none`.
+1. Kept as the new loop: mean tokens <= 2.21M, target >= 10 in each seed, no test broken. Then a full build.
+2. Kept as the frozen variant (replaces round 3, not the loop): mean < 5.10M, target >= 10 in each
+   seed, no test broken.
+3. A seed under 10 or a test broken: not kept; name the slices whose check was wrong.
+- Reported beside it: tokens and turns of the check, slice and checkfix steps; flows and steps per
+  check; names refused; criteria skipped; disputes and fast-path ends; fuse ends; gates left failing.
+- *Limits.* Two seeds, about 20% noise. Seven changes at once: a result says whether the set works,
+  not which part. The JSON steps may not express a check a criterion needs (`skip` is the way out).
+- *Budget.* 7.5M left before the 85M stop. One pair at round-3 cost (10M) would cross it, and the
+  harness stops a run at the stop line. Runs only after the ceiling is raised.
+- *Built* (no tokens spent): `lib/checkrun.js`, `lib/projmap.js`, `/tmp/check`, the JSON check task,
+  note and checkfix task, `makeCheckGateJson`, the fuse and dispute fast path in `makeSmokeGate`,
+  `--check-format`. 12 new tests (runner: 149 pass, none skipped; plugin: 1777 pass), among them a
+  real-browser run of the runner and an end-to-end harness run with `--check-format json`. By hand, on
+  the replay's start app: a log-in flow passed, and a wrong text failed at its step with
+  `expected: .login-error text = "Wrong text"`, `saw: "Login Failed"`. The name check, applied to the
+  selectors of round 3's six checks, refused none.

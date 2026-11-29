@@ -692,3 +692,36 @@ test('A53 the harness with --gates frozen: the check is written first and fails 
   assert.match(t, /"failsBefore":true/);
   assert.match(t, /frozenUndone/);
 });
+
+test('A55 the harness with --gates frozen --check-format json: a JSON check written first, run by the fixed runner, frozen', { skip: !sandbox.bwrapWorks(), timeout: 180000 }, (t) => {
+  const pw = spawnSync(process.execPath, ['-e', "require('playwright').chromium.launch().then((b) => b.close())"], { encoding: 'utf8', timeout: 60000 });
+  if (pw.status !== 0) { t.skip('playwright and its browser are not on this machine'); return; }
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-fzj-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const plan1 = JSON.stringify({ slices: [{ id: 'S1', title: 'add and sub', criteria: ['AC1', 'AC2'], files: ['public/index.html'] }] });
+  const server = "node -e \\\"const fs=require('fs');require('http').createServer((q,s)=>{s.setHeader('content-type','text/html');s.end(fs.existsSync('public/index.html')?fs.readFileSync('public/index.html'):'none')}).listen(process.env.PORT)\\\"";
+  const check = `{"start": "${server}", "flows": [{"name": "the buttons", "criteria": ["AC1", "AC2"], "steps": [{"goto": "/"}, {"expectVisible": "button.add"}]}]}`;
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', plan1), fake.say('DONE'),
+    write('.eccode/smoke/S1.json', check), fake.say('DONE'),
+    write('.eccode/smoke/S1.json', '{"start": "true", "flows": []}'),
+    write('public/index.html', '<button class="add">add</button>'), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 170000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(line.harness.stop, 'done');
+  const s1 = line.harness.pipeline.slices.find((s) => s.id === 'S1');
+  assert.deepStrictEqual(s1.gate.ran, ['S1']);
+  assert.deepStrictEqual(s1.gate.failed, []);
+  assert.strictEqual(fs.readFileSync(path.join(root, '.eccode/smoke/S1.json'), 'utf8').trim(), check, 'the weakened check was undone');
+  const tr = fs.readdirSync(tx).map((f) => fs.readFileSync(path.join(tx, f), 'utf8')).join('\n');
+  assert.match(tr, /"failsBefore":true,"round":0,"flows":1,"steps":2/);
+  assert.match(tr, /frozenUndone/);
+});

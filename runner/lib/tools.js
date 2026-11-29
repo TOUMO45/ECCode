@@ -51,6 +51,8 @@ class Shell {
       fs.writeFileSync(path.join(this.tmp, 'with-app'), h.WITH_APP, { mode: 0o755 });
       fs.writeFileSync(path.join(this.tmp, 'smoke-run'), h.SMOKE_RUN, { mode: 0o755 });
       fs.writeFileSync(path.join(this.tmp, 'smoke-kit.js'), h.SMOKE_KIT);
+      fs.writeFileSync(path.join(this.tmp, 'check'), h.CHECK, { mode: 0o755 });
+      fs.copyFileSync(path.join(__dirname, 'checkrun.js'), path.join(this.tmp, 'check-run.js'));
     }
     this.env = sandbox.agentEnv(env, { home: this.home });
     // Where each command records its final directory: inside .git when there is
