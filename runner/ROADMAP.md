@@ -1,18 +1,38 @@
-# ECCode lean: roadmap to the four goals (v2, 30 Nov 2026, after a second review)
+# ECCode lean: roadmap to the four goals (v3, 30 Nov 2026: the user's two-tier rule)
 
-Every step of the work is judged on these four goals. A change that helps one and hurts another is
-not kept unless the rule written before its run says so.
+## 0. The goal, as the user set it (30 Nov, 19:30 UTC)
 
-| | Goal | Target (full build of the brief, GLM-5.3-Flash) | Best so far |
-|---|---|---|---|
-| **Q** | Quality | fair score >= 85/91; on the bench, target >= 10/13 in each seed, nothing broken | 87 (g1), 86 (d1) |
-| **C** | Cost | <= 2.5M tokens | 5.55M (g1, at Q); 2.66M (e1, no checks, fair 78) |
-| **T** | Time | <= 3 h | 7.7 h |
-| **H** | Human interaction | 0 touches: one command in, product and report out | runs needed a person (key, missing tool, restarts) |
+Quality decides which limits apply:
 
-G4 of the handoff (a second project and a second model) is the proof that Q, C, T and H hold.
+| Tier | Quality (fair hidden tests of the medium project) | Cost | Time | Human touches | Proof |
+|---|---|---|---|---|---|
+| **A: senior** | >= 95% (>= 87 of 91) | free | free | as few as possible (target 0) | tested before "done" |
+| **B: lean** | 87% to 95% (80-86 of 91) | <= 3.5M tokens | <= 3 h | as few as possible (target 0) | tested before "done" |
+| not enough | under 87% (79 or fewer) | | | | |
 
-## 1. The honest distance (what v1 got wrong)
+- **What 95% means here.** The grade is Web-Bench's hidden tests: 92, one unfair (91 "fair"). 95% is
+  87 of 91. This brief cannot be passed at 99-100% by a builder that follows it: two or three tests
+  disagree with the brief (task-17 "Test Pay Order" fails in every run; task-6 is a known defect), so
+  the ceiling is about 88 of 91 (96.7%). Tier A is therefore "at the ceiling, give or take one test".
+- **Always tested before "done".** Every build ends with the harness itself running every check of
+  every slice on the finished app (no model turns when all pass), and a fix step when one fails. The
+  report lists what ran and what passed. A build is not called done on the model's word.
+- **Where past runs stand on this rule** (one run each, GLM-5.3-Flash, same grader):
+
+| Run | Fair | % | Tokens | Time | Tier |
+|---|---|---|---|---|---|
+| FREE (plain model) | 72 / 58 | 79% / 64% | 2.25M / 1.59M | 1.0 / 1.8 h | not enough |
+| e1 slices | 78 | 85.7% | 2.66M | 6.8 h (shared machine) | not enough |
+| f1 slices + handover | 80 | 87.9% | 2.88M | 7.4 h (shared machine) | B on quality and cost, not on time |
+| g1 slices + browser checks | 87 | 95.6% | 5.55M | 7.7 h | **A** (one run) |
+| d1 / c1 full pipeline | 86 | 94.5% | 10.0M / 17.8M | long | B on quality only |
+
+- **So:** tier A has been reached once (g1) and must be shown again (two runs at 87+, tested, no
+  touch, then a second project). Tier B is reached on quality and cost by f1 but not on time; the
+  e1/f1 times were measured with three runs sharing the server, so they overstate a run alone
+  (about 60 s a turn alone: f1's 202 turns would be about 3.4 h).
+
+## 1. The honest distance (v2, kept: the cost math)
 
 **C is the binding goal, and it is further away than v1 said.**
 - Tokens = turns x prompt size. Output is 4%; the server cache saves almost nothing; prompt size is
@@ -56,21 +76,36 @@ server has MiniMax-M2.7 and DeepSeek-V4-Flash. G4 needs a second model anyway, s
 both (calls per turn, turns per slice) comes early, not last. If C is out of reach on GLM and in
 reach on another model, that is a finding for the user to decide on, not a change of target.
 
-## 2. Odds, said plainly (before round 5's result)
+## 2. Two tracks (v3)
 
-| Goal | Chance with this roadmap on GLM | Why |
-|---|---|---|
-| H | about 85% | engineering only; preflight and auto-resume already work in a dry run |
-| Q | about 65% | reached before (87); the new check path is untested on a whole build; 3-point margin |
-| T | about 35% | follows C; needs about 165 turns at 60 s |
-| C | about 25% | needs 12-13 turns a slice with checks; today 27-39 on the bench |
-| all four at once | about 15-20% | |
+**Track A, senior (tier A): make 95% repeatable, tested, with no touch.** Cost and time are free here,
+so the best quality loop is used as it is, and the work is reliability:
+1. *Final verification* (built next, no tokens when green): after the last slice the harness runs
+   every slice's check on the finished app; a failure gets one fresh fix step, then a second run; the
+   result and the list of checks go into the build report and the result line.
+2. *Senior defaults in the design step*: what a senior does when a brief is silent, written as
+   general rules (an admin-only page or link is hidden from other users; an order cannot take more
+   than the stock; a payment that cannot complete leaves the order unpaid and says why; every form
+   shows its errors). g1's three real misses (task-11 hover, task-13 admin visibility, task-17 stock)
+   are of this kind. Limit, said plainly: the list was suggested by this brief's misses, so it must be
+   shown on the second project too (G4), or it is overfitting.
+3. *Two whole builds* with the best-quality loop (g1's or the frozen JSON checks, whichever the bench
+   shows better), final verification on. Kept if both seeds reach 87 of 91 with 0 touches.
 
-**It is not 95%.** No configuration has yet shown C within 2x of its target at Q. The odds move with
-each measured round; the plan below is ordered so that the biggest unknowns are measured first and
-cheaply.
+**Track B, lean (tier B): 80-86 of 91 at <= 3.5M and <= 3 h.** On the bench (about half a build):
+<= 1.75M and <= 1.5 h, target >= 10 of 13. The cost phases of v2 serve this track: plan-time checks
+(round 5, running), harness-run checks, a write-many tool, packing as an A/B, a model probe.
 
-## 3. Phases (each rule written in PROTOCOL before its run)
+**Order of work.** Round 5 (running) informs both tracks. Then final verification and senior defaults
+(code, no tokens), then Track A's two whole builds (about 10-20M), then Track B's cost phases on the
+bench, then Track B's whole builds, then the second project and model for whichever tiers are met.
+
+**Odds (said plainly, before round 5's result).** Track A: g1 did it once with one test to spare;
+two seeds both at 87+ is about 50-60%. Track B: f1 met quality and cost, and time looks reachable
+alone (about 3.4 h then, needs about 15% fewer turns): about 50-60%. At least one tier met on this
+project: about 75%. The second project is not measured yet; it can lower all of these.
+
+## 3. Phases (v2, now Track B)
 
 Primary measures every round: **turns per slice** and **tokens per slice** (less noisy than totals),
 target tests, broken tests, the bench total and its whole-build estimate (2x), wall time, touches.
