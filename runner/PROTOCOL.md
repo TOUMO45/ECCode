@@ -1475,3 +1475,21 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
 - *Lesson.* A check the builder must pass while building is only as good as what it knows. Written
   without code it is cheap, but it pushes a weak model to bend working code. Track B (A63) therefore
   keeps the plan-time checks hidden from the builders and runs them once at the end.
+
+### A64. The key's limits: Track B probes paused (30 Nov 23:50 UTC)
+
+- *Seen.* With Track A's two builds and Track B's two probes running (and round 5's seed 2 until 23:16),
+  the probes made no progress for 31 minutes in their spec step. Small requests by hand were refused:
+  `429 parallel_key_limit` ("too many parallel requests for this API key", Retry-After 5 s), and a minute
+  later `429 model_concurrency` ("This model is at concurrency capacity. Paid accounts are admitted
+  first"). At the same moment MiniMax-M2.7 and DeepSeek-V4-Flash answered at once, while GLM refused a
+  third parallel request: the cap is per key and per model, about two GLM requests at a time.
+- *What it means.* Four GLM builds at once do not run faster; they wait for each other, and the time of
+  each is not a measure of the loop. The two limits are the server's: our key's parallel cap, and GLM's
+  global capacity, where free accounts come last.
+- *Done.* Probes b1 and b2 stopped (spec step, 17K tokens spent). Track A goes on alone (two GLM
+  sessions). Track B's probes run after Track A, two at a time, from their checkpoints (A63's rule
+  unchanged). Times measured while GLM is at capacity are reported as such.
+- *For the user (not acted on).* The server's refusal says paid accounts are admitted first, at
+  $0.01 per million tokens on any model. A top-up is the user's decision; it may remove both the
+  capacity waits and the parallel cap, and with them most of the time goal's distance.
