@@ -20,6 +20,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const { SHELL_NOTE } = require('./helpers');
 
@@ -219,6 +220,7 @@ function softCallsFor(label) {
   if (/^merge-/.test(label)) return 15;
   if (/^integrate-/.test(label)) return 20; // c1: every integration reached 30 re-reading the merged code (A39)
   if (/^check-/.test(label)) return 20; // a slice's browser check written first (A53)
+  if (/^checks-/.test(label)) return 12; // the checks of up to 4 slices, written at plan time with nothing to read (A57)
   if (/^checkfix-/.test(label)) return 15;
   return 45;
 }
@@ -447,7 +449,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -538,8 +540,45 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   // Checks written first (A53, --gates frozen): a short step writes the slice's browser check before
   // the slice is built; after the slice's gate, one fresh step may fix the check or the app.
   state.checks = state.checks || {};
+  // Checks written once, at plan time, from the plan only (A57, --check-time plan): one step per group
+  // of slices, in a copy that holds .eccode/plan/ and nothing else, so a check is written as in a
+  // full build, before any code. A valid check waits in .eccode/planned/ until its slice starts.
+  state.planChecks = state.planChecks || [];
+  const plannedFile = (id) => path.join(root, planChecks ? planChecks.dir : '.eccode/planned', `${id}.json`);
+  if (planChecks) {
+    const todo = plan.slices.filter((x) => !finished().has(x.id) && !state.checks[x.id]);
+    for (let i = 0; i < todo.length; i += planChecks.size || 4) {
+      const group = todo.slice(i, i + (planChecks.size || 4));
+      const label = `checks-${group[0].id}`;
+      if (state.planChecks.includes(label)) continue;
+      const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'eccode-plan-'));
+      fs.mkdirSync(path.join(copy, PLAN_DIR), { recursive: true });
+      for (const f of ['brief.md', 'spec.md', 'design.md', 'plan.json']) if (fs.existsSync(path.join(dir, f))) fs.copyFileSync(path.join(dir, f), path.join(copy, PLAN_DIR, f));
+      const items = group.map((x) => ({ id: x.id, slice: x, criteria: criteriaFor(x) }));
+      const r = await runStep({ root: copy, system: SYSTEM(copy), task: planChecks.task({ design, items, done }), label, gate: planChecks.gate({ items: items.map((x) => ({ id: x.id, criteria: x.criteria.map((c) => c.id) })) }) });
+      steps.push({ label, stop: r.stop });
+      if (fatal(r)) { fs.rmSync(copy, { recursive: true, force: true }); return out({ stop: r.stop, slices, plan }); }
+      const valid = (r.gate && r.gate.valid) || [];
+      fs.mkdirSync(path.join(root, planChecks.dir), { recursive: true });
+      for (const id of valid) fs.copyFileSync(path.join(copy, '.eccode/smoke', `${id}.json`), plannedFile(id));
+      log({ type: 'plan_checks', label, ids: group.map((x) => x.id), valid, gate: r.gate || null });
+      fs.rmSync(copy, { recursive: true, force: true });
+      state.planChecks.push(label);
+      save();
+    }
+  }
   async function checkStep(slice) {
     if (!checkFirst || state.checks[slice.id]) return null;
+    // A check written at plan time goes into place as its slice starts; without one the slice's own
+    // check step runs as before, so no slice is built without a check.
+    if (planChecks && fs.existsSync(plannedFile(slice.id))) {
+      fs.mkdirSync(path.join(root, '.eccode/smoke'), { recursive: true });
+      fs.copyFileSync(plannedFile(slice.id), path.join(root, '.eccode/smoke', `${slice.id}.json`));
+      state.checks[slice.id] = { stop: 'planned', gate: null };
+      log({ type: 'plan_check_used', id: slice.id });
+      save();
+      return null;
+    }
     const label = `check-${slice.id}`;
     const r = await runStep({ system: SYSTEM(root), task: checkFirst.task({ design, slice, criteria: criteriaFor(slice), done, files: repoMap(root), root }), label, gate: checkFirst.gate({ id: slice.id, criteria: criteriaFor(slice).map((c) => c.id) }) });
     steps.push({ label, stop: r.stop });

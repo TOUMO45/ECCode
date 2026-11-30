@@ -725,3 +725,65 @@ test('A55 the harness with --gates frozen --check-format json: a JSON check writ
   assert.match(tr, /"failsBefore":true,"round":0,"flows":1,"steps":2/);
   assert.match(tr, /frozenUndone/);
 });
+
+test('A57 the harness with --check-time plan: the checks of all slices are written once, from the plan only, then used slice by slice', { skip: !sandbox.bwrapWorks(), timeout: 240000 }, (t) => {
+  const pw = spawnSync(process.execPath, ['-e', "require('playwright').chromium.launch().then((b) => b.close())"], { encoding: 'utf8', timeout: 60000 });
+  if (pw.status !== 0) { t.skip('playwright and its browser are not on this machine'); return; }
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-pc-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const server = "node -e \\\"const fs=require('fs');require('http').createServer((q,s)=>{s.setHeader('content-type','text/html');s.end(fs.existsSync('public/index.html')?fs.readFileSync('public/index.html'):'none')}).listen(process.env.PORT)\\\"";
+  const c1 = `{"start": "${server}", "flows": [{"name": "add", "criteria": ["AC1"], "steps": [{"goto": "/"}, {"expectVisible": "button.add"}]}]}`;
+  const c2 = `{"start": "${server}", "flows": [{"name": "sub", "criteria": ["AC2"], "steps": [{"goto": "/"}, {"expectVisible": "button.sub"}]}]}`;
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', PLAN), fake.say('DONE'),
+    // The plan-time step: an invented name first (refused), then both checks right. It sees no code.
+    fake.bash('ls; test ! -e public && echo NO-CODE-HERE'),
+    write('.eccode/smoke/S1.json', c1.replace('button.add', 'button.plus')), write('.eccode/smoke/S2.json', c2), fake.say('DONE'),
+    write('.eccode/smoke/S1.json', c1), fake.say('DONE'),
+    // S1 and S2 are built; no check step of their own runs.
+    write('public/index.html', '<button class="add">add</button>'), fake.say('DONE'),
+    write('public/index.html', '<button class="add">add</button><button class="sub">sub</button>'), fake.say('DONE'),
+  ]));
+  // The app exists before the build in this test (to show the plan step cannot see it).
+  fs.mkdirSync(path.join(root, 'public'));
+  fs.writeFileSync(path.join(root, 'public', 'old.html'), 'old');
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  assert.strictEqual(line.harness.stop, 'done');
+  const labels = line.harness.pipeline.steps.map((s) => s.label);
+  assert.ok(labels.includes('checks-S1'), labels.join(' '));
+  assert.ok(!labels.includes('check-S1') && !labels.includes('check-S2'), labels.join(' '));
+  const s2 = line.harness.pipeline.slices.find((s) => s.id === 'S2');
+  assert.deepStrictEqual(s2.gate.ran, ['S1', 'S2']);
+  assert.deepStrictEqual(s2.gate.failed, []);
+  const s1 = line.harness.pipeline.slices.find((s) => s.id === 'S1');
+  assert.deepStrictEqual(s1.gate.ran, ['S1'], 'the gate of S1 does not run the check of S2, which is not built yet');
+  const tr = fs.readdirSync(tx).map((f) => fs.readFileSync(path.join(tx, f), 'utf8')).join('\n');
+  assert.match(tr, /NO-CODE-HERE/);
+  assert.match(tr, /"type":"plancheck_gate","ids":\["S1","S2"\],"round":0,[^\n]*neither in spec\.md nor in design\.md: \.plus/);
+  assert.match(tr, /"type":"plan_checks","label":"checks-S1","ids":\["S1","S2"\],"valid":\["S1","S2"\]/);
+  assert.match(tr, /"type":"plan_check_used","id":"S2"/);
+});
+
+test('A57 the plan-time check gate: a missing file, a bad step and an uncovered criterion are refused together; valid ones are listed', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plangate-'));
+  fs.mkdirSync(path.join(root, '.eccode/plan'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.eccode/plan/design.md'), 'a .add button and a .sub button');
+  fs.mkdirSync(path.join(root, '.eccode/smoke'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.eccode/smoke/S1.json'), JSON.stringify({ start: 'x', flows: [{ name: 'a', criteria: ['AC1'], steps: [{ goto: '/' }, { expectVisible: '.add' }] }] }));
+  fs.writeFileSync(path.join(root, '.eccode/smoke/S2.json'), JSON.stringify({ start: 'x', flows: [{ name: 'b', criteria: ['AC2'], steps: [{ clik: '.sub' }] }] }));
+  const smoke = require('../lib/smoke');
+  const g = smoke.makePlanChecksGate({ items: [{ id: 'S1', criteria: ['AC1', 'AC9'] }, { id: 'S2', criteria: ['AC2'] }, { id: 'S3', criteria: ['AC3'] }] })({ root });
+  const r = await g('DONE');
+  assert.match(r.message, /S1: AC9 is in no flow/);
+  assert.match(r.message, /S2: flow 1 "b" step 1: exactly one of/);
+  assert.match(r.message, /S3: there is no \.eccode\/smoke\/S3\.json/);
+  assert.deepStrictEqual(r.report.valid, ['S1']);
+});

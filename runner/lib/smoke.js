@@ -349,6 +349,13 @@ const STEP_GUIDE = [
   '  {"expectCount": ".cart-item", "is": 2}   (or "min" / "max")   {"expectValue": "#qty", "equals": "1"}   {"expectUrl": "", "contains": "/order/"}',
   '  {"request": "/api/auth/register", "method": "POST", "json": {"username": "u${run}", "password": "p"}, "expectStatus": 200, "save": {"uid": "id"}, "expectJson": {"ok": true}}',
   'A request runs with the flow\'s cookies (log in through the page or a request first). Each flow starts in a fresh browser with no login.',
+  'How the runner works (this is all of it; you need not read /tmp/check-run.js):',
+  '- The app is started with "start" on a fresh $PORT and database, the flows run in order, then the app is stopped. A flow stops at its first failing step; the next flow still runs.',
+  '- ${run} and every value kept with "save" are shared by all flows of one run.',
+  '- A selector acts on its first match. fill, select, check, click and press wait up to 5 s for the element to be visible; click and press then wait for the page to load.',
+  '- Every expect step retries for up to 5 s, so a page that updates without a reload passes. expectText compares the visible text with spaces collapsed and trimmed: "equals" exact, "contains" a part.',
+  '- goto and request take a path ("/order/${oid}"). "json" sends a JSON body, "form" a form body. "expectStatus" checks the status; "expectJson" {"path": value} checks values at paths like "id", "order.status", "items.0.id" (exact JSON equality); "save" {"name": "path"} keeps a value as ${name}.',
+  '- expectUrl checks the path and query only.',
 ].join('\n');
 
 const CHECK_TASK_JSON = ({ design, slice, criteria, done, files, root, map = root ? projmap.projectMap(root) : '' }) => [
@@ -392,6 +399,67 @@ const CHECKFIX_TASK_JSON = ({ slice, criteria, failed, output, said, root }) => 
   root ? `Project map:\n${projmap.projectMap(root, 3000)}` : '',
   `Fix with small edits where it is wrong. Run /tmp/check ${failed.join(' ')}, then reply DONE. At most 15 tool calls.`,
 ].filter(Boolean).join('\n');
+
+// ---- A57: checks written once, at plan time, from the plan only (--check-time plan) -----------
+/** Where plan-time checks wait until their slice starts (the done gate runs only .eccode/smoke/). */
+const PLANNED_DIR = '.eccode/planned';
+
+const PLAN_CHECKS_TASK = ({ design, items, done }) => [
+  'You write the browser checks of the next slices of a product before any of them is built. You work in a copy that holds the plan only: .eccode/plan/ has brief.md, spec.md, plan.json and design.md, which follows. There is no code here and you need none: write from the criteria and the design.',
+  '',
+  design,
+  '',
+  done.length ? `Already built in the real product, as design.md describes it: ${done.join(', ')}.` : 'Nothing is built yet.',
+  'The slices, with their acceptance criteria in the spec\'s exact words:',
+  ...items.flatMap(({ slice, criteria }) => [`${slice.id} "${slice.title}":`, ...criteria.map((c) => `- ${c.id}: ${c.text}`)]),
+  `For each slice write ${items.map((i) => `${SMOKE_DIR}/${i.slice.id}.json`).join(', ')}: a check as data that the harness's fixed runner carries out (you write no test code):`,
+  `{"start": "<command that starts the app on a fresh database, listening on $PORT, as design.md says>", "flows": [{"name": "...", "criteria": ["${((items[0] || {}).criteria || [{ id: 'AC1' }])[0].id}"], "steps": [...]}], "skip": {"<criterion id>": "<why no browser shows it>"}}`,
+  STEP_GUIDE,
+  '- One flow per user journey: it does what the user does in a real page and reads what the page then shows, without reloading where the page must update. A repeatable action (add, remove, submit, toggle) it does twice.',
+  '- Every criterion above is in the "criteria" of a flow of its slice, or in that slice\'s "skip" with the reason.',
+  '- Use only the names the criteria or design.md give (element classes and ids, texts, routes, request fields). The harness refuses a selector name that is in neither.',
+  '- A flow makes the data it needs itself (names with ${run}), through the pages and routes design.md lists (register or log in, create a product, add to the cart...).',
+  '- 2 to 6 flows a slice, at most 15 steps each. The same "start" for every slice.',
+  'Write the files one per tool call and do not read anything: all you need is above. The harness checks them when you reply DONE.',
+].filter((l) => l !== '').join('\n');
+
+/** The done gate of the plan-time check step: every file there, well formed, criteria covered, names planned. */
+function makePlanChecksGate({ items, maxRounds = 2, log = () => {} }) {
+  const gate = ({ root }) => {
+    const ids = items.map((i) => i.id);
+    const report = { kind: 'plancheck', ids, rounds: 0, written: [], valid: [], flows: {}, steps: {}, invented: {}, skipped: {}, resolved: true };
+    return async () => {
+      const problems = [];
+      report.written = [];
+      report.valid = [];
+      for (const { id, criteria } of items) {
+        const file = path.join(root, SMOKE_DIR, `${id}.json`);
+        if (!fs.existsSync(file)) { problems.push(`${id}: there is no ${SMOKE_DIR}/${id}.json`); continue; }
+        report.written.push(id);
+        let spec;
+        try { spec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { problems.push(`${id}: ${SMOKE_DIR}/${id}.json is not valid JSON: ${e.message}`); continue; }
+        const bad = checkrun.validate(spec);
+        if (bad.length) { problems.push(...bad.slice(0, 8).map((b) => `${id}: ${b}`)); continue; }
+        report.valid.push(id);
+        report.flows[id] = spec.flows.length;
+        report.steps[id] = spec.flows.reduce((n, f) => n + f.steps.length, 0);
+        report.skipped[id] = Object.keys(spec.skip || {});
+        const left = uncovered(spec, criteria);
+        if (left.length) problems.push(`${id}: ${left.join(', ')} ${left.length > 1 ? 'are' : 'is'} in no flow's "criteria" and not in "skip"`);
+        const inv = inventedNames(spec, root);
+        report.invented[id] = inv;
+        if (inv.length) problems.push(`${id}: these selector names are neither in spec.md nor in design.md: ${inv.join(' ')}`);
+      }
+      log({ type: 'plancheck_gate', ids, round: report.rounds, written: report.written, valid: report.valid, problems: problems.slice(0, 12) });
+      if (!problems.length) { report.resolved = true; return { report }; }
+      if (report.rounds >= maxRounds) { report.resolved = false; log({ type: 'plancheck_gate', ids, accepted: 'rounds', problems }); return { report }; }
+      report.rounds += 1;
+      return { message: `Not done yet. Fix these, then reply DONE:\n- ${problems.slice(0, 20).join('\n- ')}`, report };
+    };
+  };
+  gate.needsShell = true;
+  return gate;
+}
 
 /** The plan's text (spec, design), to tell a planned name from an invented one. */
 function planText(root) {
@@ -462,4 +530,4 @@ function makeCheckGateJson({ id, criteria = [], maxRounds = 2, timeoutMs = 18000
   return gate;
 }
 
-module.exports = { CHECK_TASK_JSON, FROZEN_NOTE_JSON, CHECKFIX_TASK_JSON, makeCheckGateJson, inventedNames, uncovered, STEP_GUIDE, CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
+module.exports = { PLANNED_DIR, PLAN_CHECKS_TASK, makePlanChecksGate, CHECK_TASK_JSON, FROZEN_NOTE_JSON, CHECKFIX_TASK_JSON, makeCheckGateJson, inventedNames, uncovered, STEP_GUIDE, CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };

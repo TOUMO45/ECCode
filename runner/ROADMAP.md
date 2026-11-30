@@ -56,7 +56,7 @@ Each idea below removes turns, and each is measured alone on the bench before it
 
 ## 3. Phases, each with its rule written before its run
 
-Budget: 88.5M left of the 100M key (stop at 85% of the ceiling as the runner does). A bench pair costs
+Budget: 73M left before the stop line (the runner stops at 85% of the 100M ceiling; 11.5M spent). A bench pair costs
 6-12M today and should fall as the changes land.
 
 **Phase 0: zero touch and measurement (no tokens).**

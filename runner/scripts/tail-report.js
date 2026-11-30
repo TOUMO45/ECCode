@@ -30,38 +30,55 @@ function report(files) {
   const steps = [];            // one entry per step run, in order
   const gates = { check: [], smoke: [] };
   const disputes = [];
+  const planned = [];
+  const activity = {};
   let cur = null;
   for (const file of files) {
     for (const e of read(file)) {
       if (e.type === 'step') { cur = { label: e.label, turns: 0, tokens: 0, output: 0, file: path.basename(file) }; steps.push(cur); continue; }
       if (e.type === 'response' && cur) {
         cur.turns += 1; cur.tokens += tokensOf(e.usage); cur.output += Number((e.usage && e.usage.output_tokens) || 0);
+        const cmds = (e.content || []).filter((b) => b.type === 'tool_use').map((b) => JSON.stringify(b.input)).join(' ');
+        const kind = !cmds ? 'text only' : /"command":"(create|str_replace|insert)"|cat >>?|tee /.test(cmds) ? 'write or edit' : /\/tmp\/check|with-app|curl|node index|npm (test|start)/.test(cmds) ? 'run app or check' : /check-run\.js/.test(cmds) ? 'read the runner' : 'read code';
+        activity[kind] = (activity[kind] || 0) + tokensOf(e.usage);
+        if (/check-run\.js/.test(cmds) && /(sed -n|cat |head|less|view)/.test(cmds)) cur.runnerReads = (cur.runnerReads || 0) + 1;
         const text = (e.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
         const m = text.match(/^.*CHECK DISPUTE:.*$/m);
         if (m) disputes.push({ step: cur.label, line: m[0].trim().slice(0, 240) });
       }
       if (e.type === 'check_gate') gates.check.push({ ...e, step: cur && cur.label });
+      if (e.type === 'plancheck_gate' || e.type === 'plan_checks' || e.type === 'plan_check_used') planned.push(e);
       if (e.type === 'smoke_gate') gates.smoke.push({ ...e, step: cur && cur.label });
     }
   }
-  return { steps, gates, disputes };
+  return { steps, gates, disputes, planned, activity };
 }
 
 const files = fs.readdirSync(dir).filter((f) => f.startsWith(`replay-tail-${label}-`) && f.endsWith('.jsonl')).sort().map((f) => path.join(dir, f));
 if (!files.length) { console.error(`no transcript of ${label} in ${dir}`); process.exit(1); }
 const r = report(files);
-const kindOf = (l) => (/^checkfix-/.test(l) ? 'checkfix' : /^check-/.test(l) ? 'check' : /^slice-/.test(l) ? 'slice' : 'other');
+const kindOf = (l) => (/^checks-/.test(l) ? 'checks' : /^checkfix-/.test(l) ? 'checkfix' : /^check-/.test(l) ? 'check' : /^slice-/.test(l) ? 'slice' : 'other');
 const M = (n) => `${(n / 1e6).toFixed(2)}M`;
 
 console.log(`# ${label}: ${files.length} transcript(s)`);
 console.log('\n## Steps (in order)');
-for (const s of r.steps) console.log(`${s.label.padEnd(16)} turns ${String(s.turns).padStart(4)}  tokens ${M(s.tokens).padStart(7)}  output ${String(s.output).padStart(7)}`);
+for (const s of r.steps) console.log(`${s.label.padEnd(16)} turns ${String(s.turns).padStart(4)}  tokens ${M(s.tokens).padStart(7)}  output ${String(s.output).padStart(7)}  runner reads ${s.runnerReads || 0}`);
 console.log('\n## Per kind');
 const kinds = {};
 for (const s of r.steps) { const k = kindOf(s.label); kinds[k] = kinds[k] || { turns: 0, tokens: 0, steps: 0 }; kinds[k].turns += s.turns; kinds[k].tokens += s.tokens; kinds[k].steps += 1; }
 let total = 0; let turns = 0;
 for (const [k, v] of Object.entries(kinds)) { total += v.tokens; turns += v.turns; console.log(`${k.padEnd(9)} steps ${v.steps}  turns ${String(v.turns).padStart(4)}  tokens ${M(v.tokens)}`); }
-console.log(`total     turns ${turns}  tokens ${M(total)}`);
+console.log(`total     turns ${turns}  tokens ${M(total)}  (${turns ? Math.round(total / turns / 1000) : 0}K a turn)`);
+console.log('\n## Tokens by what the turn did');
+for (const [k, v] of Object.entries(r.activity).sort((a, b) => b[1] - a[1])) console.log(`${k.padEnd(17)} ${M(v)}  ${total ? Math.round((100 * v) / total) : 0}%`);
+
+console.log('\n## Plan-time checks (A57)');
+if (!r.planned.length) console.log('none');
+for (const e of r.planned) {
+  if (e.type === 'plancheck_gate') console.log(`gate ${e.accepted ? `ended: ${e.accepted}` : `round ${e.round}`}  written ${(e.written || []).join(' ') || '-'}  valid ${(e.valid || []).join(' ') || '-'}  problems: ${Array.isArray(e.problems) ? (e.problems.length ? e.problems.join(' | ') : 'none') : e.problems}`);
+  if (e.type === 'plan_checks') console.log(`${e.label}: valid ${e.valid.join(' ') || 'none'} of ${e.ids.join(' ')}; flows ${JSON.stringify((e.gate && e.gate.flows) || {})} steps ${JSON.stringify((e.gate && e.gate.steps) || {})} skipped ${JSON.stringify((e.gate && e.gate.skipped) || {})}`);
+  if (e.type === 'plan_check_used') console.log(`used for ${e.id}`);
+}
 
 console.log('\n## Checks (check gate)');
 const lastCheck = {};
