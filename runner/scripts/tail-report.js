@@ -31,6 +31,7 @@ function report(files) {
   const gates = { check: [], smoke: [] };
   const disputes = [];
   const planned = [];
+  const finals = [];
   const activity = {};
   let cur = null;
   for (const file of files) {
@@ -48,10 +49,11 @@ function report(files) {
       }
       if (e.type === 'check_gate') gates.check.push({ ...e, step: cur && cur.label });
       if (e.type === 'plancheck_gate' || e.type === 'plan_checks' || e.type === 'plan_check_used') planned.push(e);
+      if (e.type === 'final_check') finals.push(e);
       if (e.type === 'smoke_gate') gates.smoke.push({ ...e, step: cur && cur.label });
     }
   }
-  return { steps, gates, disputes, planned, activity };
+  return { steps, gates, disputes, planned, activity, finals };
 }
 
 const prefix = opt('--prefix', 'replay-tail-');
@@ -105,6 +107,10 @@ const ended = (how) => r.gates.smoke.filter((g) => g.accepted === how).map((g) =
 console.log(`fast-path ends (dispute): ${ended('dispute').join(' ') || 'none'}`);
 console.log(`fuse ends (no progress): ${ended('no_progress').join(' ') || 'none'}`);
 console.log(`ends by rounds: ${ended('rounds').join(' ') || 'none'}`);
+
+console.log('\n## Final verification (every check on the finished product)');
+if (!r.finals.length) console.log('not run');
+for (const f of r.finals) console.log(`${f.ran.length} ran (${f.ran.join(' ')}): ${f.failed.length ? `still failing ${f.failed.join(' ')}` : 'all pass'}${f.first.failed.length ? `; failing at first ${f.first.failed.join(' ')}, fix step ${f.fix}` : ''}`);
 
 console.log('\n## CHECK DISPUTE lines');
 if (!r.disputes.length) console.log('none');
