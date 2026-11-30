@@ -1445,3 +1445,33 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
   senior defaults added to the spec.
 - *Limits.* One seed each; a probe is a direction, not a result. The senior defaults were written after
   g1's misses on this brief (A60's limit). Budget: about 3M each.
+
+#### A62 result: round 5 (plan-time checks, A58 with the fixes of A59 and A61), not kept
+
+| Seed | Target (of 13) | All (of 92) | Broken | Tokens | Hours |
+|---|---|---|---|---|---|
+| r5-plan-s1 | 10 | 84 | 2 (task-4 "Get Products", task-8 "Failed login shows error message") | 4.15M | 2.2 (+0.9 lost to the two stalls) |
+| r5-plan-s2 | 10 | 84 | the same 2 | 5.29M | 3.1 (+0.9 lost) |
+
+- *Rule of A58:* a test broken in both seeds: not kept (point 3). Mean 4.72M: below round 3 (5.10M) and
+  round 4 (5.76M), but not near the 3.5M line. Target 10 in both (round 4: 7 and 10).
+- *What worked:* the check steps fell from 3.6-3.9M (round 4) to 0.13M and 0.20M: 2-14 turns per check,
+  every check valid; no runner reads in the check steps.
+- *What failed, and why.* The checks, written without code, guessed what the spec does not say: a
+  product already in the database, an `id` at the top of a reply wrapped in `{"data": ...}`, a
+  login with no redirect by script. The builders did not dispute (one dispute in two seeds); they changed
+  working code to fit: a seeded product, new fields in the products API, a rewritten login. Both seeds
+  broke the same two earlier tests that way. The cost moved into the slices: 3.84M and 4.95M (S12 alone
+  1.94M and 3.31M), with 7-14 reads of the runner's code per slice while debugging checks.
+- *The runner was partly at fault.* A `goto` right after a login that redirects by script was aborted
+  (a correct app failed a correct step), `"not": true` on expectVisible was ignored, and saved values
+  inside `{"data": ...}` were not found. All three are fixed on the branch with real-browser tests that
+  fail on the old runner (commits 7251225, 4d58382); and the builder is now told a plan-time check is a
+  guess to dispute, not a reason to change working code (939c687). Not run yet.
+- *Final verification* ran in both seeds: S10-S12 all pass; it could not see task-4 and task-8 because
+  the replay has no checks for S1-S9. In a whole build every slice has one.
+- *Time.* Two stalls (A59, A61) cost 55 minutes and no tokens. Without them each seed took 2.2-3.1 h for
+  three slices.
+- *Lesson.* A check the builder must pass while building is only as good as what it knows. Written
+  without code it is cheap, but it pushes a weak model to bend working code. Track B (A63) therefore
+  keeps the plan-time checks hidden from the builders and runs them once at the end.
