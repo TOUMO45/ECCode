@@ -39,6 +39,7 @@ function validate(spec) {
       if (unknown.length) out.push(`${at} step ${j + 1}: unknown key ${unknown.join(', ')}`);
       if (['fill', 'select'].includes(a) && s.value === undefined) out.push(`${at} step ${j + 1}: ${a} needs "value"`);
       if (a === 'press' && !s.key) out.push(`${at} step ${j + 1}: press needs "key"`);
+      if (s.not !== undefined && !['expectText', 'expectVisible', 'waitFor', 'expectHidden'].includes(a)) out.push(`${at} step ${j + 1}: "not" works only with expectText, expectVisible and expectHidden`);
       if (a === 'expectText' && s.equals === undefined && s.contains === undefined) out.push(`${at} step ${j + 1}: expectText needs "equals" or "contains"`);
       if (a === 'expectValue' && s.equals === undefined) out.push(`${at} step ${j + 1}: expectValue needs "equals"`);
       if (a === 'expectCount' && s.is === undefined && s.min === undefined && s.max === undefined) out.push(`${at} step ${j + 1}: expectCount needs "is", "min" or "max"`);
@@ -124,7 +125,9 @@ async function step(page, context, s, vars, base, timeout) {
       return null;
     }
     case 'waitFor': case 'expectVisible':
-      return (await visible()) ? null : { expected: `${sel} visible`, saw: 'not visible' };
+      // "not": true on a visibility step means hidden (round 5: a check wrote it so, the runner ignored it).
+      if (!x.not) return (await visible()) ? null : { expected: `${sel} visible`, saw: 'not visible' };
+    // falls through
     case 'expectHidden': {
       const r = await settle(async () => page.locator(sel).first().isVisible().catch(() => false), (v) => !v);
       return r.ok ? null : { expected: `${sel} not visible`, saw: 'visible' };

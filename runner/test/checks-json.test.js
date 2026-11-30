@@ -223,3 +223,21 @@ test('round 5 runner fixes (real browser): a goto after a login that redirects b
     assert.deepStrictEqual(r.failed, [], r.lines.join('\n'));
   } finally { server.close(); }
 });
+
+test('round 5: "not" on expectVisible means hidden; "not" where it means nothing is refused', { timeout: 120000 }, async (t) => {
+  assert.match(checkrun.validate({ start: 'x', flows: [{ name: 'f', criteria: ['AC1'], steps: [{ click: '.a', not: true }] }] }).join('\n'), /"not" works only with expectText, expectVisible and expectHidden/);
+  assert.deepStrictEqual(checkrun.validate({ start: 'x', flows: [{ name: 'f', criteria: ['AC1'], steps: [{ expectVisible: '.a', not: true }] }] }), []);
+  let chromium;
+  try { chromium = require('playwright').chromium; const b = await chromium.launch(); await b.close(); } catch { t.skip('playwright and its browser are not on this machine'); return; }
+  const http = require('http');
+  const server = http.createServer((q, s) => { s.writeHead(200, { 'content-type': 'text/html' }); s.end('<h1>Product</h1><form class="comment-form" hidden></form>'); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r = await checkrun.runSpec({ start: 'x', flows: [
+      { name: 'hidden form', criteria: ['AC1'], steps: [{ goto: '/' }, { expectVisible: '.comment-form', not: true }] },
+      { name: 'visible title', criteria: ['AC1'], steps: [{ goto: '/' }, { expectVisible: 'h1', not: true }] },
+    ] }, base, { chromium, timeout: 1500 });
+    assert.deepStrictEqual(r.failed.map((f) => f.flow), ['visible title'], r.lines.join('\n'));
+  } finally { server.close(); }
+});
