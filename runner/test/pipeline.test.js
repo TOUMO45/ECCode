@@ -868,3 +868,9 @@ test('A61 the name check: a plan name with a placeholder covers the names of its
   const spec = { flows: [{ name: 'f', criteria: ['AC1'], steps: [{ expectVisible: '#cart_item_1' }, { click: '#product_in_order_42 .x' }, { click: '.pay-my-order' }, { click: '#cart_items' }, { click: '.made-up' }] }] };
   assert.deepStrictEqual(smoke.inventedNames(spec, root), ['#cart_items', '.x', '.made-up']);
 });
+
+test('round 5: the builder of a slice with a plan-time check is told to dispute what the plan did not say, not to change working code', () => {
+  const smoke = require('../lib/smoke');
+  assert.doesNotMatch(smoke.FROZEN_NOTE_JSON('S2'), /written from the plan alone/);
+  assert.match(smoke.FROZEN_NOTE_JSON('S2', null, { planned: true }), /written from the plan alone[\s\S]*do not change working code to fit it; dispute it/);
+});

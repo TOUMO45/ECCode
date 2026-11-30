@@ -324,7 +324,7 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     makeSliceGate: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen'
       ? ({ id, rounds }) => smoke.makeSmokeGate({ id, slice: o.gates !== 'frozen' && !/^(W\d+|V-)/.test(id), maxRounds: rounds !== undefined ? rounds : Number(o['gate-rounds'] || 2), kit: o.gates === 'kit', runCap: Number(o['check-runs'] || 0), fuse: json, dispute: json, log })
       : makeGateFor && o.gates !== 'none' ? ({ id, text }) => makeGateFor(id, text) : null,
-    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : o.gates === 'frozen' ? (json ? smoke.FROZEN_NOTE_JSON : smoke.FROZEN_NOTE) : null,
+    sliceNote: o.gates === 'smoke' ? (Number(o['check-runs'] || 0) > 0 ? (id) => smoke.RUNS_NOTE(id, Number(o['check-runs'])) : smoke.SMOKE_NOTE) : o.gates === 'kit' ? smoke.KIT_NOTE : o.gates === 'frozen' ? (json ? (o['check-time'] === 'plan' ? (id, root) => smoke.FROZEN_NOTE_JSON(id, root, { planned: true }) : smoke.FROZEN_NOTE_JSON) : smoke.FROZEN_NOTE) : null,
     gateEachSlice: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen',
     pack: o.pack === 'on' ? {} : null,
     seniorDefaults: o['senior-defaults'] === 'on',

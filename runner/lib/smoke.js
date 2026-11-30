@@ -380,11 +380,12 @@ const CHECK_TASK_JSON = ({ design, slice, criteria, done, files, root, map = roo
   'If nothing in this slice is seen or done in a browser, write no file and reply DONE: no browser check. Otherwise reply DONE.',
 ].filter((l) => l !== '').join('\n');
 
-const FROZEN_NOTE_JSON = (id, root) => [
+const FROZEN_NOTE_JSON = (id, root, { planned = false } = {}) => [
   `Browser checks. ${SMOKE_DIR}/${id}.json (if it is there) was written from this slice's criteria before your code; the checks of the earlier slices are in ${SMOKE_DIR}/ too. They are frozen: the harness undoes any change to ${SMOKE_DIR}/. Make the app pass them.`,
   `- Read ${SMOKE_DIR}/${id}.json first, once: its flows name the pages, elements and texts the slice must have.`,
   `- When the slice is built, run /tmp/check ${id} (it prints, for each failing flow, the step, what it expected and what the page showed), then reply DONE; the harness then runs every check.`,
   '- If a step of the check asks for something the criteria do not, or cannot pass whatever the app does, do not work around it: reply DONE at once with one line that starts with CHECK DISPUTE: (flow, step, why). A fix step follows.',
+  planned ? '- This check was written from the plan alone, before any code existed. Where it assumes what the spec does not say (data that is already there, a reply shape, a field name, an id), the check is wrong, not the app: do not change working code to fit it; dispute it as above.' : '',
   root ? `\nProject map (made by a script from the code now):\n${projmap.projectMap(root, 3500)}` : '',
 ].filter(Boolean).join('\n');
 
