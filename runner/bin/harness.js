@@ -39,7 +39,9 @@ const USAGE = `usage: harness.js --model <id> [options]
   --check-format <js|json>      --gates frozen: json = checks as data run by a fixed runner, a project map, names and coverage checked, a dispute fast path and a progress fuse (PROTOCOL A55); js = round 3 (default)
   --check-time <slice|plan>     --check-format json: plan = the checks of up to 4 slices written in one step at plan time, from the plan only, before any code (PROTOCOL A57); slice = each slice's own check step (default)
   --senior-defaults <on|off>    PIPELINE: the spec step applies a senior engineer's defaults where the brief is silent (role-only pages, no negative stock, all-or-nothing payments, own records, server-side form errors; ROADMAP v3; default off)
-  --final-check <on|off>        PIPELINE with browser-check gates: after the last slice the harness runs every check on the finished product, one fix step if one fails, then again (ROADMAP v3; default on)
+  --slice-effort <low|medium|high>  the reasoning effort of the building steps only (slice, fix, merge, integrate); planning keeps the default (ROADMAP v3, Track B)
+  --final-check <on|off|plan>   plan (with --gates none): the checks are written at plan time from the plan only, not shown to the builders, run once by the harness on the finished product, then one fix step (ROADMAP v3, Track B).
+                                on/off: PIPELINE with browser-check gates: after the last slice the harness runs every check on the finished product, one fix step if one fails, then again (ROADMAP v3; default on)
   --pack <on|off>               PIPELINE: a slice step starts with its planned files and its check read for it by the harness (ROADMAP Phase 2; default off)
   --plan-check-group <n>        --check-time plan: slices per plan-time check step (default 1: A59, a step for 3 slices ran past the request timeout)
   --plan-check-effort <low|medium|high>  --check-time plan: the reasoning effort of the plan-time check steps only (A61)
@@ -100,7 +102,7 @@ function parse(argv) {
  * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
  */
 const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-const CHOICES = { 'plan-check-effort': ['low', 'medium', 'high'], 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const CHOICES = { 'slice-effort': ['low', 'medium', 'high'], 'plan-check-effort': ['low', 'medium', 'high'], 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off', 'plan'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
 const NUMBERS = ['plan-check-group', 'max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
 function validate(o) {
   for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
@@ -109,6 +111,7 @@ function validate(o) {
   // A check is written in the main repository before its slice; parallel engineers build in copies.
   if (o.gates === 'frozen' && Number(o.parallel || 3) > 1) throw new Error('--gates frozen needs --parallel 1');
   if (o['check-format'] === 'json' && o.gates !== 'frozen') throw new Error('--check-format json needs --gates frozen');
+  if (o['final-check'] === 'plan' && o.gates !== 'none') throw new Error('--final-check plan needs --gates none (the checks are run once at the end, not per slice)');
   if (o['check-time'] === 'plan' && o['check-format'] !== 'json') throw new Error('--check-time plan needs --gates frozen --check-format json');
   return o;
 }
@@ -303,7 +306,8 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     };
     // A step's own reasoning effort (A61): the plan-time check step writes data from the spec, and at
     // the default effort GLM thought past the 20-minute request timeout before its first call.
-    const effort = /^checks-/.test(label) && o['plan-check-effort'] ? o['plan-check-effort'] : null;
+    const effort = /^checks-/.test(label) && o['plan-check-effort'] ? o['plan-check-effort']
+      : /^(slice-|final-fix|checkfix-|merge-|integrate-)/.test(label) && o['slice-effort'] ? o['slice-effort'] : null;
     const stepAdapter = effort ? { ...adapter, send: (args) => adapter.send({ ...args, effort }) } : adapter;
     const rr = await runTask({ adapter: stepAdapter, system: require('../lib/pipeline').withBatch(system, o.batch), task: stepTask, execute: stepExecute, fuse: { maxCalls: Math.max(10, fuse.maxCalls - calls), maxMs: left }, maxAutoReplies: 1, budget: stepBudget, log: stepLog, signal, onDone: gate || null, contextBudget, contextWindow: Number(o['context-window'] || 0), softCalls: require('../lib/pipeline').softCallsFor(label), hardCalls: require('../lib/pipeline').hardCallsFor(label) });
     calls += rr.toolCalls;
@@ -317,6 +321,8 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     return rr;
   };
   const json = o['check-format'] === 'json';
+  // Track B (ROADMAP v3): checks written at plan time, hidden from the builders, run once at the end.
+  const endChecks = o.gates === 'none' && o['final-check'] === 'plan';
   const p = await require('../lib/pipeline').runPipeline({
     root,
     brief: task,
@@ -328,10 +334,12 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
     gateEachSlice: o.gates === 'smoke' || o.gates === 'kit' || o.gates === 'frozen',
     pack: o.pack === 'on' ? {} : null,
     seniorDefaults: o['senior-defaults'] === 'on',
-    finalCheck: ['smoke', 'kit', 'frozen'].includes(o.gates) && o['final-check'] !== 'off'
+    finalCheck: endChecks
+      ? Object.assign(async () => { shell.restart(); smoke.placePlanned(root); const g = smoke.makeSmokeGate({ id: 'V-final', slice: false, maxRounds: 0, log })({ root, shell }); return (await g('DONE')).report; }, { planned: true })
+      : ['smoke', 'kit', 'frozen'].includes(o.gates) && o['final-check'] !== 'off'
       ? async () => { shell.restart(); const g = smoke.makeSmokeGate({ id: 'V-final', slice: false, maxRounds: 0, kit: o.gates === 'kit', log })({ root, shell }); return (await g('DONE')).report; }
       : null,
-    planChecks: o.gates === 'frozen' && json && o['check-time'] === 'plan' ? { task: smoke.PLAN_CHECKS_TASK, gate: ({ items }) => smoke.makePlanChecksGate({ items, log }), size: Number(o['plan-check-group'] || 1), dir: smoke.PLANNED_DIR } : null,
+    planChecks: endChecks || (o.gates === 'frozen' && json && o['check-time'] === 'plan') ? { task: smoke.PLAN_CHECKS_TASK, gate: ({ items }) => smoke.makePlanChecksGate({ items, log }), size: Number(o['plan-check-group'] || 1), dir: smoke.PLANNED_DIR } : null,
     checkFirst: o.gates === 'frozen' ? (json ? { task: smoke.CHECK_TASK_JSON, gate: ({ id, criteria }) => smoke.makeCheckGateJson({ id, criteria, log }), fixTask: smoke.CHECKFIX_TASK_JSON } : { task: smoke.CHECK_TASK, gate: ({ id }) => smoke.makeCheckGate({ id, log }), fixTask: smoke.CHECKFIX_TASK }) : null,
     verifySteps: o.verify !== 'none',
     log,

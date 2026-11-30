@@ -141,11 +141,13 @@ function repoMap(root, max = 80) {
   return lines.join('\n');
 }
 
-const FINAL_FIX_TASK = ({ failed, output }) => [
+const FINAL_FIX_TASK = ({ failed, output, planned = false }) => [
   'Every slice of the product is built. Before it is called done, the harness ran every slice\'s browser check on the finished product. These fail now:',
   failed.map((x) => `.eccode/smoke/${x}.*`).join(', '),
   `What the harness saw:\n${String(output).slice(-3000)}`,
-  'Each of these checks passed when its slice was built, so a later change broke that page or route: find that change and fix the app. The checks are frozen; do not change them.',
+  planned
+    ? 'These checks were written from the plan alone, before any code, and the builders did not see them. A failing step is either a defect of the app or a guess of the check that the spec (.eccode/plan/spec.md) does not support (data that is not there, a reply shape, a field name). For each one, decide by the spec: fix the app where the spec asks for what the step checks; fix the step of the check only where the spec does not ask for it, and name each check step you changed in your reply. Do not change working behaviour the spec asks for.'
+    : 'Each of these checks passed when its slice was built, so a later change broke that page or route: find that change and fix the app. The checks are frozen; do not change them.',
   `Run /tmp/check ${failed.join(' ')} once you have fixed it, then reply DONE. At most 20 tool calls.`,
 ].join('\n');
 
@@ -785,7 +787,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     let fix = null;
     if (first.failed.length) {
       const label = 'final-fix';
-      const f = await runStep({ system: SYSTEM(root), task: FINAL_FIX_TASK({ failed: first.failed, output: rep.output || '' }), label, gate: makeSliceGate ? makeSliceGate({ id: 'V-final', text: 'every check', rounds: 1 }) : null });
+      const f = await runStep({ system: SYSTEM(root), task: FINAL_FIX_TASK({ failed: first.failed, output: rep.output || '', planned: Boolean(finalCheck.planned) }), label, gate: makeSliceGate ? makeSliceGate({ id: 'V-final', text: 'every check', rounds: 1 }) : null });
       steps.push({ label, stop: f.stop });
       if (fatal(f)) return out({ stop: f.stop, slices, plan });
       fix = f.stop;

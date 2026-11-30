@@ -874,3 +874,41 @@ test('round 5: the builder of a slice with a plan-time check is told to dispute 
   assert.doesNotMatch(smoke.FROZEN_NOTE_JSON('S2'), /written from the plan alone/);
   assert.match(smoke.FROZEN_NOTE_JSON('S2', null, { planned: true }), /written from the plan alone[\s\S]*do not change working code to fit it; dispute it/);
 });
+
+test('Track B: --gates none --final-check plan, checks written at plan time, hidden from the builders, run once at the end with one fix step', { skip: !sandbox.bwrapWorks(), timeout: 300000 }, (t) => {
+  const pw = spawnSync(process.execPath, ['-e', "require('playwright').chromium.launch().then((b) => b.close())"], { encoding: 'utf8', timeout: 60000 });
+  if (pw.status !== 0) { t.skip('playwright and its browser are not on this machine'); return; }
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-endchk-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const server = "node -e \\\"const fs=require('fs');require('http').createServer((q,s)=>{s.setHeader('content-type','text/html');s.end(fs.existsSync('public/index.html')?fs.readFileSync('public/index.html'):'none')}).listen(process.env.PORT)\\\"";
+  const c1 = `{"start": "${server}", "flows": [{"name": "add", "criteria": ["AC1"], "steps": [{"goto": "/"}, {"expectVisible": "button.add"}]}]}`;
+  const c2 = `{"start": "${server}", "flows": [{"name": "sub", "criteria": ["AC2"], "steps": [{"goto": "/"}, {"expectVisible": "button.sub"}]}]}`;
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', PLAN), fake.say('DONE'),
+    write('.eccode/smoke/S1.json', c1), write('.eccode/smoke/S2.json', c2), fake.say('DONE'),
+    fake.bash('ls .eccode/smoke 2>&1 | head -1; echo SLICE-SEES-NO-CHECK'),
+    write('public/index.html', '<button class="add">add</button>'), fake.say('DONE'),
+    write('public/index.html', '<button class="sub">sub</button>'), fake.say('DONE'),
+    write('public/index.html', '<button class="add">add</button><button class="sub">sub</button>'), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'none', '--final-check', 'plan', '--plan-check-group', '2', '--plan-check-effort', 'low', '--slice-effort', 'low', '--senior-defaults', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 290000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  const fin = line.harness.pipeline.final;
+  assert.ok(fin, JSON.stringify(line.harness.pipeline).slice(0, 500));
+  assert.deepStrictEqual(fin.first.failed, ['S1']);
+  assert.deepStrictEqual(fin.ran, ['S1', 'S2']);
+  assert.strictEqual(fin.resolved, true);
+  const labels = line.harness.pipeline.steps.map((s) => s.label);
+  assert.deepStrictEqual(labels, ['spec', 'design', 'plan', 'checks-S1', 'slice-S1', 'slice-S2', 'final-fix']);
+  const tr = fs.readdirSync(tx).map((f) => fs.readFileSync(path.join(tx, f), 'utf8')).join('\n');
+  assert.match(tr, /No such file or directory\\nSLICE-SEES-NO-CHECK/, 'the builder of S1 has no .eccode/smoke/');
+  assert.match(tr, /written from the plan alone, before any code, and the builders did not see them/);
+  assert.doesNotMatch(tr, /"step":"slice-S1"[^\n]*Browser checks\./);
+});

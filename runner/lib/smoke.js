@@ -426,6 +426,17 @@ const PLAN_CHECKS_TASK = ({ design, items, done }) => [
     : 'Do not read anything: all you need is above. Write the first file in your first reply, then one file per reply, then reply DONE. The harness checks them then.',
 ].filter((l) => l !== '').join('\n');
 
+/** Track B: every plan-time check goes into .eccode/smoke/ for the final verification (the builders never saw them). */
+function placePlanned(root) {
+  const from = path.join(root, PLANNED_DIR);
+  if (!fs.existsSync(from)) return [];
+  const to = path.join(root, SMOKE_DIR);
+  fs.mkdirSync(to, { recursive: true });
+  const ids = fs.readdirSync(from).filter((f) => f.endsWith('.json'));
+  for (const f of ids) fs.copyFileSync(path.join(from, f), path.join(to, f));
+  return ids.map((f) => f.replace(/\.json$/, ''));
+}
+
 /** The done gate of the plan-time check step: every file there, well formed, criteria covered, names planned. */
 function makePlanChecksGate({ items, maxRounds = 2, log = () => {} }) {
   const gate = ({ root }) => {
@@ -536,4 +547,4 @@ function makeCheckGateJson({ id, criteria = [], maxRounds = 2, timeoutMs = 18000
   return gate;
 }
 
-module.exports = { PLANNED_DIR, PLAN_CHECKS_TASK, makePlanChecksGate, CHECK_TASK_JSON, FROZEN_NOTE_JSON, CHECKFIX_TASK_JSON, makeCheckGateJson, inventedNames, uncovered, STEP_GUIDE, CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
+module.exports = { placePlanned, PLANNED_DIR, PLAN_CHECKS_TASK, makePlanChecksGate, CHECK_TASK_JSON, FROZEN_NOTE_JSON, CHECKFIX_TASK_JSON, makeCheckGateJson, inventedNames, uncovered, STEP_GUIDE, CHECK_TASK, FROZEN_NOTE, CHECKFIX_TASK, makeCheckGate, freezeChecks, snapshot, CHECK_RUN, isCheckRun, RUNS_NOTE, capRuns, SMOKE_DIR, SMOKE_NOTE, KIT_NOTE, UI_FILE, uiState, changedUi, scripts, startOf, makeSmokeGate };
