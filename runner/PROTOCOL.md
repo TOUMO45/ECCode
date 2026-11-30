@@ -1226,3 +1226,78 @@ let the model plan the test and fixed code run it (JSON test DSLs, compiled repl
   the replay's start app: a log-in flow passed, and a wrong text failed at its step with
   `expected: .login-error text = "Wrong text"`, `saw: "Login Failed"`. The name check, applied to the
   selectors of round 3's six checks, refused none.
+
+#### A56 result: round 4 (`--gates frozen --check-format json`), not kept (30 Nov)
+
+Run on the new key (ledger `dahl-ledger-4.jsonl`), from the frozen copy `bench-r4`, two seeds in
+parallel, `wb-express-tail3`. The runner and plugin tests were run first: runner 149 pass, plugin 1777
+pass. (The new container lacked `bubblewrap`; with it missing 19 runner tests skipped and one plugin
+test failed. It was installed before any run.)
+
+| Seed | Target (of 13) | All (of 92) | Broken | Tokens | Hours |
+|---|---|---|---|---|---|
+| r4-json-s1 | 7 | 83 | 0 | 5.31M | 3.7 |
+| r4-json-s2 | 10 | 86 | 0 | 6.20M | 4.2 |
+| mean | 8.5 | 84.5 | 0 | 5.76M | 3.9 |
+
+Total spent in this round: 11.5M of the 100M ceiling. Seeds that failed the same non-target tests as
+before: task-6, task-13, task-14 (the three that always fail). Target failures: s1 task-17 (2), task-19 (4);
+s2 task-17 (2), task-18 (1).
+
+- *Rule of A55.* Point 1 (mean at most 2.21M): no, 5.76M. Point 2 (mean below 5.10M, target at least 10 in
+  each seed, nothing broken): no, the mean is above 5.10M and s1 is at 7. Point 3: a seed under 10.
+  **Not kept.** It is dearer than round 3 (5.10M) and, in one seed, worse in quality.
+- *Tokens and turns per step* (transcripts, `runner/scripts/tail-report.js`):
+
+| Step | s1 turns / tokens | s2 turns / tokens |
+|---|---|---|
+| check (S10, S11, S12) | 160 / 3.62M | 169 / 3.85M |
+| slice (S10, S11, S12) | 82 / 1.69M | 116 / 2.36M |
+| checkfix | not run | not run |
+
+  The check steps are 68% (s1) and 62% (s2) of all tokens. check-S10 64 turns in both seeds (1.48M,
+  1.54M); check-S12 81 and 80 turns (1.86M, 1.82M); check-S11 15 and 25 turns (0.28M, 0.48M).
+- *Flows and steps per check.* s1: S10 4 flows / 56 steps, S11 3 / 40, S12 none written. s2: S10 5 / 65,
+  S11 3 / 31, S12 4 / 47.
+- *Names refused:* none. *Criteria skipped:* s2 S12 AC50; none elsewhere.
+- *CHECK DISPUTE and fast-path ends:* none. *Fuse ends:* none. *Checkfix steps:* none. *Gates left failing:*
+  none (every done gate passed in round 0). The gates passed because they ran only the checks that existed.
+- *What went wrong, from the transcripts.*
+  1. **The runner's source is read again and again.** In the check steps the model reads
+     `/tmp/check-run.js` with `sed`/`cat` 12 and 8 times (S10), 4 and 8 (S11), 23 and 27 (S12), out of
+     73-89 calls per step. The context is cleared 43-51 times per check step (it drops old tool results), so
+     what the model read is gone a few turns later and it reads it again. This is the main cost. The
+     JSON format was meant to remove code-writing; the model now spends its turns learning the format.
+  2. **S10's check cannot fail before the build in this bench.** The frozen start already holds S10's code
+     (orders), so a correct check passes at once. The gate refuses it twice (`failsBefore:false`, ended by
+     `rounds`) in both seeds, as in round 3. This is a replay artefact: in a full build a slice's code does
+     not exist when its check is written. Not tuned for.
+  3. **s1's S12 check was never written.** The step hit its call limit (40 hard, step ended
+     `budget_calls` at turn 81) with no file. S12 was then built with no check of its own, and the comments
+     flow (task-19) failed in four tests. s2 wrote S12's check after 80 turns and 2 gate rounds, and S12
+     passed task-19. This is the quality difference between the seeds.
+  4. s2's slice-S11 took 70 turns and 1.50M (s1: 25 turns, 0.43M). Cause not examined.
+- *Is it the 7 changes?* The changes that were meant to cut debug loops did: there was no wrong frozen
+  check, no check debugging by the builder, and slices are cheap (0.09M-0.43M for S10 and S11 in s1). Cost
+  moved from the builder to the check step. The result says the set does not pay off as built; the cause
+  above (re-reading) says which part to fix.
+- *Limits.* Two seeds, about 20% noise; seeds differ by 7 vs 10 on target, so the quality read is weak.
+  S10's replay artefact adds about 20 turns per seed that a full build would not have. Time per seed
+  (3.7 h, 4.2 h) is dominated by model speed (about 35 tokens/s) and is not a result of the loop.
+
+### A57. Round 5 (proposed, not run, written before any run)
+
+*Change.* Put a short reference of the check format (step kinds with their fields, `${run}`, `save`,
+`skip`, how `/tmp/check` reports) into the text of the check task, so it is in every turn and cannot be
+cleared from context. Say in the note that `/tmp/check-run.js` need not be read. Nothing else changes: the
+same seven changes of A55, same bench, two seeds, `--gates frozen --check-format json`.
+
+*Rule.*
+1. Kept as the new loop: mean tokens at most 3.5M, target at least 10 in each seed, no test broken, and a
+   check written for S12 in both seeds.
+2. Kept as the frozen variant: mean below 5.10M with the same quality bar.
+3. Otherwise not kept; name the steps that still read the runner's source (count of reads per step).
+- Reported beside it: as A55, plus reads of the runner's source per check step.
+- *Estimate* (a guess): check steps fall from about 3.7M to about 1.5M per seed if the reads of the runner
+  go; the mean would be about 3.5M. The 2.5M target of G2 is not expected from this change alone.
+- *Budget.* A pair costs 6-12M of the 88.5M left. Not spent until approved.
