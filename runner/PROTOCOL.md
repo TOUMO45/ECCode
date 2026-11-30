@@ -1362,3 +1362,30 @@ fast path, the progress fuse, the checkfix step.
   output tokens against 17-72 s and 560-1,900 (four samples each); the file it wrote was about half as
   long. Added as `--reasoning-effort` (not set by default). It is a time lever for Track B whose
   effect on quality is unknown; it gets its own A/B with a rule written first.
+
+### A60. Track A (tier A, quality >= 95%): two whole builds; rule written before round 5's result
+
+*The goal* (the user, 30 Nov 19:30 UTC; ROADMAP v3): quality of 95% or more of the fair hidden tests
+(87 of 91 or more) with cost and time free; as few human touches as possible; always tested before
+"done". Under 95% but at least 87% (80-86 of 91): at most 3.5M tokens and 3 h (Track B).
+
+*Configuration, chosen by a rule fixed now.* If round 5 (A58) is kept by its rule 1 or 2, Track A uses
+`--gates frozen --check-format json --check-time plan`. Otherwise it uses g1's loop (`--gates smoke`),
+the only loop that has reached 87 on a whole build. Either way it adds `--senior-defaults on` and the
+final verification (`--final-check`, on by default), with `--parallel 1 --verify none` as g1.
+
+*Run.* `scripts/full-build.sh` (fixture, brief, harness, auto-resume, hidden tests), two seeds at the same
+time, from a frozen copy of the committed code.
+
+*Rule.*
+1. Tier A shown on this project: both seeds at 87 of 91 or more, the final verification green in both,
+   no human touch (an automatic resume is not a touch; it is reported).
+2. One seed at 87 or more: tier A not shown as repeatable; the entry names the failing tests of the
+   other seed and whether each is a brief/test disagreement (A46) or a real defect.
+3. Reported beside it, though free in tier A: tokens, turns, hours, steps that cost most, final
+   verification (failing at first, fixed or not), automatic resumes, criteria the senior defaults
+   changed.
+- *Limits, said now.* The senior defaults were written after seeing g1's misses on this brief (task-13
+  admin visibility, task-17 stock). A gain here from them is expected and is not proof; only the second
+  project (G4) can show they are general. Two seeds; the ceiling is about 88 of 91, so 87 leaves one test.
+- *Budget.* g1 cost 5.55M; two seeds about 10-14M of the 73M left.
