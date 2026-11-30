@@ -94,7 +94,14 @@ async function step(page, context, s, vars, base, timeout) {
   const settle = (fn, ok) => (async () => { const end = Date.now() + timeout; let last; while (true) { last = await fn(); if (ok(last)) return { ok: true, last }; if (Date.now() > end) return { ok: false, last }; await new Promise((r) => setTimeout(r, 150)); } })();
   switch (a) {
     case 'goto': {
-      const r = await page.goto(new URL(sel, base).toString(), { waitUntil: 'load', timeout }).catch((e) => ({ err: e }));
+      const url = new URL(sel, base).toString();
+      let r = await page.goto(url, { waitUntil: 'load', timeout }).catch((e) => ({ err: e }));
+      // A navigation the page started itself (a login that redirects by script) can abort this one: the
+      // runner lets it finish and goes again, once (round 5: correct apps failed here).
+      if (r && r.err && /ERR_ABORTED|interrupted by another navigation|frame was detached/i.test(r.err.message)) {
+        await page.waitForLoadState('load', { timeout }).catch(() => {});
+        r = await page.goto(url, { waitUntil: 'load', timeout }).catch((e) => ({ err: e }));
+      }
       if (r && r.err) return { expected: `page ${sel} to load`, saw: clip(r.err.message) };
       return null;
     }
@@ -108,7 +115,11 @@ async function step(page, context, s, vars, base, timeout) {
         else if (a === 'check') await loc.check({ timeout });
         else if (a === 'press') await loc.press(String(x.key), { timeout });
         else await loc.click({ timeout });
-        if (a === 'click' || a === 'press') await page.waitForLoadState('load', { timeout }).catch(() => {});
+        if (a === 'click' || a === 'press') {
+          await page.waitForLoadState('load', { timeout }).catch(() => {});
+          // What the click set off (a request, then a redirect by script) settles before the next step.
+          await page.waitForLoadState('networkidle', { timeout: Math.min(timeout, 3000) }).catch(() => {});
+        }
       } catch (e) { return { expected: `${a} on ${sel} to work`, saw: clip(e.message) }; }
       return null;
     }
@@ -150,12 +161,15 @@ async function step(page, context, s, vars, base, timeout) {
       if (x.expectStatus !== undefined && status !== Number(x.expectStatus)) return { expected: `${opts.method} ${sel} status ${x.expectStatus}`, saw: `${status} ${clip(body, 200)}` };
       let json = null;
       try { json = JSON.parse(body); } catch { /* not JSON */ }
+      // A path not found at the top is looked for in a {"data": ...} wrapper too, a common reply shape a
+      // check written from the plan cannot know (round 5: "id" against {"success":true,"data":{"id":1}}).
+      const at = (p) => { const v = pick(json, p); return v === undefined && json && json.data && typeof json.data === 'object' ? pick(json.data, p) : v; };
       if (x.expectJson) for (const [k, v] of Object.entries(x.expectJson)) {
-        const got = pick(json, k);
+        const got = at(k);
         if (JSON.stringify(got) !== JSON.stringify(v)) return { expected: `${opts.method} ${sel}: ${k} = ${JSON.stringify(v)}`, saw: `${JSON.stringify(got)} in ${clip(body, 200)}` };
       }
       if (x.save) for (const [name, p] of Object.entries(x.save)) {
-        const got = pick(json, p);
+        const got = at(p);
         if (got === undefined) return { expected: `${opts.method} ${sel} to give ${p} (to save as ${name})`, saw: `${status} ${clip(body, 200)}` };
         vars[name] = got;
       }

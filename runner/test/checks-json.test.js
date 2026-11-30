@@ -194,3 +194,32 @@ test('A55 runner (real browser): a button that works once fails at the exact ste
   const bad = await shell.run('/tmp/check S1');
   assert.strictEqual(bad.exitCode, 2, bad.output);
 });
+
+test('round 5 runner fixes (real browser): a goto after a login that redirects by script; a saved value inside {"data": ...}', { timeout: 120000 }, async (t) => {
+  let chromium;
+  try { chromium = require('playwright').chromium; const b = await chromium.launch(); await b.close(); } catch { t.skip('playwright and its browser are not on this machine'); return; }
+  const http = require('http');
+  const page = (h, script = '') => `<!doctype html><html><body><h1>${h}</h1>${script}</body></html>`;
+  const server = http.createServer((q, s) => {
+    const send = (code, type, body) => { s.writeHead(code, { 'content-type': type }); s.end(body); };
+    if (q.url === '/login') return send(200, 'text/html', page('Login', '<button id="go">go</button><script>document.getElementById("go").onclick=async()=>{await fetch("/api/login",{method:"POST"});location.assign("/home")}</script>'));
+    if (q.url === '/api/login') return setTimeout(() => send(200, 'application/json', '{"ok":true}'), 400);
+    if (q.url === '/home') return send(200, 'text/html', page('Home'));
+    if (q.url === '/products') return setTimeout(() => send(200, 'text/html', page('Products')), 900);
+    if (q.url === '/api/item') return send(200, 'application/json', '{"success":true,"data":{"id":7,"status":"new"}}');
+    const m = /^\/p\/(\w+)$/.exec(q.url);
+    if (m) return send(200, 'text/html', page(m[1]));
+    return send(404, 'text/html', page('none'));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const spec = { start: 'x', flows: [{ name: 'login then products, then a saved id', criteria: ['AC1'], steps: [
+      { goto: '/login' }, { click: '#go' }, { goto: '/products' }, { expectText: 'h1', equals: 'Products' }, { expectUrl: '', equals: '/products' },
+      { request: '/api/item', method: 'POST', expectStatus: 200, save: { iid: 'id' }, expectJson: { status: 'new' } },
+      { goto: '/p/${iid}' }, { expectText: 'h1', equals: '7' },
+    ] }] };
+    const r = await checkrun.runSpec(spec, base, { chromium });
+    assert.deepStrictEqual(r.failed, [], r.lines.join('\n'));
+  } finally { server.close(); }
+});
