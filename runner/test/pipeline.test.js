@@ -843,3 +843,13 @@ test('ROADMAP v3 final verification: a regression left by a slice is caught on t
   const rep = fs.readFileSync(path.join(root, '.eccode/plan/build-report.md'), 'utf8');
   assert.match(rep, /2 checks ran \(S1, S2\): all pass; failing at first: S1, then a fix step \(done\)/);
 });
+
+test('ROADMAP v3 senior defaults: only with the option, as general rules written under Assumptions', () => {
+  const off = pipeline.SPEC_TASK('Build a shop.');
+  const on = pipeline.SPEC_TASK('Build a shop.', { seniorDefaults: true });
+  assert.doesNotMatch(off, /senior engineer/);
+  assert.match(on, /senior engineer's defaults, and write each one you use under Assumptions/);
+  assert.match(on, /shown and allowed only to that role/);
+  assert.match(on, /never goes below zero/);
+  assert.ok(on.startsWith(off.replace(/\n$/, '')), 'the rest of the task is unchanged');
+});

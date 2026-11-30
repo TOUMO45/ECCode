@@ -43,7 +43,18 @@ const SYSTEM = (root) =>
 const BATCH_NOTE = 'Each reply can hold several tool calls, and every reply resends the whole conversation, so put in ONE reply every call that does not need the result of another: read all the files you need in one reply (or with one cat of several files), write all the files of a change in one reply, then run the check. Wait for a result only when your next call depends on it.';
 const withBatch = (system, batch) => (batch === 'on' ? `${system}\n${BATCH_NOTE}` : system);
 
-const SPEC_TASK = (brief) => [
+// What a senior engineer does where a brief is silent (ROADMAP v3, Track A). General rules, not this
+// brief's answers: they must hold on a second project too, or they are overfitting.
+const SENIOR_DEFAULTS = [
+  'Where the brief is silent, apply a senior engineer\'s defaults, and write each one you use under Assumptions. Fold each into the criterion it concerns (add no criterion for it):',
+  '- A page, link, button or route meant for one role (an admin, an owner) is shown and allowed only to that role; anyone else does not see the link and is sent away from the page.',
+  '- A count, stock or balance never goes below zero: an action that would make it do so fails, says why in the page, and changes nothing.',
+  '- A payment, order or other change of state is all or nothing, and a second click does not do it twice.',
+  '- Users see and change only their own records.',
+  '- Every form checks its input on the server and shows the error text in the page.',
+].join('\n');
+
+const SPEC_TASK = (brief, { seniorDefaults = false } = {}) => [
   'Product brief:',
   '',
   brief,
@@ -62,7 +73,8 @@ const SPEC_TASK = (brief) => [
   '- ...',
   '',
   'Rules: every requirement in the brief becomes at least one criterion; one observable behaviour per criterion (what a user or API client sees); copy every name, route, field, selector, text and status code exactly as the brief writes it. Write nothing else. Reply DONE.',
-].join('\n');
+  seniorDefaults ? `\n${SENIOR_DEFAULTS}` : '',
+].filter((l) => l !== '').join('\n');
 
 const DESIGN_TASK = [
   `Step 2 of the plan: read ${PLAN_DIR}/spec.md and the repository, then write ${PLAN_DIR}/design.md with exactly these sections:`,
@@ -486,7 +498,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null, pack = null, finalCheck = null }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null, pack = null, finalCheck = null, seniorDefaults = false }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -536,7 +548,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     return s;
   }
 
-  let s = await planOnce('spec', SPEC_TASK(brief), () => checkSpec(read('spec.md')));
+  let s = await planOnce('spec', SPEC_TASK(brief, { seniorDefaults }), () => checkSpec(read('spec.md')));
   if (fatal(s)) return out({ stop: s.stop, reason: s.reason });
   if (!s.ok) return out({ stop: 'plan_failed', reason: s.reason });
   const ac = criteriaOf(read('spec.md'));
@@ -882,4 +894,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives, final 
   ].join('\n');
 }
 
-module.exports = { FINAL_FIX_TASK, packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
+module.exports = { SENIOR_DEFAULTS, FINAL_FIX_TASK, packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
