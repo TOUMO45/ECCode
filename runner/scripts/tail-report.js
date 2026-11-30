@@ -3,7 +3,7 @@
 /**
  * The side report of a replay-tail run with frozen checks (PROTOCOL A53, A55), from its transcripts.
  *
- *   tail-report.js <label> [--transcripts <dir>] [--workspace <dir>]
+ *   tail-report.js <label> [--transcripts <dir>] [--workspace <dir>] [--prefix full-]   (full-: a whole build by full-build.sh)
  *
  * Reads every transcript of the label (a resumed run has more than one) and prints: tokens and
  * turns per step; flows and steps per check; names refused; criteria skipped; disputes and
@@ -17,7 +17,7 @@ const label = args[0];
 if (!label) { console.error('usage: tail-report.js <label> [--transcripts <dir>] [--workspace <dir>]'); process.exit(2); }
 const opt = (name, dflt) => { const i = args.indexOf(name); return i > 0 ? args[i + 1] : dflt; };
 const dir = opt('--transcripts', process.env.HARNESS_TRANSCRIPT_DIR || '/home/user/harness/transcripts-wbx');
-const ws = opt('--workspace', `/tmp/rb/replay-tail-${label}`);
+const ws = opt('--workspace', `/tmp/rb/${opt('--prefix', 'replay-tail-')}${label}`);
 
 const TOKENS = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
 const tokensOf = (u) => TOKENS.reduce((n, k) => n + Number((u && u[k]) || 0), 0);
@@ -54,7 +54,8 @@ function report(files) {
   return { steps, gates, disputes, planned, activity };
 }
 
-const files = fs.readdirSync(dir).filter((f) => f.startsWith(`replay-tail-${label}-`) && f.endsWith('.jsonl')).sort().map((f) => path.join(dir, f));
+const prefix = opt('--prefix', 'replay-tail-');
+const files = fs.readdirSync(dir).filter((f) => f.startsWith(`${prefix}${label}-`) && f.endsWith('.jsonl')).sort().map((f) => path.join(dir, f));
 if (!files.length) { console.error(`no transcript of ${label} in ${dir}`); process.exit(1); }
 const r = report(files);
 const kindOf = (l) => (/^checks-/.test(l) ? 'checks' : /^checkfix-/.test(l) ? 'checkfix' : /^check-/.test(l) ? 'check' : /^slice-/.test(l) ? 'slice' : 'other');
