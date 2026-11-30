@@ -1301,3 +1301,42 @@ same seven changes of A55, same bench, two seeds, `--gates frozen --check-format
 - *Estimate* (a guess): check steps fall from about 3.7M to about 1.5M per seed if the reads of the runner
   go; the mean would be about 3.5M. The 2.5M target of G2 is not expected from this change alone.
 - *Budget.* A pair costs 6-12M of the 88.5M left. Not spent until approved.
+
+### A58. Round 5: checks written once at plan time, from the plan only (replaces A57 before any run)
+
+*Why.* Round 4 (A56): the check steps took 62-68% of the tokens; in them 55% of all tokens went to turns
+that read code and the model read the runner's source 8-27 times a step. A57 proposed only a fuller step
+reference. A58 goes further, as in ROADMAP.md Phase 1: the checks no longer need code at all.
+
+*The change* (`--gates frozen --check-format json --check-time plan`, commit 37d1a76):
+1. One step per group of up to 4 slices (`checks-<first id>`, soft budget 12 calls) writes their JSON
+   checks before any of them is built, in a copy that holds `.eccode/plan/` and nothing else: there is
+   no code to read, as in a full build. Its gate: a file for each slice, well formed, every criterion
+   in a flow or under `skip`, and every selector name found in spec.md or design.md (up to 2 rounds).
+2. A valid check waits in `.eccode/planned/` and goes into `.eccode/smoke/` when its slice starts, so a
+   slice's done gate never runs the check of a slice not yet built. A slice without a valid planned
+   check gets its own check step as in A55, so no slice is built without a check.
+3. STEP_GUIDE now says all the runner does (start, flows, shared values, waits, retries, text compare,
+   request, expectJson, save, expectUrl) and that /tmp/check-run.js need not be read. This also reaches
+   the checkfix step.
+Everything else is A55: frozen checks, exact failure reports, project map in slice tasks, the dispute
+fast path, the progress fuse, the checkfix step.
+
+*Bench.* `wb-express-tail3`, two seeds, `--parallel 1 --verify none`, run by `scripts/bench-pair.sh`.
+
+*Rule* (against round 4: mean 5.76M; round 3: 5.10M at 11/11).
+1. Kept as the loop: mean tokens <= 3.5M, target >= 10 in each seed, no test broken, and every slice of
+   both seeds ran with a check (planned or its own).
+2. Kept as a step: mean below 5.10M with the same quality bar; the next phase builds on it.
+3. Otherwise not kept; the entry names the checks that were wrong (disputes, checkfix steps) and whether
+   they came from the plan step.
+- Reported beside it: the side report of `tail-report.js` (tokens and turns per step; tokens by what the
+  turn did; runner reads per step; the plan-time gate's rounds, valid checks and refused names; flows,
+  steps and skips per check; disputes, fast-path and fuse ends; checkfix steps; gates left failing),
+  wall time, and human touches (expected 0).
+- *Limits.* Two seeds, about 20% noise. The replay's S10 code is in the start, so S10's check passes at
+  once; there is no "fails before" gate at plan time, so this does not cost turns any more. A check
+  written without code can name a route or field the design does not fix; the dispute fast path and the
+  checkfix step are the way out, and their count says how often it happens. Two changes in one (plan
+  time and the fuller reference): the runner-read count separates them in the check steps that remain.
+- *Budget.* 73M before the stop line; a pair is expected at 4-8M.
