@@ -314,3 +314,15 @@ test('a request that never replies fails after three timeouts', async () => {
   await assert.rejects(a.send({ system: 's', messages: [{ role: 'user', content: 't' }], tools: a.tools }), /no reply within 20 minutes, 3 times/);
   assert.strictEqual(n, 3);
 });
+
+test('reasoning effort: sent as reasoning_effort only when set', async () => {
+  const { create } = require('../lib/adapters/openai-compat');
+  const sent = [];
+  const fetchImpl = async (url, init) => { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'DONE' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } }) }; };
+  for (const reasoningEffort of [null, 'low']) {
+    const a = create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x/v1', prices: { input: 0, output: 0 }, reasoningEffort, fetchImpl });
+    await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  }
+  assert.strictEqual('reasoning_effort' in sent[0], false);
+  assert.strictEqual(sent[1].reasoning_effort, 'low');
+});

@@ -1340,3 +1340,25 @@ fast path, the progress fuse, the checkfix step.
   checkfix step are the way out, and their count says how often it happens. Two changes in one (plan
   time and the fuller reference): the runner-read count separates them in the check steps that remain.
 - *Budget.* 73M before the stop line; a pair is expected at 4-8M.
+
+### A59. Round 5, mid-run: the plan-time step for three slices ran past the request timeout (30 Nov)
+
+- *Seen.* Both seeds started `checks-S10` (the checks of S10, S11 and S12 in one step) at 19:15 UTC.
+  After 35 minutes neither had a first reply: one long reply per seed, over the adapter's 20-minute
+  request timeout (A54), then a retry at half the output. The server answered small requests in under
+  2 s throughout, and no capacity refusal was seen. The ledger shows 0 tokens for round 5: no reply came
+  back.
+- *Cause.* The task asked for three checks (13 criteria) and said "do not read anything". GLM worked
+  all three out in one reasoning pass before its first tool call. After three timeouts the request
+  fails and the bench script resumes into the same step, so the run would not end by itself.
+- *Fix* (commit below; tests: runner 156 pass). `--plan-check-group <n>`, default 1: one plan-time
+  step per slice, and its task asks for the file in the first reply with one tool call. A step for
+  several slices asks for one file per reply.
+- *Resume.* Both seeds were stopped (no step had finished; the checkpoint holds S1-S9 done) and are
+  resumed from it with the fixed code (`BENCH_CODE`, `BENCH_START=resume` in `bench-pair.sh`). A58's
+  rule is applied unchanged. The time lost (35 min) is reported with the result.
+- *Found while looking (not used in round 5).* On this server, `reasoning_effort: "low"` makes GLM
+  answer without its thinking: on a small file-writing request with a tool, 2-6 s and about 115
+  output tokens against 17-72 s and 560-1,900 (four samples each); the file it wrote was about half as
+  long. Added as `--reasoning-effort` (not set by default). It is a time lever for Track B whose
+  effect on quality is unknown; it gets its own A/B with a rule written first.

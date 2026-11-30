@@ -209,7 +209,7 @@ function fromChat(body) {
   return { content, stop_reason: stop, stop_details: stop === 'refusal' ? { type: 'refusal', category: choice.finish_reason } : null, usage, model: body.model, finish_reason: choice.finish_reason, served_by: body.provider || null };
 }
 
-function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', reasoningEffort = null, fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const p = PROVIDERS[provider];
   if (!p) throw new UnsupportedError(`unknown provider ${provider}`);
   const base = (baseUrl || p.baseUrl || '').replace(/\/$/, '');
@@ -311,7 +311,7 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
       return ((usage.input_tokens || 0) * prices.input + (usage.cache_read_input_tokens || 0) * read + (usage.output_tokens || 0) * prices.output) / 1e6;
     },
     async send({ system, messages, tools }) {
-      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody });
+      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) });
       const tally = (r) => {
         // Which upstream served each response (a router may spread one run over several).
         if (r.served_by) state.servedBy[r.served_by] = (state.servedBy[r.served_by] || 0) + 1;

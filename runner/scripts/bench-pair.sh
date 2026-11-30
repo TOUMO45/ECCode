@@ -14,7 +14,9 @@ export HARNESS_LEDGER=${HARNESS_LEDGER:-$H/dahl-ledger-4.jsonl} HARNESS_CEILING_
 export HARNESS_TRANSCRIPT_DIR=$H/transcripts-wbx
 bash "$R/scripts/preflight.sh" || exit 1
 [ -z "$(git -C "$REPO" status --porcelain)" ] || { echo "BENCH-END $L refused: uncommitted changes in $REPO"; exit 1; }
-F=$(dirname "$REPO")/ECCode-$L
+# BENCH_CODE: another frozen copy (a resume with fixed code, as A54 and A59); BENCH_START=resume: resume
+# both seeds from their checkpoints instead of starting them.
+F=${BENCH_CODE:-$(dirname "$REPO")/ECCode-$L}
 if [ ! -d "$F" ]; then
   git -C "$REPO" worktree add -q --detach "$F" HEAD || exit 1
   ln -s "$R/suites/wb-express-brief20/_toolchain/node_modules" "$F/runner/suites/wb-express-brief20/_toolchain/node_modules"
@@ -25,8 +27,14 @@ COMMIT=$(git -C "$F" rev-parse --short HEAD)
 stop_of() { tail -1 "$1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).harness.stop)}catch{console.log("none")}})'; }
 seed() {
   local s=$1; shift; local lab=$L-s$s
-  bash "${BENCH_REPLAY:-$F/runner/scripts/replay-tail.sh}" "$lab" "$@" > "$H/bench-$lab.log" 2>&1
-  local out="$F/runner/results/replay-tail-$lab.out"
+  local out
+  if [ "${BENCH_START:-}" = resume ]; then
+    bash "${BENCH_RESUME:-$F/runner/scripts/resume-tail.sh}" "$lab" "$F/runner" "$@" >> "$H/bench-$lab.log" 2>&1
+    out="$F/runner/results/replay-tail-$lab.resume.out"
+  else
+    bash "${BENCH_REPLAY:-$F/runner/scripts/replay-tail.sh}" "$lab" "$@" > "$H/bench-$lab.log" 2>&1
+    out="$F/runner/results/replay-tail-$lab.out"
+  fi
   for i in 1 2 3; do
     case $(stop_of "$out") in
       api_error|fuse_time|none) echo "auto-resume $i of $lab after stop $(stop_of "$out")" >> "$H/bench-$lab.log"

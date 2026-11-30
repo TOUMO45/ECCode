@@ -753,7 +753,7 @@ test('A57 the harness with --check-time plan: the checks of all slices are writt
   fs.mkdirSync(path.join(root, 'public'));
   fs.writeFileSync(path.join(root, 'public', 'old.html'), 'old');
   const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
-  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--pack', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--plan-check-group', '2', '--pack', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   const line = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.strictEqual(line.harness.stop, 'done');
@@ -830,7 +830,7 @@ test('ROADMAP v3 final verification: a regression left by a slice is caught on t
     write('public/index.html', '<button class="add">add</button><button class="sub">sub</button>'), fake.say('DONE'),
   ]));
   const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
-  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 290000 });
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--plan-check-group', '2', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 290000 });
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   const line = JSON.parse(r.stdout.trim().split('\n').pop());
   const fin = line.harness.pipeline.final;
@@ -852,4 +852,10 @@ test('ROADMAP v3 senior defaults: only with the option, as general rules written
   assert.match(on, /shown and allowed only to that role/);
   assert.match(on, /never goes below zero/);
   assert.ok(on.startsWith(off.replace(/\n$/, '')), 'the rest of the task is unchanged');
+});
+
+test('A59 a plan-time check step for one slice asks for its file in the first reply', () => {
+  const smoke = require('../lib/smoke');
+  const one = smoke.PLAN_CHECKS_TASK({ design: 'D', done: [], items: [{ id: 'S3', slice: { id: 'S3', title: 't' }, criteria: [{ id: 'AC5', text: 'x' }] }] });
+  assert.match(one, /Write \.eccode\/smoke\/S3\.json in your first reply, with one tool call, then reply DONE/);
 });

@@ -420,7 +420,9 @@ const PLAN_CHECKS_TASK = ({ design, items, done }) => [
   '- Use only the names the criteria or design.md give (element classes and ids, texts, routes, request fields). The harness refuses a selector name that is in neither.',
   '- A flow makes the data it needs itself (names with ${run}), through the pages and routes design.md lists (register or log in, create a product, add to the cart...).',
   '- 2 to 6 flows a slice, at most 15 steps each. The same "start" for every slice.',
-  'Write the files one per tool call and do not read anything: all you need is above. The harness checks them when you reply DONE.',
+  items.length === 1
+    ? `Do not read anything: all you need is above. Write ${SMOKE_DIR}/${items[0].slice.id}.json in your first reply, with one tool call, then reply DONE. The harness checks it then.`
+    : 'Do not read anything: all you need is above. Write the first file in your first reply, then one file per reply, then reply DONE. The harness checks them then.',
 ].filter((l) => l !== '').join('\n');
 
 /** The done gate of the plan-time check step: every file there, well formed, criteria covered, names planned. */
