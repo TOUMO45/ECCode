@@ -1415,3 +1415,33 @@ two tests that passed at the start (task-4 "Get Products", task-8 "Failed login 
 So by A60 Track A runs g1's loop: `--gates smoke --senior-defaults on`, final verification on (default),
 `--parallel 1 --verify none`, with `scripts/full-pair.sh a1`, from commit below. Round 5's full result is
 entered as A62 when its seed 2 ends.
+
+### A63. Track B probes (tier B: 80-86 of 91 at <= 3.5M tokens and <= 3 h): written before they run
+
+*Why this loop.* Round 5 showed that checks the builders must pass during each slice make GLM fight
+them (slices 3.8-4.9M on the bench, two tests broken). e1's loop, with no checks, cost 2.66M on the
+whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested before done".
+
+*The loop* (commit f7ef64e): e1's loop (`--gates none --parallel 1 --verify none`) plus
+- `--senior-defaults on` (no extra steps);
+- `--final-check plan`: each slice's check written at plan time from the plan only
+  (`--plan-check-effort low`), never shown to the builders, run once by the harness on the finished
+  product; one fix step that fixes the app, or a check step the spec does not support (and names it);
+- probe b2 only: `--slice-effort low` (building steps without the model's long thinking; planning keeps it).
+
+*Runs.* Two whole builds, one seed each: b1 (default effort) and b2 (`--slice-effort low`), with
+`full-build.sh`, at the same time as Track A's two builds (up to five sessions on the shared server).
+
+*Rule.*
+1. A probe passes if fair >= 80 of 91 and tokens <= 3.5M. Its time counts toward the 3 h limit only if
+   it ran with at most two sessions on the server; here it did not, so a passing probe's time is
+   measured again in its confirmation.
+2. The passing probe with the lower tokens (b2 if both pass and its fair is within 2 of b1's) gets a
+   second seed, run with at most one other session. Tier B is shown when two seeds each pass 80-86 of
+   91 (87 or more counts as tier A's quality), <= 3.5M and <= 3 h, with no human touch.
+3. If neither passes, the entry says by how much each misses, and why (from the side report).
+- *Reported:* fair and the failing tests, tokens and turns by step kind, hours and sessions running at
+  the same time, the final verification (failing at first, fix step, check steps it changed), what the
+  senior defaults added to the spec.
+- *Limits.* One seed each; a probe is a direction, not a result. The senior defaults were written after
+  g1's misses on this brief (A60's limit). Budget: about 3M each.
