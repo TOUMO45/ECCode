@@ -753,7 +753,7 @@ test('A57 the harness with --check-time plan: the checks of all slices are writt
   fs.mkdirSync(path.join(root, 'public'));
   fs.writeFileSync(path.join(root, 'public', 'old.html'), 'old');
   const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
-  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--plan-check-group', '2', '--pack', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--plan-check-group', '2', '--plan-check-effort', 'low', '--pack', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   const line = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.strictEqual(line.harness.stop, 'done');

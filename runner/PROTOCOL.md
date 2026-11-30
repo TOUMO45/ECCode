@@ -1389,3 +1389,23 @@ time, from a frozen copy of the committed code.
   admin visibility, task-17 stock). A gain here from them is expected and is not proof; only the second
   project (G4) can show they are general. Two seeds; the ceiling is about 88 of 91, so 87 leaves one test.
 - *Budget.* g1 cost 5.55M; two seeds about 10-14M of the 73M left.
+
+### A61. Round 5, mid-run again: GLM thinks past the timeout on a one-slice plan-time step; the step gets low reasoning effort (30 Nov)
+
+- *Seen.* Resumed with A59's fix at 19:50 UTC, both seeds were again without a first reply after 18
+  minutes, now on a one-slice step (task 12K characters, 3.6K prompt tokens).
+- *Measured, to tell the server from the model.* The same system text and task, sent by hand: with
+  `reasoning_effort: "low"` a valid tool call writing a 5.1K-character check came back in 77 s (4,976
+  output tokens, 3,676 of them reasoning); at the default effort 300 tokens came in 10 s (30 tokens/s).
+  The server was answering; the seeds' requests were GLM's own reasoning, near the 32K-token limit
+  (about 20 minutes at 26 tokens/s). A "write it all now, read nothing" task makes GLM plan the whole
+  check in its head.
+- *Also measured (round 4, 527 replies of both seeds).* Normal replies run at 26.5 tokens/s; 49 replies
+  (9%) took over 120 s at an effective 5.8 tokens/s and hold 57% of all reply time. About half of the
+  wall time is the shared free server being slow, not the model working. The server's own refusal text
+  says paid accounts are admitted first (at $0.01 per million tokens): a time lever that is the user's
+  decision, reported here, not used.
+- *Fix* (tests: runner 156 pass). `--plan-check-effort <low|medium|high>`: the reasoning effort of the
+  plan-time check steps only; slices and fixes keep the model's default. The round resumes with
+  `--plan-check-effort low`. A58's rule is applied unchanged; the two stops (35 + 20 minutes, no tokens
+  billed) are reported with the result.

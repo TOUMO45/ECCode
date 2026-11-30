@@ -42,6 +42,7 @@ const USAGE = `usage: harness.js --model <id> [options]
   --final-check <on|off>        PIPELINE with browser-check gates: after the last slice the harness runs every check on the finished product, one fix step if one fails, then again (ROADMAP v3; default on)
   --pack <on|off>               PIPELINE: a slice step starts with its planned files and its check read for it by the harness (ROADMAP Phase 2; default off)
   --plan-check-group <n>        --check-time plan: slices per plan-time check step (default 1: A59, a step for 3 slices ran past the request timeout)
+  --plan-check-effort <low|medium|high>  --check-time plan: the reasoning effort of the plan-time check steps only (A61)
   --reasoning-effort <low|medium|high>  openai-compat: sent as reasoning_effort (GLM on dahl: low = no thinking; not set by default)
   --check-runs <n>              --gates smoke: a step may run browser checks at most n times; then DONE is asked for and the gate accepts (PROTOCOL A51; default 0 = no limit)
   --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
@@ -99,7 +100,7 @@ function parse(argv) {
  * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
  */
 const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-const CHOICES = { 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const CHOICES = { 'plan-check-effort': ['low', 'medium', 'high'], 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
 const NUMBERS = ['plan-check-group', 'max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
 function validate(o) {
   for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
@@ -300,7 +301,11 @@ async function runPipelineItem({ root, task, adapter, execute, shell, fuse, budg
       running.set(label, e.tokensSoFar);
       return log({ ...e, step: label, tokensSoFar: ledger.runningTotal(total.tokens, running) });
     };
-    const rr = await runTask({ adapter, system: require('../lib/pipeline').withBatch(system, o.batch), task: stepTask, execute: stepExecute, fuse: { maxCalls: Math.max(10, fuse.maxCalls - calls), maxMs: left }, maxAutoReplies: 1, budget: stepBudget, log: stepLog, signal, onDone: gate || null, contextBudget, contextWindow: Number(o['context-window'] || 0), softCalls: require('../lib/pipeline').softCallsFor(label), hardCalls: require('../lib/pipeline').hardCallsFor(label) });
+    // A step's own reasoning effort (A61): the plan-time check step writes data from the spec, and at
+    // the default effort GLM thought past the 20-minute request timeout before its first call.
+    const effort = /^checks-/.test(label) && o['plan-check-effort'] ? o['plan-check-effort'] : null;
+    const stepAdapter = effort ? { ...adapter, send: (args) => adapter.send({ ...args, effort }) } : adapter;
+    const rr = await runTask({ adapter: stepAdapter, system: require('../lib/pipeline').withBatch(system, o.batch), task: stepTask, execute: stepExecute, fuse: { maxCalls: Math.max(10, fuse.maxCalls - calls), maxMs: left }, maxAutoReplies: 1, budget: stepBudget, log: stepLog, signal, onDone: gate || null, contextBudget, contextWindow: Number(o['context-window'] || 0), softCalls: require('../lib/pipeline').softCallsFor(label), hardCalls: require('../lib/pipeline').hardCallsFor(label) });
     calls += rr.toolCalls;
     running.delete(label);
     for (const k of ['turns', 'toolCalls', 'malformedCalls', 'toolErrors', 'autoReplies', 'truncations', 'emptyReplies', 'recoveredCalls', 'costUsd', 'tokens', 'providerWaitMs', 'contextClears']) total[k] += rr[k] || 0;

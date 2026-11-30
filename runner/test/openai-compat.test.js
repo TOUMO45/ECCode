@@ -325,4 +325,8 @@ test('reasoning effort: sent as reasoning_effort only when set', async () => {
   }
   assert.strictEqual('reasoning_effort' in sent[0], false);
   assert.strictEqual(sent[1].reasoning_effort, 'low');
+  // A61: a step's own effort, given with the request, wins.
+  const a = create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x/v1', prices: { input: 0, output: 0 }, fetchImpl });
+  await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [], effort: 'low' });
+  assert.strictEqual(sent[2].reasoning_effort, 'low');
 });

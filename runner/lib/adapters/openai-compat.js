@@ -310,8 +310,8 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
       const read = prices.cacheRead !== undefined ? prices.cacheRead : prices.input;
       return ((usage.input_tokens || 0) * prices.input + (usage.cache_read_input_tokens || 0) * read + (usage.output_tokens || 0) * prices.output) / 1e6;
     },
-    async send({ system, messages, tools }) {
-      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}) });
+    async send({ system, messages, tools, effort = null }) {
+      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...((effort || reasoningEffort) ? { reasoning_effort: effort || reasoningEffort } : {}) });
       const tally = (r) => {
         // Which upstream served each response (a router may spread one run over several).
         if (r.served_by) state.servedBy[r.served_by] = (state.servedBy[r.served_by] || 0) + 1;
