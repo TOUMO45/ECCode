@@ -753,7 +753,7 @@ test('A57 the harness with --check-time plan: the checks of all slices are writt
   fs.mkdirSync(path.join(root, 'public'));
   fs.writeFileSync(path.join(root, 'public', 'old.html'), 'old');
   const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
-  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--pack', 'on', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 230000 });
   assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   const line = JSON.parse(r.stdout.trim().split('\n').pop());
   assert.strictEqual(line.harness.stop, 'done');
@@ -770,6 +770,9 @@ test('A57 the harness with --check-time plan: the checks of all slices are writt
   assert.match(tr, /"type":"plancheck_gate","ids":\["S1","S2"\],"round":0,[^\n]*neither in spec\.md nor in design\.md: \.plus/);
   assert.match(tr, /"type":"plan_checks","label":"checks-S1","ids":\["S1","S2"\],"valid":\["S1","S2"\]/);
   assert.match(tr, /"type":"plan_check_used","id":"S2"/);
+  // --pack on: the slice step starts with its check and its files read for it.
+  assert.match(tr, /The harness has read these files for you[^"]*=== \.eccode\/smoke\/S2\.json/);
+  assert.match(tr, /New files \(they do not exist yet\): calc\.js\./, 'the planned file calc.js is named as new');
 });
 
 test('A57 the plan-time check gate: a missing file, a bad step and an uncovered criterion are refused together; valid ones are listed', async () => {
@@ -786,4 +789,19 @@ test('A57 the plan-time check gate: a missing file, a bad step and an uncovered 
   assert.match(r.message, /S2: flow 1 "b" step 1: exactly one of/);
   assert.match(r.message, /S3: there is no \.eccode\/smoke\/S3\.json/);
   assert.deepStrictEqual(r.report.valid, ['S1']);
+});
+
+test('Phase 2 packFiles: short files whole, a long file by its head, new files named, a total limit', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-'));
+  fs.writeFileSync(path.join(root, 'a.js'), 'const a = 1\n');
+  fs.writeFileSync(path.join(root, 'long.js'), Array.from({ length: 400 }, (_, i) => `line ${i}`).join('\n'));
+  fs.writeFileSync(path.join(root, 'big.css'), 'x'.repeat(3000));
+  const t = pipeline.packFiles(root, ['a.js', 'long.js', 'new.pug', 'a.js', 'big.css'], { maxChars: 2000 });
+  assert.match(t, /=== a\.js \(2 lines\) ===\nconst a = 1/);
+  assert.match(t, /=== long\.js \(400 lines\) ===\nline 0\n[\s\S]*line 59\n\.\.\. \(340 more lines/);
+  assert.doesNotMatch(t, /line 60\n/);
+  assert.match(t, /=== big\.css \(1 lines\): not included, the limit is reached/);
+  assert.match(t, /New files \(they do not exist yet\): new\.pug\./);
+  assert.strictEqual((t.match(/=== a\.js/g) || []).length, 1, 'a file named twice is given once');
+  assert.strictEqual(pipeline.packFiles(root, []), '');
 });

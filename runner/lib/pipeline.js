@@ -129,6 +129,34 @@ function repoMap(root, max = 80) {
   return lines.join('\n');
 }
 
+/**
+ * The files a slice step starts with (ROADMAP Phase 2, --pack on): the harness reads them once and puts
+ * them in the task, so the builder needs no turns to find and read them. A file of up to `wholeLines`
+ * lines is given whole; a longer one by its first lines and its size. At most `maxChars` in all; a file
+ * that does not exist yet is named as new.
+ */
+function packFiles(root, files, { maxChars = 24000, wholeLines = 250, headLines = 60 } = {}) {
+  const out = [];
+  let used = 0;
+  const fresh = [];
+  for (const f of [...new Set(files)]) {
+    let text;
+    try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { fresh.push(f); continue; }
+    const lines = text.split('\n');
+    const body = lines.length <= wholeLines ? text : `${lines.slice(0, headLines).join('\n')}\n... (${lines.length - headLines} more lines: find what you need with grep -n, read only that part)`;
+    const block = `=== ${f} (${lines.length} lines) ===\n${body.replace(/\s+$/, '')}\n`;
+    if (used + block.length > maxChars) { out.push(`=== ${f} (${lines.length} lines): not included, the limit is reached; read it if you need it ===\n`); continue; }
+    out.push(block);
+    used += block.length;
+  }
+  if (!out.length && !fresh.length) return '';
+  return [
+    'The harness has read these files for you, as they are now. Do not read them again: work from this copy, and read another file only if the slice needs it.',
+    ...out,
+    fresh.length ? `New files (they do not exist yet): ${fresh.join(', ')}.` : '',
+  ].filter(Boolean).join('\n');
+}
+
 // The whole-product check is a smoke run of the main journeys, not every criterion by hand: an
 // independent tester writes journey tests over the whole spec right after it (the gate V-whole),
 // and every slice's kept tests run again. PROTOCOL A31: open-ended "check everything" steps were
@@ -449,7 +477,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null, pack = null }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -602,7 +630,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
     if (c) return c;
     let r = await runStep({
       system: SYSTEM(root),
-      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: sliceNote ? sliceNote(slice.id, root) : '' }),
+      task: SLICE_TASK({ design, slice, index: plan.slices.indexOf(slice), total: plan.slices.length, done, criteria: criteriaFor(slice), files: repoMap(root), note: [sliceNote ? sliceNote(slice.id, root) : '', pack ? packFiles(root, [...(slice.files || []), `.eccode/smoke/${slice.id}.json`], pack) : ''].filter(Boolean).join('\n\n') }),
       label,
       gate: makeSliceGate ? makeSliceGate({ id: slice.id, text: sliceText(slice) }) : null,
     });
@@ -821,4 +849,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
   ].join('\n');
 }
 
-module.exports = { unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
+module.exports = { packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
