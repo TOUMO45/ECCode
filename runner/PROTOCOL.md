@@ -1409,3 +1409,9 @@ time, from a frozen copy of the committed code.
   plan-time check steps only; slices and fixes keep the model's default. The round resumes with
   `--plan-check-effort low`. A58's rule is applied unchanged; the two stops (35 + 20 minutes, no tokens
   billed) are reported with the result.
+
+**A60 applied (30 Nov 23:15 UTC).** Round 5 cannot be kept by A58, whatever its seed 2 gives: seed 1 broke
+two tests that passed at the start (task-4 "Get Products", task-8 "Failed login shows error message").
+So by A60 Track A runs g1's loop: `--gates smoke --senior-defaults on`, final verification on (default),
+`--parallel 1 --verify none`, with `scripts/full-pair.sh a1`, from commit below. Round 5's full result is
+entered as A62 when its seed 2 ends.
