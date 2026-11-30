@@ -129,6 +129,14 @@ function repoMap(root, max = 80) {
   return lines.join('\n');
 }
 
+const FINAL_FIX_TASK = ({ failed, output }) => [
+  'Every slice of the product is built. Before it is called done, the harness ran every slice\'s browser check on the finished product. These fail now:',
+  failed.map((x) => `.eccode/smoke/${x}.*`).join(', '),
+  `What the harness saw:\n${String(output).slice(-3000)}`,
+  'Each of these checks passed when its slice was built, so a later change broke that page or route: find that change and fix the app. The checks are frozen; do not change them.',
+  `Run /tmp/check ${failed.join(' ')} once you have fixed it, then reply DONE. At most 20 tool calls.`,
+].join('\n');
+
 /**
  * The files a slice step starts with (ROADMAP Phase 2, --pack on): the harness reads them once and puts
  * them in the task, so the builder needs no turns to find and read them. A file of up to `wholeLines`
@@ -248,6 +256,7 @@ function softCallsFor(label) {
   if (/^merge-/.test(label)) return 15;
   if (/^integrate-/.test(label)) return 20; // c1: every integration reached 30 re-reading the merged code (A39)
   if (/^check-/.test(label)) return 20; // a slice's browser check written first (A53)
+  if (/^final-fix/.test(label)) return 15; // one regression fix on the finished product (ROADMAP v3)
   if (/^checks-/.test(label)) return 12; // the checks of up to 4 slices, written at plan time with nothing to read (A57)
   if (/^checkfix-/.test(label)) return 15;
   return 45;
@@ -477,7 +486,7 @@ function checkPlan(text, ac) {
  * conversation (the harness's runTask with its tools and fuses; with a gate
  * when asked) and returns its result. Returns {stop, steps, slices, plan}.
  */
-async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null, pack = null }) {
+async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}, maxFixes = 2, parallel = false, maxParallel = 3, verifySteps = true, sliceNote = null, gateEachSlice = false, checkFirst = null, planChecks = null, pack = null, finalCheck = null }) {
   const dir = path.join(root, PLAN_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const { state, save } = loadState(root, brief);
@@ -754,12 +763,33 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   // The item ends as it began for whoever measures it: one uncommitted change on its starting commit.
   if (state.committed && state.startHead) git(root, ['reset', '-q', '--soft', state.startHead]);
 
+  // Final verification (ROADMAP v3, "always tested before done"): the harness itself runs every
+  // slice's check on the finished product. Green costs no model turn. A failure gets one fresh fix step
+  // (the checks stay frozen: each passed when its slice was built, so a failure now is a regression),
+  // then the checks run again. What ran and what failed goes into the result and the report.
+  if (finalCheck && !state.final) {
+    let rep = await finalCheck();
+    const first = { ran: rep.ran || [], failed: rep.failed || [] };
+    let fix = null;
+    if (first.failed.length) {
+      const label = 'final-fix';
+      const f = await runStep({ system: SYSTEM(root), task: FINAL_FIX_TASK({ failed: first.failed, output: rep.output || '' }), label, gate: makeSliceGate ? makeSliceGate({ id: 'V-final', text: 'every check', rounds: 1 }) : null });
+      steps.push({ label, stop: f.stop });
+      if (fatal(f)) return out({ stop: f.stop, slices, plan });
+      fix = f.stop;
+      rep = await finalCheck();
+    }
+    state.final = { ran: rep.ran || [], failed: rep.failed || [], first, fix, resolved: !(rep.failed || []).length };
+    log({ type: 'final_check', ...state.final });
+    save();
+  }
+  const final = state.final || null;
   // Verify: the whole product, then a review, its fixes, and a comparison; then the report.
   const verify = state.verify || (state.verify = { whole: null, review: null, fix: null, compare: null });
   // Without the Verify stage (an ablation: what do the slices alone give?) the report is written from the slices.
   if (!verifySteps) {
-    fs.writeFileSync(path.join(dir, 'build-report.md'), report({ spec: read('spec.md'), ac, plan, slices, verify, findings: [], alternatives: '' }));
-    return out({ stop: slices.every((x) => x.stop === 'done') ? 'done' : 'slices_incomplete', slices, plan, verify });
+    fs.writeFileSync(path.join(dir, 'build-report.md'), report({ spec: read('spec.md'), ac, plan, slices, verify, findings: [], alternatives: '', final }));
+    return out({ stop: slices.every((x) => x.stop === 'done') ? 'done' : 'slices_incomplete', slices, plan, verify, final });
   }
   const vdone = state.verifyDone;
   const all = ac.map((a) => `${a.id}: ${a.text}`).join(' | ');
@@ -815,7 +845,7 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
 }
 
 /** The final report, written by code from what the steps recorded. */
-function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
+function report({ spec, ac, plan, slices, verify, findings, alternatives, final = null }) {
   // By the kind of gate (A53): a browser-check gate has no kept test files, and names what it ran.
   const gateLine = (g) => {
     if (!g) return 'no gate';
@@ -834,6 +864,9 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
     '## Acceptance criteria',
     ...ac.map((a) => `- ${a.id} (${(sliceOf(a.id) || {}).id || '-'}): ${a.text} — ${resultOf(a.id)}`),
     '',
+    '## Final verification (the harness ran every check on the finished product)',
+    final ? `- ${final.ran.length} checks ran (${final.ran.join(', ') || 'none'}): ${final.failed.length ? `still failing: ${final.failed.join(', ')}` : 'all pass'}${final.first.failed.length ? `; failing at first: ${final.first.failed.join(', ')}, then a fix step (${final.fix})` : ''}` : '- not run',
+    '',
     '## Whole-product verification',
     `- ${verify.whole ? `${verify.whole.stop}; ${gateLine(verify.whole.gate)}` : 'not run'}`,
     '',
@@ -849,4 +882,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives }) {
   ].join('\n');
 }
 
-module.exports = { packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
+module.exports = { FINAL_FIX_TASK, packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };

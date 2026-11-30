@@ -805,3 +805,41 @@ test('Phase 2 packFiles: short files whole, a long file by its head, new files n
   assert.strictEqual((t.match(/=== a\.js/g) || []).length, 1, 'a file named twice is given once');
   assert.strictEqual(pipeline.packFiles(root, []), '');
 });
+
+test('ROADMAP v3 final verification: a regression left by a slice is caught on the finished product, fixed by one step, and checked again', { skip: !sandbox.bwrapWorks(), timeout: 300000 }, (t) => {
+  const pw = spawnSync(process.execPath, ['-e', "require('playwright').chromium.launch().then((b) => b.close())"], { encoding: 'utf8', timeout: 60000 });
+  if (pw.status !== 0) { t.skip('playwright and its browser are not on this machine'); return; }
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-final-')));
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  fs.writeFileSync(path.join(root, 'PROMPT.md'), 'Build a calculator page.');
+  const write = (f, text) => fake.bash(`mkdir -p $(dirname ${f}) && cat > ${f} <<'EOF'\n${text}\nEOF`);
+  const server = "node -e \\\"const fs=require('fs');require('http').createServer((q,s)=>{s.setHeader('content-type','text/html');s.end(fs.existsSync('public/index.html')?fs.readFileSync('public/index.html'):'none')}).listen(process.env.PORT)\\\"";
+  const c1 = `{"start": "${server}", "flows": [{"name": "add", "criteria": ["AC1"], "steps": [{"goto": "/"}, {"expectVisible": "button.add"}]}]}`;
+  const c2 = `{"start": "${server}", "flows": [{"name": "sub", "criteria": ["AC2"], "steps": [{"goto": "/"}, {"expectVisible": "button.sub"}]}]}`;
+  const script = path.join(root, '..', `${path.basename(root)}-script.json`);
+  fs.writeFileSync(script, JSON.stringify([
+    write('.eccode/plan/spec.md', SPEC), fake.say('DONE'),
+    write('.eccode/plan/design.md', DESIGN), fake.say('DONE'),
+    write('.eccode/plan/plan.json', PLAN), fake.say('DONE'),
+    write('.eccode/smoke/S1.json', c1), write('.eccode/smoke/S2.json', c2), fake.say('DONE'),
+    write('public/index.html', '<button class="add">add</button>'), fake.say('DONE'),
+    // S2 breaks S1's page and does not mend it: its gate ends unresolved, its checkfix step too.
+    write('public/index.html', '<button class="sub">sub</button>'), fake.say('DONE'), fake.say('DONE'),
+    fake.say('DONE'),
+    // The final verification sees S1 failing; the final fix step mends it.
+    write('public/index.html', '<button class="add">add</button><button class="sub">sub</button>'), fake.say('DONE'),
+  ]));
+  const tx = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-tx-'));
+  const r = spawnSync(process.execPath, [HARNESS, '--fake', script, '--config', 'pipeline', '--gates', 'frozen', '--check-format', 'json', '--check-time', 'plan', '--verify', 'none', '--parallel', '1', '--transcript-dir', tx], { cwd: root, encoding: 'utf8', timeout: 290000 });
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
+  const line = JSON.parse(r.stdout.trim().split('\n').pop());
+  const fin = line.harness.pipeline.final;
+  assert.ok(fin, JSON.stringify(line.harness.pipeline).slice(0, 600));
+  assert.deepStrictEqual(fin.first.failed, ['S1']);
+  assert.deepStrictEqual(fin.ran, ['S1', 'S2']);
+  assert.deepStrictEqual(fin.failed, []);
+  assert.strictEqual(fin.resolved, true);
+  assert.ok(line.harness.pipeline.steps.some((s) => s.label === 'final-fix'));
+  const rep = fs.readFileSync(path.join(root, '.eccode/plan/build-report.md'), 'utf8');
+  assert.match(rep, /2 checks ran \(S1, S2\): all pass; failing at first: S1, then a fix step \(done\)/);
+});
