@@ -473,7 +473,10 @@ function inventedNames(spec, root) {
   const n = checkrun.names(spec);
   const code = projmap.allNames(root);
   const plan = planText(root);
-  const inPlan = (x) => new RegExp(`(^|[^\\w-])${x.replace(/[-]/g, '\\-')}($|[^\\w-])`).test(plan);
+  // A plan name with a placeholder (cart_item_{product_id}, order-{id}) stands for every name of that
+  // shape: cart_item_1 and cart_item_42 are planned names, not invented ones.
+  const shapes = [...plan.matchAll(/([A-Za-z_][\w-]*?)\{[\w-]+\}([\w-]*)/g)].map((m) => new RegExp(`^${m[1].replace(/-/g, '\\-')}[\\w-]+${m[2].replace(/-/g, '\\-')}$`));
+  const inPlan = (x) => new RegExp(`(^|[^\\w-])${x.replace(/[-]/g, '\\-')}($|[^\\w-])`).test(plan) || shapes.some((r) => r.test(x));
   return [
     ...n.ids.filter((x) => !code.ids.has(x) && !inPlan(x)).map((x) => `#${x}`),
     ...n.classes.filter((x) => !code.classes.has(x) && !inPlan(x)).map((x) => `.${x}`),

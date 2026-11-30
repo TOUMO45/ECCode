@@ -859,3 +859,12 @@ test('A59 a plan-time check step for one slice asks for its file in the first re
   const one = smoke.PLAN_CHECKS_TASK({ design: 'D', done: [], items: [{ id: 'S3', slice: { id: 'S3', title: 't' }, criteria: [{ id: 'AC5', text: 'x' }] }] });
   assert.match(one, /Write \.eccode\/smoke\/S3\.json in your first reply, with one tool call, then reply DONE/);
 });
+
+test('A61 the name check: a plan name with a placeholder covers the names of its shape', () => {
+  const smoke = require('../lib/smoke');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'names-'));
+  fs.mkdirSync(path.join(root, '.eccode/plan'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.eccode/plan/spec.md'), '- AC1: each row is #cart_item_{product_id}; each product of an order is #product_in_order_{product_id}; .pay-my-order');
+  const spec = { flows: [{ name: 'f', criteria: ['AC1'], steps: [{ expectVisible: '#cart_item_1' }, { click: '#product_in_order_42 .x' }, { click: '.pay-my-order' }, { click: '#cart_items' }, { click: '.made-up' }] }] };
+  assert.deepStrictEqual(smoke.inventedNames(spec, root), ['#cart_items', '.x', '.made-up']);
+});
