@@ -1628,3 +1628,12 @@ when Track A's seed 1 ends. A63's rule is unchanged.
   and 10 hidden tests failed (A71).
 - *Hours.* Both ran across GLM capacity waits, the gateway's 120 s cut (until A69) and a container
   restart; their wall times are not a measure of the loop.
+
+**A63, probe b2 result (1 Dec 07:00 UTC).** `--gates none --final-check plan --senior-defaults on
+--slice-effort low`: fair **65 of 91 (71.4%)**, 2.31M tokens, 238 turns (10K a turn), 2.2 h (with
+probe b1 as the only other GLM session for its last part). By A63's rule 1 it does not pass (fair under
+80), although its cost and time are within tier B's limits. The failures spread over tasks 13-20 and two
+earlier ones: building without the model's thinking costs too much quality on GLM (e1, the same loop at
+the default effort without the extras, scored 78). The end checks ran on the finished product: 10 of
+12 failed, one fix step could not mend them, and the build report says so ("still failing"); the
+product was not called done. Plan-time checks took 0.16M for twelve slices.
