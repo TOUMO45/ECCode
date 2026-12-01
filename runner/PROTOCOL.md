@@ -1579,3 +1579,8 @@ resumed from their checkpoints with commit 5a06631 and `--stream on` (preflight 
 S2 (S1 kept), a1-s2 at slice S8 (S1-S7 kept), ds1 at its plan step. A restart is not a human touch of
 the build (no answer, no fix), but the resume was done by hand here; the full-build script only resumes
 within one process. Tokens so far in ledger 4: 30M of the 85M stop line.
+
+**A63 resumed (1 Dec 04:35 UTC).** Track A's seed 2 ended, freeing one GLM slot; probe b2 is resumed from
+its checkpoint (spec step) with the current code (commit 6a5901f: adds the design-check fallback of A66,
+the logging of A68 and `--stream on` of A69, none of which changes what the model is asked). b1 follows
+when Track A's seed 1 ends. A63's rule is unchanged.
