@@ -1657,3 +1657,10 @@ product was not called done. Plan-time checks took 0.16M for twelve slices.
   those checks are wrong, not the products. The checks pass best on the product built from the same
   plan as they were (b2), whose guesses they share. With GLM writing them, neither builder checks nor
   plan-time checks measure quality here; "make several, keep the best" needs a better judge than this.
+
+### A74. Report of 30 Nov - 1 Dec written (`runner/REPORT-2026-12-01.md`), probe b1 still running
+
+At 11:30 UTC probe b1 (A63, full thinking) was at slice S10 of 12 after 5.5 h, held by 435 GLM capacity
+refusals; its time limit (3 h) is missed whatever its score. The report was written then, with b1's
+quality to be added when it ends. `--temperature` (commit 6804aa5) is built and tested and has not
+been run; it is the proposed next experiment, with a rule still to be written.
