@@ -1584,3 +1584,26 @@ within one process. Tokens so far in ledger 4: 30M of the 85M stop line.
 its checkpoint (spec step) with the current code (commit 6a5901f: adds the design-check fallback of A66,
 the logging of A68 and `--stream on` of A69, none of which changes what the model is asked). b1 follows
 when Track A's seed 1 ends. A63's rule is unchanged.
+
+### A71. Results so far: Track A seed 2 (GLM) and the DeepSeek probe ds1 (1 Dec 05:10 UTC)
+
+| Build | Model | Fair (of 91) | % | Tokens | Turns | Hours | Final verification |
+|---|---|---|---|---|---|---|---|
+| a1-s2 (Track A) | GLM-5.3-Flash | 86 | 94.5% | 7.36M | 411 | about 5.3 wall (GLM capacity waits, a restart) | 11 checks, all pass |
+| ds1 (A65 probe) | DeepSeek-V4-Flash | 83 | 91.2% | 13.81M (+0.5M before A68/A69) | 681 | about 2.8 after the restart (+ about 2 stalled before) | 14 checks, all pass |
+
+- *a1-s2 against A60.* 86 is one test under tier A's 87. The senior defaults did what they were written
+  for: task-13 (admin link hidden from others) and task-17 (stock not enough) pass, both failed in g1. New
+  failures: task-14 three tests (the wishlist row's `.wishlist-image` class was put on a wrapper `div`,
+  the test reads the `src` of the element with that class), task-16 "Place Order hidden when no item in
+  cart"; task-17 "Test Pay Order" (the brief/test disagreement, every run) and task-6 (known defect).
+- *ds1 against A65.* Weaker and dearer than GLM here: failing task-19 (all five comment tests), task-18
+  refund, task-13 admin visibility, plus the two that fail in every run. Its plan had 14 slices; S13 took
+  114 turns.
+- *The lesson for "tested before done".* In both builds the final verification ran every builder-written
+  check on the finished product and all passed, while 4 and 8 hidden tests failed. A check written by
+  the builder of the same slice, for its own code, misses what the builder misunderstood (the image's
+  `src`, the comment form's visibility rules). The final verification proves the app runs and keeps
+  what each builder believed it built; it does not prove the brief is met. Checks written from the
+  criteria by someone other than the builder (A58's plan-time checks, A63's end checks) are the way to
+  close this gap; round 5 showed their cost when builders must obey them during the build.
