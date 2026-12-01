@@ -263,7 +263,7 @@ async function readStream(stream) {
   return { ...(error ? { error } : {}), choices: [{ index: 0, finish_reason: finish, message }], usage: usage || {}, model, provider };
 }
 
-function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', reasoningEffort = null, stream = false, fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', reasoningEffort = null, stream = false, temperature = null, fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const p = PROVIDERS[provider];
   if (!p) throw new UnsupportedError(`unknown provider ${provider}`);
   const base = (baseUrl || p.baseUrl || '').replace(/\/$/, '');
@@ -380,7 +380,7 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
       return ((usage.input_tokens || 0) * prices.input + (usage.cache_read_input_tokens || 0) * read + (usage.output_tokens || 0) * prices.output) / 1e6;
     },
     async send({ system, messages, tools, effort = null }) {
-      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...((effort || reasoningEffort) ? { reasoning_effort: effort || reasoningEffort } : {}), ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}) });
+      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...((effort || reasoningEffort) ? { reasoning_effort: effort || reasoningEffort } : {}), ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}), ...(temperature !== null && temperature !== undefined ? { temperature } : {}) });
       const tally = (r) => {
         // Which upstream served each response (a router may spread one run over several).
         if (r.served_by) state.servedBy[r.served_by] = (state.servedBy[r.served_by] || 0) + 1;

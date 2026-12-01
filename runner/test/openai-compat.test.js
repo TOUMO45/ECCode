@@ -398,3 +398,15 @@ test('A69 the adapter asks for a stream when told to, and tries again when the s
   assert.ok(r.content.some((b) => b.type === 'text' && /DONE/.test(b.text)), JSON.stringify(r.content));
   assert.strictEqual(r.stop_reason, 'end_turn');
 });
+
+test('A74 temperature: sent only when set', async () => {
+  const { create } = require('../lib/adapters/openai-compat');
+  const sent = [];
+  const fetchImpl = async (url, init) => { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'DONE' } }], usage: {} }) }; };
+  for (const temperature of [null, 0]) {
+    const a = create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x/v1', prices: { input: 0, output: 0 }, temperature, fetchImpl });
+    await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  }
+  assert.strictEqual('temperature' in sent[0], false);
+  assert.strictEqual(sent[1].temperature, 0);
+});
