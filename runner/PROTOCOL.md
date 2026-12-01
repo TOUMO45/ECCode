@@ -1493,3 +1493,21 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
 - *For the user (not acted on).* The server's refusal says paid accounts are admitted first, at
   $0.01 per million tokens on any model. A top-up is the user's decision; it may remove both the
   capacity waits and the parallel cap, and with them most of the time goal's distance.
+
+### A65. Model probes while GLM is at capacity (1 Dec 00:05 UTC): written before they run
+
+- *Why now.* GLM has refused free requests since about 23:30 UTC (`model_concurrency`); Track A waits.
+  MiniMax-M2.7 and DeepSeek-V4-Flash answer at once, each under its own parallel cap, so a probe on them
+  does not slow GLM's builds. The goal's proof (G4) needs a second model anyway (ROADMAP v3, Phase 3).
+- *Measured by hand first (same three-file request, two samples each).* MiniMax-M2.7 wrote all three
+  files in one reply (3-4 tool calls, 10-30 s, about 1.2-1.5K output tokens). DeepSeek-V4-Flash answered
+  in 3-4 s with 2 calls (it looked at the repository first). GLM averages 1.1 calls a turn (A50). Earlier
+  rounds found MiniMax weaker than GLM on quality (A12-A20), slow at the time, and needing the
+  tool-call recovery of A10.
+- *Runs.* One whole build each with Track A's loop unchanged (`--gates smoke --senior-defaults on`,
+  final verification on): `mm1` on MiniMax-M2.7, `ds1` on DeepSeek-V4-Flash-0731 (`full-build.sh`,
+  `FULL_MODEL`).
+- *Read, no keep/drop.* Fair score and failing tests, tokens, turns, calls per turn, hours (on each
+  model's own capacity), final verification. If a model reaches tier A or B more cheaply or faster than
+  GLM, it is reported as an option for the user to decide on: the goal names GLM. One seed each: a
+  direction, not a result. Budget about 4-6M each.
