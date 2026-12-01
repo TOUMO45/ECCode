@@ -1522,3 +1522,14 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
   the plan step gives every criterion a slice anyway. A design missing a section still stops the item.
   GLM's designs never reached this path (their checks pass), so Track A is not affected.
 - *Resume.* mm1 resumes from its checkpoint (spec kept) with the fixed code. A65's reading is unchanged.
+
+### A67. MiniMax probe mm1 stopped at slice S5 to save budget (1 Dec 01:20 UTC)
+
+- *Measured (transcript).* After A66's resume, mm1 had spent 5.93M tokens and 281 turns before slice S5:
+  planning 1.47M (its design failed its check in two rounds of three), slices S1-S4 4.46M in 179 turns
+  (S4 alone 72 turns, 2.31M), about 21K tokens a turn as GLM. The many calls per reply seen by hand
+  (A65) did not hold in the build: turns per slice were 25-72, against GLM's 10-30 in the same loop.
+- *Projected:* 15M or more for the whole build, three times GLM's g1 (5.55M).
+- *Decision.* Stopped, because finishing would spend about 10M of the key's budget on a model the goal
+  does not name, for a quality answer only. A65 had no keep/drop rule; this stop is a budget decision
+  and is reported as one. Quality on MiniMax is not measured. DeepSeek's probe ds1 continues.
