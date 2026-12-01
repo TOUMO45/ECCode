@@ -1607,3 +1607,24 @@ when Track A's seed 1 ends. A63's rule is unchanged.
   what each builder believed it built; it does not prove the brief is met. Checks written from the
   criteria by someone other than the builder (A58's plan-time checks, A63's end checks) are the way to
   close this gap; round 5 showed their cost when builders must obey them during the build.
+
+#### A72 result: Track A (A60), tier A not shown
+
+| Seed | Fair (of 91) | % | Tokens | Turns | Final verification |
+|---|---|---|---|---|---|
+| a1-s1 | 81 | 89.0% | 6.15M | 372 | 11 checks, all pass |
+| a1-s2 | 86 | 94.5% | 7.36M | 411 | 11 checks, all pass |
+
+- *Rule of A60:* both seeds needed 87; neither reached it. Not point 2 either (no seed at 87). Tier A is not
+  shown on this project with this loop. Both seeds are in tier B's quality band (80-86), but over its
+  cost (3.5M) and time (3 h) limits.
+- *a1-s1's failures* (10 besides task-6): task-10 regular user opening another's profile; task-13 two
+  admin-portal redirects for a user without the role; task-17 both; task-18 two (admin order list,
+  refund); task-20 three (referral bonuses). Different from a1-s2's (wishlist image, cart button).
+- *What it says.* The same loop and brief gave 86 and 81: the spread between two GLM runs (5 tests) is
+  larger than any single change measured here, and g1's 87 was one run. The senior defaults fixed what
+  they named in one seed (task-13 visibility and the stock check in a1-s2) and not in the other (a1-s1
+  fails task-13's redirects and the stock check). The builder-written checks passed in both while 5
+  and 10 hidden tests failed (A71).
+- *Hours.* Both ran across GLM capacity waits, the gateway's 120 s cut (until A69) and a container
+  restart; their wall times are not a measure of the loop.
