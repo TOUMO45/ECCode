@@ -330,3 +330,19 @@ test('reasoning effort: sent as reasoning_effort only when set', async () => {
   await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [], effort: 'low' });
   assert.strictEqual(sent[2].reasoning_effort, 'low');
 });
+
+test('A68 a provider wait says why on stderr', async () => {
+  const { create } = require('../lib/adapters/openai-compat');
+  let n = 0;
+  const fetchImpl = async () => (++n === 1
+    ? { ok: false, status: 429, headers: { get: () => '1' }, text: async () => '{"error":{"code":"model_concurrency"}}' }
+    : { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'DONE' } }], usage: {} }) });
+  const lines = [];
+  const orig = process.stderr.write.bind(process.stderr);
+  process.stderr.write = (s) => { lines.push(String(s)); return true; };
+  try {
+    const a = create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x/v1', prices: { input: 0, output: 0 }, fetchImpl, sleep: async () => {} });
+    await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  } finally { process.stderr.write = orig; }
+  assert.match(lines.join(''), /provider wait 1: 429 \{"error":\{"code":"model_concurrency"\}\}/);
+});

@@ -235,8 +235,12 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
     // A provider that is busy, rate-limited or briefly unreachable: wait as it asks
     // (Retry-After) or with growing pauses up to two minutes, for up to maxWaitMs per
     // request, however many times. The loop does not count this time against the model.
-    const transient = async (retryAfter) => {
+    // Every wait is said on stderr (the run's .err file): a stall must explain itself (A68: a probe sat
+    // 90 minutes in silent retries).
+    const say = (why) => { try { process.stderr.write(`[${new Date().toISOString()}] provider wait ${transientWaits + 1}: ${why}\n`); } catch { /* no stderr */ } };
+    const transient = async (retryAfter, why = '') => {
       if (waitedMs >= maxWaitMs) return false;
+      say(why || 'transient');
       transientWaits += 1;
       await wait(1000 * Math.min(120, retryAfter > 0 ? retryAfter : 10 * transientWaits));
       return true;
@@ -259,13 +263,14 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
         // maxTimeouts of these instead of retrying for hours.
         if (err && (err.name === 'TimeoutError' || (err.cause && err.cause.name === 'TimeoutError'))) {
           timeouts += 1;
+          try { process.stderr.write(`[${new Date().toISOString()}] request timeout ${timeouts} of ${maxTimeouts} (no reply in ${Math.round(timeoutMs / 60000)} min)\n`); } catch { /* no stderr */ }
           if (timeouts >= maxTimeouts) throw new ApiError(null, `no reply within ${Math.round(timeoutMs / 60000)} minutes, ${timeouts} times`);
           if (body && body.max_tokens > 4096) body = { ...body, max_tokens: Math.max(4096, Math.floor(body.max_tokens / 2)) };
           state.timeouts = (state.timeouts || 0) + 1;
           continue;
         }
         // Connection reset, DNS: transient.
-        if (await transient(0)) continue;
+        if (await transient(0, `network: ${err && (err.cause && err.cause.code || err.message)}`)) continue;
         throw new ApiError(null, `network error: ${err.cause && err.cause.code || err.message}`);
       }
       if (res.ok) {
@@ -274,15 +279,15 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
           json = JSON.parse(text);
         } catch {
           // A gateway's HTML error page with status 200: transient.
-          if (await transient(0)) continue;
+          if (await transient(0, `unreadable 200: ${String(text).slice(0, 120)}`)) continue;
           throw new ApiError(res.status, `unreadable response: ${text.slice(0, 200)}`);
         }
         const choice = (json.choices || [])[0];
-        if (choice && choice.finish_reason === 'insufficient_system_resource' && (await transient(0))) continue;
+        if (choice && choice.finish_reason === 'insufficient_system_resource' && (await transient(0, 'insufficient_system_resource'))) continue;
         return json;
       }
       const retryAfter = Number(res.headers && res.headers.get && res.headers.get('retry-after'));
-      if (TRANSIENT.has(res.status) && (await transient(retryAfter))) continue;
+      if (TRANSIENT.has(res.status) && (await transient(retryAfter, `${res.status} ${String(text).slice(0, 160)}`))) continue;
       // OpenRouter refuses with 402 while other requests are in flight on a low balance:
       // temporary by its own account ("retry after in-flight requests settle").
       const inFlight = res.status === 402 && /in_flight_budget/.test(text);

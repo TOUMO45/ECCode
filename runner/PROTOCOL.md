@@ -1533,3 +1533,13 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
 - *Decision.* Stopped, because finishing would spend about 10M of the key's budget on a model the goal
   does not name, for a quality answer only. A65 had no keep/drop rule; this stop is a budget decision
   and is reported as one. Quality on MiniMax is not measured. DeepSeek's probe ds1 continues.
+
+### A68. A stall must explain itself: provider waits and timeouts are written to the run's error log (1 Dec 01:45 UTC)
+
+- *Seen.* DeepSeek probe ds1 sat 90 minutes in its plan step with no open connection and no child
+  process: the adapter was in its silent retry loop (up to 2 h of waits per request). By hand, DeepSeek
+  answered small and 29K-character requests in 1-3 s at every output limit; the cause was not visible.
+- *Fix* (tests: runner 163 pass). Every provider wait writes its number and reason (status and the
+  start of the body, or the network error) to stderr, and every request timeout writes "timeout k of 3".
+  Both land in the run's `.err` file, so a quiet run can be read instead of guessed at.
+- *Resume.* ds1 is stopped and resumed from its checkpoint with this code; A65's reading is unchanged.
