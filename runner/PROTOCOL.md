@@ -1552,3 +1552,23 @@ old code could not say why. It was stopped and resumed from its checkpoint with 
 (commit 710e17d). The changes since its start touch only JSON checks, plan-time checks, the design
 check's failure path and logging, none of which Track A's loop (`--gates smoke`) uses, so A60's reading
 is unchanged. Its waits are now logged.
+
+### A69. The server's gateway cuts a non-streamed reply at about 120 s; replies can now be streamed (1 Dec 02:00 UTC)
+
+- *Measured by hand (DeepSeek-V4-Flash, small prompt, long answer).* A non-streamed reply of 11,108 tokens
+  came back after 117 s (HTTP 200); a longer one failed at 120.3 s with `502` (the gateway's page). A
+  streamed reply was not cut by the gateway; one sample was ended by the server after 84 s with
+  `finish_reason: "abort"` (7,269 tokens, while DeepSeek was at capacity), and two more were refused
+  with `503 all hosts are at capacity`. The free server is heavily loaded tonight; these are few samples.
+- *What it explains.* A reply the model needs more than about two minutes to write (a plan, a whole
+  check, a large file) fails with 502, and the adapter retries the same request silently for up to two
+  hours. This is the likely cause of the stalls of A59 and A61 (A61's low effort finished in 77 s, under
+  the cut) and of the long silent steps tonight (Track A seed 1's plan step for 2 h 16 min, ds1's 90 min).
+- *Fix* (tests: runner 165 pass). `--stream on`: the adapter asks for a stream, puts the reply back
+  together in the shape of a normal one (text, reasoning, tool calls in pieces, finish, usage), and
+  tries again, with a logged reason, when the server ends a stream with "abort". Checked live through the
+  adapter on GLM, MiniMax and DeepSeek: a tool call and its usage come back whole in 1-2 s.
+- *Used now.* Track A's seed 1 (stalled in its plan step) and probe ds1 are resumed from their
+  checkpoints with `--stream on`. The transport does not change what the model is asked or writes, so
+  A60's and A65's readings are unchanged; seed 2, which is moving, keeps the old transport. Every later
+  run uses `--stream on`.

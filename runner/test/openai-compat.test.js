@@ -346,3 +346,55 @@ test('A68 a provider wait says why on stderr', async () => {
   } finally { process.stderr.write = orig; }
   assert.match(lines.join(''), /provider wait 1: 429 \{"error":\{"code":"model_concurrency"\}\}/);
 });
+
+test('A69 a streamed reply is put back together: text, reasoning, tool calls in pieces, finish and usage', async () => {
+  const { readStream } = require('../lib/adapters/openai-compat');
+  const ev = (o) => `data: ${JSON.stringify(o)}\n\n`;
+  const all = [
+    ev({ model: 'm', choices: [{ index: 0, delta: { reasoning: 'Think ' } }] }),
+    ev({ choices: [{ index: 0, delta: { reasoning: 'more.', content: 'Writing ' } }] }),
+    ev({ choices: [{ index: 0, delta: { content: 'files.', tool_calls: [{ index: 0, id: 'c1', function: { name: 'bash', arguments: '{"comm' } }] } }] }),
+    ev({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: 'and":"ls"}' } }, { index: 1, id: 'c2', function: { name: 'bash', arguments: '{"command":"pwd"}' } }] } }] }),
+    ev({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }),
+    ev({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } }),
+    'data: [DONE]\n\n',
+  ].join('');
+  // Cut the stream at odd places, as the network does.
+  const enc = new TextEncoder();
+  const pieces = [all.slice(0, 37), all.slice(37, 200), all.slice(200)].map((x) => enc.encode(x));
+  const j = await readStream((async function* () { for (const p of pieces) yield p; })());
+  const m = j.choices[0].message;
+  assert.strictEqual(m.content, 'Writing files.');
+  assert.strictEqual(m.reasoning_content, 'Think more.');
+  assert.deepStrictEqual(m.tool_calls.map((t) => [t.id, t.function.name, JSON.parse(t.function.arguments).command]), [['c1', 'bash', 'ls'], ['c2', 'bash', 'pwd']]);
+  assert.strictEqual(j.choices[0].finish_reason, 'tool_calls');
+  assert.deepStrictEqual(j.usage, { prompt_tokens: 10, completion_tokens: 5 });
+});
+
+test('A69 the adapter asks for a stream when told to, and tries again when the server ends a stream with "abort"', async () => {
+  const { create } = require('../lib/adapters/openai-compat');
+  const enc = new TextEncoder();
+  const ev = (o) => enc.encode(`data: ${JSON.stringify(o)}\n\ndata: [DONE]\n\n`);
+  const sent = [];
+  let n = 0;
+  const fetchImpl = async (url, init) => {
+    sent.push(JSON.parse(init.body));
+    n += 1;
+    const chunk = n === 1 ? ev({ choices: [{ index: 0, delta: {}, finish_reason: 'abort' }] }) : ev({ choices: [{ index: 0, delta: { content: 'DONE' }, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 1 } });
+    return { ok: true, status: 200, headers: { get: () => null }, body: (async function* () { yield chunk; })(), text: async () => { throw new Error('a stream is not read as text'); } };
+  };
+  const orig = process.stderr.write.bind(process.stderr);
+  const lines = [];
+  process.stderr.write = (s) => { lines.push(String(s)); return true; };
+  let r;
+  try {
+    const a = create({ model: 'm', provider: 'openai-compat', baseUrl: 'http://x/v1', prices: { input: 0, output: 0 }, stream: true, fetchImpl, sleep: async () => {} });
+    r = await a.send({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+  } finally { process.stderr.write = orig; }
+  assert.strictEqual(sent[0].stream, true);
+  assert.deepStrictEqual(sent[0].stream_options, { include_usage: true });
+  assert.strictEqual(n, 2);
+  assert.match(lines.join(''), /stream ended by the server: abort/);
+  assert.ok(r.content.some((b) => b.type === 'text' && /DONE/.test(b.text)), JSON.stringify(r.content));
+  assert.strictEqual(r.stop_reason, 'end_turn');
+});

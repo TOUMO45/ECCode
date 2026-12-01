@@ -45,6 +45,7 @@ const USAGE = `usage: harness.js --model <id> [options]
   --pack <on|off>               PIPELINE: a slice step starts with its planned files and its check read for it by the harness (ROADMAP Phase 2; default off)
   --plan-check-group <n>        --check-time plan: slices per plan-time check step (default 1: A59, a step for 3 slices ran past the request timeout)
   --plan-check-effort <low|medium|high>  --check-time plan: the reasoning effort of the plan-time check steps only (A61)
+  --stream <on|off>             openai-compat: ask for streamed replies (A69: the server's gateway cuts a non-streamed reply at about 120 s with a 502; default off)
   --reasoning-effort <low|medium|high>  openai-compat: sent as reasoning_effort (GLM on dahl: low = no thinking; not set by default)
   --check-runs <n>              --gates smoke: a step may run browser checks at most n times; then DONE is asked for and the gate accepts (PROTOCOL A51; default 0 = no limit)
   --context-window <n>          keep only the last n tool results and the text of the last n replies' file writes whole (0 = off)
@@ -102,7 +103,7 @@ function parse(argv) {
  * be ignored and the default, costlier tester gate ran; a number like "10m" gave no time fuse.
  */
 const KNOWN = new Set([...USAGE.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
-const CHOICES = { 'slice-effort': ['low', 'medium', 'high'], 'plan-check-effort': ['low', 'medium', 'high'], 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off', 'plan'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
+const CHOICES = { stream: ['on', 'off'], 'slice-effort': ['low', 'medium', 'high'], 'plan-check-effort': ['low', 'medium', 'high'], 'reasoning-effort': ['low', 'medium', 'high'], 'senior-defaults': ['on', 'off'], 'final-check': ['on', 'off', 'plan'], pack: ['on', 'off'], 'check-format': ['js', 'json'], 'check-time': ['slice', 'plan'], gates: ['each', 'smoke', 'kit', 'frozen', 'none'], verify: ['full', 'none'], batch: ['on', 'off'], 'agent-network': ['on', 'off'] };
 const NUMBERS = ['plan-check-group', 'max-minutes', 'max-calls', 'max-tokens', 'parallel', 'gate-rounds', 'context-window', 'check-runs', 'price-input', 'price-output', 'price-cache-read', 'ceiling-usd', 'ceiling-tokens', 'qa-max-calls', 'qa-max-minutes', 'cmd-timeout', 'context-budget', 'max-auto-replies'];
 function validate(o) {
   for (const k of Object.keys(o)) if (!KNOWN.has(k)) throw new Error(`unknown option --${k}`);
@@ -133,7 +134,7 @@ function makeAdapter({ o, fake, model, effort }) {
   if (cacheRead !== undefined) prices.cacheRead = cacheRead;
   return require('../lib/adapters/openai-compat').create({
     model, provider, baseUrl: o['base-url'] || null, apiKeyEnv: o['api-key-env'] || null, prices,
-    maxTokens: o['max-tokens'] ? Number(o['max-tokens']) : null, reasoningPassback: o['reasoning-passback'] || 'auto', reasoningEffort: o['reasoning-effort'] || null,
+    maxTokens: o['max-tokens'] ? Number(o['max-tokens']) : null, reasoningPassback: o['reasoning-passback'] || 'auto', reasoningEffort: o['reasoning-effort'] || null, stream: o.stream === 'on',
   });
 }
 

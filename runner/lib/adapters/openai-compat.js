@@ -209,7 +209,61 @@ function fromChat(body) {
   return { content, stop_reason: stop, stop_details: stop === 'refusal' ? { type: 'refusal', category: choice.finish_reason } : null, usage, model: body.model, finish_reason: choice.finish_reason, served_by: body.provider || null };
 }
 
-function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', reasoningEffort = null, fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+/**
+ * A streamed reply (server-sent events) put back together in the shape of a non-streamed one (A69).
+ * The server's gateway cuts a non-streamed reply at about 120 s with a 502; a stream keeps sending.
+ */
+async function readStream(stream) {
+  const dec = new TextDecoder();
+  let buf = '';
+  let content = '';
+  let reasoning = '';
+  const calls = [];
+  let finish = null;
+  let usage = null;
+  let model = null;
+  let provider = null;
+  let error = null;
+  const take = (line) => {
+    const t = line.trim();
+    if (!t.startsWith('data:')) return;
+    const data = t.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let j;
+    try { j = JSON.parse(data); } catch { return; }
+    if (j.error) error = j.error;
+    if (j.usage) usage = j.usage;
+    if (j.model) model = j.model;
+    if (j.provider) provider = j.provider;
+    const c = (j.choices || [])[0];
+    if (!c) return;
+    const d = c.delta || {};
+    if (typeof d.content === 'string') content += d.content;
+    const r = d.reasoning_content !== undefined && d.reasoning_content !== null ? d.reasoning_content : d.reasoning;
+    if (typeof r === 'string') reasoning += r;
+    for (const tc of d.tool_calls || []) {
+      const k = Number.isInteger(tc.index) ? tc.index : calls.length;
+      const cur = calls[k] || (calls[k] = { id: '', type: 'function', function: { name: '', arguments: '' } });
+      if (tc.id) cur.id = tc.id;
+      if (tc.function && tc.function.name) cur.function.name += tc.function.name;
+      if (tc.function && typeof tc.function.arguments === 'string') cur.function.arguments += tc.function.arguments;
+    }
+    if (c.finish_reason) finish = c.finish_reason;
+  };
+  for await (const chunk of stream) {
+    buf += typeof chunk === 'string' ? chunk : dec.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  if (buf) take(buf);
+  const message = { role: 'assistant', content: content || null };
+  if (reasoning) message.reasoning_content = reasoning;
+  const tool = calls.filter(Boolean);
+  if (tool.length) message.tool_calls = tool;
+  return { ...(error ? { error } : {}), choices: [{ index: 0, finish_reason: finish, message }], usage: usage || {}, model, provider };
+}
+
+function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null, prices = null, maxTokens = null, reasoningPassback = 'auto', reasoningEffort = null, stream = false, fetchImpl = globalThis.fetch, maxRetries = 4, maxInFlightWaits = 12, maxWaitMs = 2 * 60 * 60 * 1000, timeoutMs = 20 * 60 * 1000, maxTimeouts = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const p = PROVIDERS[provider];
   if (!p) throw new UnsupportedError(`unknown provider ${provider}`);
   const base = (baseUrl || p.baseUrl || '').replace(/\/$/, '');
@@ -248,6 +302,7 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
     while (true) {
       let res;
       let text;
+      let streamed = null;
       try {
         res = await fetchImpl(`${base}${path}`, {
           method: 'POST',
@@ -255,7 +310,9 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(timeoutMs),
         });
-        text = await res.text();
+        // A61/A69: a streamed reply is read as it comes; an error status is read as text either way.
+        if (res.ok && body && body.stream && res.body) streamed = await readStream(res.body);
+        else text = await res.text();
       } catch (err) {
         // No reply within timeoutMs. A slow model filling a large max_tokens hits this
         // the same way on every retry (A54: about 35 tokens/s, so 32000 tokens take over
@@ -272,6 +329,13 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
         // Connection reset, DNS: transient.
         if (await transient(0, `network: ${err && (err.cause && err.cause.code || err.message)}`)) continue;
         throw new ApiError(null, `network error: ${err.cause && err.cause.code || err.message}`);
+      }
+      if (res.ok && streamed) {
+        const sc = (streamed.choices || [])[0] || {};
+        // The server may end a stream itself ("abort", seen on the free tier at capacity): try again.
+        if ((sc.finish_reason === 'abort' || streamed.error) && (await transient(0, `stream ended by the server: ${sc.finish_reason || JSON.stringify(streamed.error).slice(0, 120)}`))) continue;
+        if (streamed.error) throw new ApiError(res.status, `stream error: ${JSON.stringify(streamed.error).slice(0, 200)}`);
+        return streamed;
       }
       if (res.ok) {
         let json;
@@ -316,7 +380,7 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
       return ((usage.input_tokens || 0) * prices.input + (usage.cache_read_input_tokens || 0) * read + (usage.output_tokens || 0) * prices.output) / 1e6;
     },
     async send({ system, messages, tools, effort = null }) {
-      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...((effort || reasoningEffort) ? { reasoning_effort: effort || reasoningEffort } : {}) });
+      const body = () => ({ model, messages: toChat(system, messages, passback), tools, max_tokens: outLimit, stream: false, ...p.extraBody, ...((effort || reasoningEffort) ? { reasoning_effort: effort || reasoningEffort } : {}), ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}) });
       const tally = (r) => {
         // Which upstream served each response (a router may spread one run over several).
         if (r.served_by) state.servedBy[r.served_by] = (state.servedBy[r.served_by] || 0) + 1;
@@ -355,4 +419,4 @@ function create({ model, provider = 'deepseek', baseUrl = null, apiKeyEnv = null
   };
 }
 
-module.exports = { create, toChat, fromChat, splitThink, textToolCalls, TOOLS, PROVIDERS, ApiError };
+module.exports = { readStream, create, toChat, fromChat, splitThink, textToolCalls, TOOLS, PROVIDERS, ApiError };
