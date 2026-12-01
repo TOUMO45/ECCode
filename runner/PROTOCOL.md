@@ -1543,3 +1543,12 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
   start of the body, or the network error) to stderr, and every request timeout writes "timeout k of 3".
   Both land in the run's `.err` file, so a quiet run can be read instead of guessed at.
 - *Resume.* ds1 is stopped and resumed from its checkpoint with this code; A65's reading is unchanged.
+
+**A68, continued (1 Dec 01:50 UTC).** (1) The new log showed ds1's wait: `502` with the gateway's HTML
+error page. A gateway time limit on long non-streamed replies was tested and ruled out: a DeepSeek reply
+of 11,108 tokens came back whole after 117 s. The 502s are intermittent gateway errors. (2) Track A's
+seed 1 made no progress for 2 h 16 min in its plan step (spec and design done) while seed 2 went on; the
+old code could not say why. It was stopped and resumed from its checkpoint with the current code
+(commit 710e17d). The changes since its start touch only JSON checks, plan-time checks, the design
+check's failure path and logging, none of which Track A's loop (`--gates smoke`) uses, so A60's reading
+is unchanged. Its waits are now logged.
