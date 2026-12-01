@@ -1637,3 +1637,23 @@ earlier ones: building without the model's thinking costs too much quality on GL
 the default effort without the extras, scored 78). The end checks ran on the finished product: 10 of
 12 failed, one fix step could not mend them, and the build report says so ("still failing"); the
 product was not called done. Plan-time checks took 0.16M for twelve slices.
+
+### A73. Can independent checks pick the best build? Not GLM's (1 Dec 07:45 UTC, no model tokens)
+
+- *Question.* In tier A cost and time are free, so several builds could be made and the best kept, if
+  something other than the hidden tests can tell the best. The builders' own checks cannot: they passed
+  on every product (A71, A72). Probe b2 wrote twelve checks (52 flows) from the plan alone.
+- *Done* (`scripts/cross-check.js`, no model): b2's checks, each with a fresh database, run on four
+  finished products (their final commits, packages installed).
+
+| Product | Flows passed (of 52) | Hidden tests, fair (of 91) |
+|---|---|---|
+| b2 | 28 (54%) | 65 |
+| a1-s1 | 27 (52%) | 81 |
+| ds1 | 22 (42%) | 83 |
+| a1-s2 | 21 (40%) | 86 |
+
+- *Reading.* The order is the reverse of the hidden tests'. Every product fails most flows of S8-S12:
+  those checks are wrong, not the products. The checks pass best on the product built from the same
+  plan as they were (b2), whose guesses they share. With GLM writing them, neither builder checks nor
+  plan-time checks measure quality here; "make several, keep the best" needs a better judge than this.
