@@ -912,3 +912,28 @@ test('Track B: --gates none --final-check plan, checks written at plan time, hid
   assert.match(tr, /written from the plan alone, before any code, and the builders did not see them/);
   assert.doesNotMatch(tr, /"step":"slice-S1"[^\n]*Browser checks\./);
 });
+
+test('A66 a complete design whose only fault is unmapped criteria is accepted; a design missing a section still stops the item', async () => {
+  const run = async (design) => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-a66-')));
+    const dir = path.join(root, '.eccode/plan');
+    const events = [];
+    const labels = [];
+    const p = await pipeline.runPipeline({ root, brief: 'b', maxFixes: 1, log: (e) => events.push(e), runStep: async ({ label }) => {
+      labels.push(label);
+      fs.mkdirSync(dir, { recursive: true });
+      if (label === 'spec') fs.writeFileSync(path.join(dir, 'spec.md'), SPEC);
+      if (/^design/.test(label)) fs.writeFileSync(path.join(dir, 'design.md'), design);
+      if (label === 'plan') fs.writeFileSync(path.join(dir, 'plan.json'), PLAN);
+      return { stop: 'done' };
+    } });
+    return { p, labels, events };
+  };
+  const unmapped = DESIGN.replace('- calc.sub: difference (AC2)', '- calc.sub: difference');
+  const a = await run(unmapped);
+  assert.notStrictEqual(a.p.stop, 'plan_failed');
+  assert.deepStrictEqual(a.labels.slice(0, 4), ['spec', 'design', 'design-fix1', 'plan']);
+  assert.ok(a.events.some((e) => e.type === 'plan_check' && e.step === 'design' && e.accepted));
+  const b = await run(unmapped.replace('## Files', '## Other'));
+  assert.strictEqual(b.p.stop, 'plan_failed');
+});

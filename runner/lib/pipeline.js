@@ -556,7 +556,16 @@ async function runPipeline({ root, brief, runStep, makeSliceGate, log = () => {}
   const ac = criteriaOf(read('spec.md'));
   s = await planOnce('design', DESIGN_TASK, () => checkDesign(read('design.md'), ac));
   if (fatal(s)) return out({ stop: s.stop, reason: s.reason });
-  if (!s.ok) return out({ stop: 'plan_failed', reason: s.reason });
+  if (!s.ok) {
+    // A design with every section, whose only fault is criteria not named under "Routes and pages"
+    // (a schema, a style rule), is good enough to build from: the plan step gives every criterion a
+    // slice anyway. Stopping here left a whole build for a person to restart (A66, MiniMax mm1).
+    const left = checkDesign(read('design.md'), ac);
+    if (!left.length || !left.every((p) => /^these criteria are not served/.test(p))) return out({ stop: 'plan_failed', reason: s.reason });
+    log({ type: 'plan_check', step: 'design', problems: left, accepted: true });
+    state.planDone.push('design');
+    save();
+  }
   let plan = null;
   const need = Math.ceil(ac.length / MAX_CRITERIA_PER_SLICE);
   s = await planOnce('plan', `${planTask(ac.length)}\nThe spec has ${ac.length} criteria, so the plan needs at least ${need} slices.`, () => {

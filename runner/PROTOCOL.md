@@ -1511,3 +1511,14 @@ whole build and scored 78 (85.7%), just under tier B. Tier B also needs "tested 
   model's own capacity), final verification. If a model reaches tier A or B more cheaply or faster than
   GLM, it is reported as an option for the user to decide on: the goal names GLM. One seed each: a
   direction, not a result. Budget about 4-6M each.
+
+### A66. MiniMax probe mm1 stopped at the design check; a complete design is now accepted with a warning (1 Dec)
+
+- *Seen.* mm1 (A65) ended after 333 s with `plan_failed`. MiniMax wrote 85+ fine-grained criteria
+  (schema, style rules, file locations), then a design that left 5-16 of them out of "Routes and pages"
+  three times. A whole build stopped at planning: a person would have had to restart it (goal H).
+- *Fix* (tests: runner 162 pass). A design that has every section and whose only fault is criteria
+  not named under "Routes and pages" is accepted after its fix rounds, and logged (`accepted: true`);
+  the plan step gives every criterion a slice anyway. A design missing a section still stops the item.
+  GLM's designs never reached this path (their checks pass), so Track A is not affected.
+- *Resume.* mm1 resumes from its checkpoint (spec kept) with the fixed code. A65's reading is unchanged.
