@@ -1664,3 +1664,26 @@ At 11:30 UTC probe b1 (A63, full thinking) was at slice S10 of 12 after 5.5 h, h
 refusals; its time limit (3 h) is missed whatever its score. The report was written then, with b1's
 quality to be added when it ends. `--temperature` (commit 6804aa5) is built and tested and has not
 been run; it is the proposed next experiment, with a rule still to be written.
+
+### A75. Probe b1: 87 of 91 with the cheap loop; a second seed to test tier A (written before it runs)
+
+*b1's result (A63, one seed).* `--gates none --final-check plan --plan-check-effort low
+--senior-defaults on --stream on`: fair **87 of 91 (95.6%)**, 5.27M tokens, 357 turns (15K a turn),
+7.9 h of which 598 GLM capacity refusals took most (the model's replies and waits: 7.77 h). Failing:
+task-16 "Place Order hidden when no item in cart", task-17 both (brief/test disagreement and stock),
+task-19 #5 "Comment Form Should Not Be Visible After Commenting", task-6 (known defect). By A63's rule 1 it
+does not pass tier B (5.27M > 3.5M); its quality is tier A's. Its end checks still reported 9 of 12
+failing after the fix step: a false alarm, as A73 predicted (GLM's plan-time checks are wrong more than
+the products). It is the best and the cheapest of this session's full-thinking builds (Track A: 86 at
+7.36M and 81 at 6.15M), on one seed.
+
+*Next run.* One more seed of exactly b1's loop and code (frozen copy ECCode-st, commit 5a06631),
+label `b1-s2`, alone on GLM (one session; GLM's cap is two).
+
+*Rule.*
+1. Tier A shown for this loop on this project: b1-s2 at 87 of 91 or more (both seeds at 87+, as A60).
+2. Otherwise not shown; the entry names b1-s2's failing tests and compares them with b1's.
+- Reported: fair, failing tests, tokens, turns, hours and capacity refusals, the end checks.
+- *Limits.* Two seeds; GLM's spread is about 5 tests (A72), so one test either way decides. The senior
+  defaults were written after seeing g1's misses (A60's limit); a second project is still needed.
+- *Budget.* About 5.3M of the 23.2M left before the stop line.
