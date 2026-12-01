@@ -1572,3 +1572,10 @@ is unchanged. Its waits are now logged.
   checkpoints with `--stream on`. The transport does not change what the model is asked or writes, so
   A60's and A65's readings are unchanged; seed 2, which is moving, keeps the old transport. Every later
   run uses `--stream on`.
+
+**A70 (1 Dec 02:20 UTC): the container restarted.** Every process stopped; every file stayed (code and
+commits, workspaces with their checkpoints, transcripts, the ledger, bubblewrap). The three builds were
+resumed from their checkpoints with commit 5a06631 and `--stream on` (preflight passed): a1-s1 at slice
+S2 (S1 kept), a1-s2 at slice S8 (S1-S7 kept), ds1 at its plan step. A restart is not a human touch of
+the build (no answer, no fix), but the resume was done by hand here; the full-build script only resumes
+within one process. Tokens so far in ledger 4: 30M of the 85M stop line.
