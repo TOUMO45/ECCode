@@ -18,7 +18,7 @@ Read first:
 ## Where we are
 
 - The code is on branch `plugin/lean`, sent as a bundle. Nothing is pushed to GitHub.
-- Neither tier is reached. This session's builds scored:
+- Neither tier is reached as a repeatable result. b1's loop (87 and 81, mean 4.78M) is the best default. This session's builds scored:
   - 86 and 81 (Track A);
   - 83 (DeepSeek);
   - 65 (the cheap loop at low effort).

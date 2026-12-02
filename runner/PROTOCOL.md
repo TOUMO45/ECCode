@@ -1693,3 +1693,28 @@ label `b1-s2`, alone on GLM (one session; GLM's cap is two).
 30 minutes and no build process was left. b1-s2 was resumed from its checkpoint with the same frozen code
 and options (A75's rule unchanged). A restart is the one cause of lost time with no fix in the runner:
 nothing restarts a build after the container does.
+
+#### A77 result: b1-s2, tier A not shown for the cheap loop either
+
+| Seed | Fair (of 91) | % | Tokens | Turns | End checks |
+|---|---|---|---|---|---|
+| b1 | 87 | 95.6% | 5.27M | 357 | 9 of 12 still failing (false alarm, A73) |
+| b1-s2 | 81 | 89.0% | 4.28M | 296 | 10 of 12 still failing |
+
+- *Rule of A75:* b1-s2 is under 87: tier A not shown (point 2). b1-s2's failures: task-15 all four cart tests
+  (add, persistence, delete, quantities), task-16 place order, task-17 all three (pay order, coin, stock),
+  task-19 #5, task-8 failed-login message, task-6. The cart did not work, and the order and payment tests
+  that need it failed with it. b1 passed the cart and failed none of task-15; its misses were task-16
+  (hidden Place Order button), task-17 two, task-19 #5.
+- *Both full-thinking loops, side by side* (two seeds each, same brief and grader):
+
+| Loop | Fair | Mean | Tokens (mean) |
+|---|---|---|---|
+| Track A: g1's loop + senior defaults + final verification | 86, 81 | 83.5 | 6.76M |
+| b1: cheap loop + senior defaults + end checks | 87, 81 | 84.0 | 4.78M |
+
+  The same quality at 29% fewer tokens: b1's loop is the better default. Each loop reached tier A
+  quality in one seed out of two; both have the same 81 floor. GLM's spread between runs (5-6 tests) is
+  the obstacle to tier A, not the loop.
+- The end checks' fix step ran out of calls (budget_calls) and the report says so. 487 provider waits,
+  and a container restart during the run (A76 and once more at 02:04).
