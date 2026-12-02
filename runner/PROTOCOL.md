@@ -1687,3 +1687,9 @@ label `b1-s2`, alone on GLM (one session; GLM's cap is two).
 - *Limits.* Two seeds; GLM's spread is about 5 tests (A72), so one test either way decides. The senior
   defaults were written after seeing g1's misses (A60's limit); a second project is still needed.
 - *Budget.* About 5.3M of the 23.2M left before the stop line.
+
+**A76 (2 Dec 00:25 UTC): the container restarted again during b1-s2.** The run made no progress after
+13:53 UTC on 1 Dec (spec step done, design step running); at 00:20 on 2 Dec the container had been up
+30 minutes and no build process was left. b1-s2 was resumed from its checkpoint with the same frozen code
+and options (A75's rule unchanged). A restart is the one cause of lost time with no fix in the runner:
+nothing restarts a build after the container does.
