@@ -1845,3 +1845,23 @@ to take another suite).
   91); a pass shows the setup carries to a different kind of project, not to every project.
 - *Budget.* About 81.5M of the key's 100M are spent. These runs cross the 85M safety line that the runs used
   so far; they stop at 97M (`HARNESS_STOP_FRACTION=0.97`), inside the 100M the user granted.
+
+#### A82 result: the second project (pantry-brief, 18 hidden tests)
+
+| Seed | Tests | % | Tokens | Turns | Hours | Notes |
+|---|---|---|---|---|---|---|
+| p1-s1 | 17 of 18 | 94.4% | 7.08M | 437 | 2.8 | fails "c3: migrations are append-only" (it edited an applied migration); slice S3 ended on its call budget |
+| p1-s2 | **18 of 18** | **100%** | 5.10M | 323 | 2.2 | every test |
+
+- Both graded twice, one at a time: the same result each time.
+- *Rule of A82:* not general at tier A (point 1 needs 18 of 18 in both; p1-s1 missed one test). **General at
+  tier B's quality** (point 2: both at 16 or more). The senior defaults carried over where they apply (an
+  all-or-nothing cook in one transaction, no total below zero, server-side input checks) and were left out
+  where they do not ("there are no users or roles").
+- The end checks reported all 9 failing in p1-s2, a product that passes every hidden test: on this project
+  too they are a false alarm.
+- *Cost.* 5.1-7.1M tokens, more than the shop's 3.8-4.5M although the project is smaller: over tier B's
+  3.5M. Time 2.2-2.8 h, under 3 h.
+- *Contrast run (A82's optional item), settings fixed now:* the plain model on the same brief, `--config
+  free --stream on`, the server's default temperature, label `p0-free`, one build. Budget: 3.3M left before
+  the 97M stop.
