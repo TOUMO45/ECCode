@@ -1765,3 +1765,21 @@ temperature option, a report script and documents).
   own label; the cart component, built by another slice, never refreshed. task-16 (Place Order shown with
   an empty cart), task-18 (Refund shown on a failed order) and task-19 #5 (comment form shown after
   commenting) are the same kind: the page does not follow the data's current state.
+
+### A80. Temperature 0 with the state-following senior default: two builds (written before they run, user approved)
+
+*Change from A78's runs:* only the new senior default (commit eb1d825): "the page follows the data's
+current state: after an action changes data, every part of the page that shows it updates at once, even
+when another part of the code draws it; a control is shown only while its action is valid".
+
+*Run.* `--gates none --final-check plan --plan-check-effort low --senior-defaults on --stream on
+--temperature 0`, two seeds (`t1-s1`, `t1-s2`) at the same time, `full-build.sh`, frozen copy of eb1d825.
+
+*Rule* (against A78's t0 runs: 80 and 79; and b1's loop at the default: 87 and 81).
+1. Tier A shown: both seeds at 87 or more.
+2. Tier B shown: both seeds at 80-86, each at most 3.5M tokens and 3 h, no human touch.
+3. Kept as the default loop: mean at least 84 and the seeds within 3 tests of each other.
+4. Otherwise not kept; the entry says whether the cart (task-15) and the state tests (16, 18, 19 #5) now pass.
+- *Limits, said now.* The default was written after reading this project's hidden-test failures (A79), so a
+  gain here is expected and is not proof it is general; only a second project can show that. Two seeds.
+  Budget: about 7.5M of the 11.8M left.
