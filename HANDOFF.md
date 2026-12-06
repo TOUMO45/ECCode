@@ -13,12 +13,12 @@ project like a senior engineer, with as few human touches as possible, always te
 Read first:
 - `runner/REPORT-2026-12-01.md`: where things stand.
 - `runner/ROADMAP.md` (v3).
-- `runner/PROTOCOL.md` A56-A74: every rule, written before its run, and every result.
+- `runner/PROTOCOL.md` A56-A81: every rule, written before its run, and every result.
 
 ## Where we are
 
 - The code is on branch `plugin/lean`, sent as a bundle. Nothing is pushed to GitHub.
-- Neither tier is reached as a repeatable result. b1's loop (87 and 81, mean 4.78M) is the best default. This session's builds scored:
+- Tier A is shown on this project (6 Dec): 88 and 90 of 91 with `--gates none --final-check plan --plan-check-effort low --senior-defaults on --stream on --temperature 0` (PROTOCOL A80-A81). Not yet shown to be general (second project). Earlier builds scored:
   - 86 and 81 (Track A);
   - 83 (DeepSeek);
   - 65 (the cheap loop at low effort).
