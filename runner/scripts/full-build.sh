@@ -45,6 +45,6 @@ git -C "$WS" add -A >/dev/null 2>&1
 git -C "$WS" -c user.email=eccode@local -c user.name=eccode commit -q --allow-empty -m "harness final: wb-express-brief20" >/dev/null 2>&1
 node "$R/scripts/regrade.js" "$WS" "$SU" --out "$R/results/full-$L.grade.jsonl" > "$R/results/full-$L.grade.txt" 2>&1
 raw=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/92' | tr -d '(' | cut -d/ -f1)
-t6=$(grep -c "FAIL task-6:" "$R/results/full-$L.grade.txt")
+t6=$(grep -c "FAIL task-6: Check Product Detail Page" "$R/results/full-$L.grade.txt")   # only the known-defect test, not all of task-6 (A81)
 [ -n "$raw" ] && fair=$(( raw - (1 - t6) )) || fair="?"   # the 91 fair tests: all but task-6, the known-defect test (A44)
 echo "FULL-END $L stop=$stop seconds=$secs raw=${raw:-?}/92 fair=$fair/91 $(head -1 "$R/results/full-$L.grade.txt")"
