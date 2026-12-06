@@ -1783,3 +1783,10 @@ when another part of the code draws it; a control is shown only while its action
 - *Limits, said now.* The default was written after reading this project's hidden-test failures (A79), so a
   gain here is expected and is not proof it is general; only a second project can show that. Two seeds.
   Budget: about 7.5M of the 11.8M left.
+
+**A80, launch note (6 Dec).** The first launch ran without the session's isolation list: the preflight
+reported the budget under its 15M warning line, which skipped the line that sets the list, so the builds
+started with full-build.sh's default list, which does not hide the main repository (and its hidden
+tests). Both were stopped in their spec step after about two minutes (their transcripts, kept as
+`*.aborted`, show only reads of the workspace), deleted, and started again with the full list, checked
+in each process's environment. Only the second launch counts.
