@@ -1718,3 +1718,29 @@ nothing restarts a build after the container does.
   the obstacle to tier A, not the loop.
 - The end checks' fix step ran out of calls (budget_calls) and the report says so. 487 provider waits,
   and a container restart during the run (A76 and once more at 02:04).
+
+### A78. Temperature 0 on b1's loop: can it narrow GLM's spread between runs? (written before it runs, 6 Dec)
+
+*Why.* Each full-thinking loop reached 87 in one seed and 81 in the other (A72, A77): GLM's spread of 5-6
+tests, not the loop, stands between it and tier A. The runner has sent no temperature so far (the
+server's default).
+
+*Measured first (by hand, GLM, short answers at low effort).* The server caches identical requests (two
+identical default requests returned one answer), so each prompt carried a random tag. Word overlap between
+two answers to the same prompt: default 64% and 63%; temperature 0.2 74% and 61%; temperature 0 88% (one
+pair, without the tag, which the cache did not serve because the temperature was set). Temperature 0 is
+the most repeatable; it is not fully deterministic.
+
+*Run.* b1's loop unchanged plus `--temperature 0`: `--gates none --final-check plan --plan-check-effort low
+--senior-defaults on --stream on --temperature 0`, two seeds (`t0-s1`, `t0-s2`) at the same time (GLM's
+cap is two), `full-build.sh`, from a frozen copy of commit below (the same code as b1's run apart from the
+temperature option, a report script and documents).
+
+*Rule* (against b1's loop at the default: 87 and 81, mean 84, spread 6, mean 4.78M tokens).
+1. Tier A shown: both seeds at 87 or more.
+2. Kept as the default: mean at least 84 and the two seeds within 3 tests of each other.
+3. Otherwise not kept; the entry gives both seeds' failing tests.
+- Reported: fair, failing tests, tokens, turns, cut-off replies (a sign of repetition loops at
+  temperature 0), hours and capacity refusals.
+- *Limits.* Two seeds cannot prove a smaller spread; a 3-test gap can happen by chance at any temperature.
+  A pass of point 2 is a direction, to be confirmed with more seeds. Budget: about 10M of the 18M left.
