@@ -1817,3 +1817,31 @@ in each process's environment. Only the second launch counts.
   is real here and is not yet proof that it is general. A second project is the test of that. GLM had
   capacity today (25-42 waits against hundreds before). Temperature 0 is not deterministic on this server.
 - *Budget.* Ledger 4: 81.5M used; 3.5M left before the 85M stop line.
+
+### A82. The second project: is the tier-A setup general? (written before the runs, 6 Dec)
+
+*Project.* `runner/suites/pantry-brief`: the three work items of `bench/suites/pantry` (a mealie-pantry HTTP
+service: pantry amounts by unit kind against a paginated upstream, cookable recipes, cooking; a shopping list
+by food label and a tag filter; expiry lots through a new append-only migration) joined into one brief, as
+wb-express-brief20 joins Web-Bench's tasks. Graded by all 18 of the suite's acceptance tests (9 + 4 + 5),
+whose expectations follow the brief's own rules. Checked first with no model: the suite's reference
+implementation passes 18 of 18 through the grader; an empty service passes none. Nothing in the setup was
+written for this project: no part of it was tuned on pantry, and its hidden tests were not read.
+
+*Setup, unchanged from A80/A81.* `--gates none --final-check plan --plan-check-effort low --senior-defaults on
+--stream on --temperature 0`, two seeds (`p1-s1`, `p1-s2`) at the same time, `full-build.sh` with
+`FULL_SUITE=pantry-brief`, frozen copy of the commit below (the pipeline is A80's; only full-build.sh learnt
+to take another suite).
+
+*Rule.*
+1. General at tier A: both seeds at 95% or more, which on 18 tests means 18 of 18.
+2. General at tier B quality: both seeds at 16 of 18 or more (87% or more).
+3. Otherwise not shown on this project; the entry gives the failing tests.
+- Reported: tests, tokens, turns, hours, the end checks, and whether the shop's senior defaults appear in the
+  spec where the brief is silent.
+- If the budget allows after the two seeds: one build of the plain model (`--config free`) on the same brief,
+  as a contrast, with no rule of its own.
+- *Limits.* One more project, two seeds. Pantry is an API service, smaller than the shop (18 tests against
+  91); a pass shows the setup carries to a different kind of project, not to every project.
+- *Budget.* About 81.5M of the key's 100M are spent. These runs cross the 85M safety line that the runs used
+  so far; they stop at 97M (`HARNESS_STOP_FRACTION=0.97`), inside the 100M the user granted.

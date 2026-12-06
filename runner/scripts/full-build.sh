@@ -1,5 +1,5 @@
 #!/bin/bash
-# One whole build of wb-express-brief20 from its fixture, as g1 was built, with no person needed
+# One whole build of a suite (FULL_SUITE, default wb-express-brief20) from its fixture, as g1 was built, with no person needed
 # (ROADMAP v3): the workspace from the fixture and the brief, the harness, automatic resume from the
 # checkpoint after a fatal stop (at most 3 times), then the hidden tests.
 #   full-build.sh <label> [harness options...]       e.g. full-build.sh a1-s1 --gates smoke
@@ -7,15 +7,16 @@
 set -u
 L=${1:?label}; shift
 R=$(cd "$(dirname "$0")/.." && pwd)
-SU=$R/suites/wb-express-brief20
+SUITE=${FULL_SUITE:-wb-express-brief20}
+SU=$R/suites/$SUITE
 WS=/tmp/rb/full-$L
 [ -d "$R/suites/wb-express-brief20/_toolchain/node_modules" ] || { echo "FULL-END $L no grading toolchain"; exit 1; }
 mkdir -p /tmp/rb
 if [ ! -e "$WS" ]; then
   mkdir -p "$WS" && cp -r "$SU/c01/fixture/." "$WS/"
-  git -C "$WS" init -q && git -C "$WS" add -A && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item fixture: wb-express-brief20"
+  git -C "$WS" init -q && git -C "$WS" add -A && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item fixture: $SUITE"
   node -e 'const t=require(process.argv[1]);require("fs").writeFileSync(process.argv[2],t.prompt.endsWith("\n")?t.prompt:t.prompt+"\n")' "$SU/c01/task.json" "$WS/PROMPT.md"
-  git -C "$WS" add PROMPT.md && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item: wb-express-brief20"
+  git -C "$WS" add PROMPT.md && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item: $SUITE"
 fi
 export TMPDIR=/tmp/rb
 export HARNESS_LEDGER=${HARNESS_LEDGER:-/home/user/harness/dahl-ledger-4.jsonl} HARNESS_CEILING_TOKENS=${HARNESS_CEILING_TOKENS:-100000000} HARNESS_STOP_FRACTION=${HARNESS_STOP_FRACTION:-0.85}
@@ -42,9 +43,10 @@ for try in 0 1 2 3; do
 done
 secs=$(( $(date +%s) - start ))
 git -C "$WS" add -A >/dev/null 2>&1
-git -C "$WS" -c user.email=eccode@local -c user.name=eccode commit -q --allow-empty -m "harness final: wb-express-brief20" >/dev/null 2>&1
+git -C "$WS" -c user.email=eccode@local -c user.name=eccode commit -q --allow-empty -m "harness final: $SUITE" >/dev/null 2>&1
 node "$R/scripts/regrade.js" "$WS" "$SU" --out "$R/results/full-$L.grade.jsonl" > "$R/results/full-$L.grade.txt" 2>&1
-raw=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/92' | tr -d '(' | cut -d/ -f1)
+raw=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | tr -d '(' | cut -d/ -f1)
+total=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | cut -d/ -f2 | cut -d' ' -f1)
 t6=$(grep -c "FAIL task-6: Check Product Detail Page" "$R/results/full-$L.grade.txt")   # only the known-defect test, not all of task-6 (A81)
-[ -n "$raw" ] && fair=$(( raw - (1 - t6) )) || fair="?"   # the 91 fair tests: all but task-6, the known-defect test (A44)
-echo "FULL-END $L stop=$stop seconds=$secs raw=${raw:-?}/92 fair=$fair/91 $(head -1 "$R/results/full-$L.grade.txt")"
+if [ "$SUITE" = wb-express-brief20 ]; then [ -n "$raw" ] && fair="$(( raw - (1 - t6) ))/91" || fair="?"; else fair="${raw:-?}/${total:-?}"; fi   # the 91 fair tests: all but task-6, the known-defect test (A44)
+echo "FULL-END $L stop=$stop seconds=$secs raw=${raw:-?}/${total:-?} fair=$fair $(head -1 "$R/results/full-$L.grade.txt")"
