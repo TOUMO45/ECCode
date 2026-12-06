@@ -20,7 +20,11 @@ fi
 export TMPDIR=/tmp/rb
 export HARNESS_LEDGER=${HARNESS_LEDGER:-/home/user/harness/dahl-ledger-4.jsonl} HARNESS_CEILING_TOKENS=${HARNESS_CEILING_TOKENS:-100000000} HARNESS_STOP_FRACTION=${HARNESS_STOP_FRACTION:-0.85}
 export HARNESS_TRANSCRIPT_DIR=${HARNESS_TRANSCRIPT_DIR:-/home/user/harness/transcripts-wbx}
-export HARNESS_EXCLUDE=${HARNESS_EXCLUDE:-$(cd "$R/.." && pwd):/home/user/harness:/root/.claude}
+# Hide every ECCode copy on the machine (each holds the hidden tests), not only this one (A80).
+REPO_PARENT=$(cd "$R/../.." && pwd)
+DEFAULT_EXCLUDE=$(ls -d "$REPO_PARENT"/ECCode* 2>/dev/null | tr '\n' ':')/home/user/harness:/root/.claude:/tmp/rb/xc
+export HARNESS_EXCLUDE=${HARNESS_EXCLUDE:-$DEFAULT_EXCLUDE}
+echo "isolation: $(echo "$HARNESS_EXCLUDE" | tr ':' '\n' | grep -c .) paths hidden from the model" >&2
 export ECCODE_BENCH_PROMPT=$WS/PROMPT.md ECCODE_BENCH_VARIANT=without ECCODE_HEADLESS=1 ECCODE_SHARED_MEMORY=$WS/.eccode/shared-memory
 unset CLAUDECODE
 MODEL=${FULL_MODEL:-zai-org/GLM-5.3-Flash}
