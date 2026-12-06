@@ -52,6 +52,7 @@ const SENIOR_DEFAULTS = [
   '- A payment, order or other change of state is all or nothing, and a second click does not do it twice.',
   '- Users see and change only their own records.',
   '- Every form checks its input on the server and shows the error text in the page.',
+  '- The page follows the data\'s current state: after an action changes data, every part of the page that shows it (a counter, a list, a total) updates at once, without a reload, even when another part of the code draws it; a button, link or form is shown only while its action is valid (none to order an empty cart, to refund a failed order, or to comment twice).',
 ].join('\n');
 
 const SPEC_TASK = (brief, { seniorDefaults = false } = {}) => [

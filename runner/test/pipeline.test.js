@@ -851,6 +851,8 @@ test('ROADMAP v3 senior defaults: only with the option, as general rules written
   assert.match(on, /senior engineer's defaults, and write each one you use under Assumptions/);
   assert.match(on, /shown and allowed only to that role/);
   assert.match(on, /never goes below zero/);
+  assert.match(on, /updates at once, without a reload, even when another part of the code draws it/);
+  assert.match(on, /shown only while its action is valid/);
   assert.ok(on.startsWith(off.replace(/\n$/, '')), 'the rest of the task is unchanged');
 });
 

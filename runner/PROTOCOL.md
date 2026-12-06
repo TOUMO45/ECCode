@@ -1744,3 +1744,24 @@ temperature option, a report script and documents).
   temperature 0), hours and capacity refusals.
 - *Limits.* Two seeds cannot prove a smaller spread; a 3-test gap can happen by chance at any temperature.
   A pass of point 2 is a direction, to be confirmed with more seeds. Budget: about 10M of the 18M left.
+
+#### A79 result: temperature 0 (A78), not kept
+
+| Seed | Fair (of 91) | % | Tokens | Turns | Hours | Cut-offs |
+|---|---|---|---|---|---|---|
+| t0-s1 | 80 | 87.9% | 3.77M | 284 | 2.0 | 2 |
+| t0-s2 | 79 | 86.8% | 3.31M | 248 | 1.6 | 0 |
+
+- *Rule of A78:* mean 79.5 < 84: not kept (point 3). The spread fell to 1 test (b1's loop at the default: 6),
+  and both seeds failed nearly the same tests: task-15 four (cart), task-16 two, task-17 three, task-18
+  "Refund hidden when order Failed", task-19 #5, task-6; t0-s2 also task-13. Temperature 0 made GLM
+  consistent, and consistently wrong in the same places. Specs still differed (62 vs 51 criteria):
+  temperature 0 on this server is not deterministic over a long build.
+- *Cost and time.* 3.31-3.77M tokens and 1.6-2.0 h, the first whole builds of this loop inside or at the
+  edge of tier B's limits (GLM had capacity: 19-20 waits). t0-s1 meets tier B's quality (80) and time, and
+  misses its cost by 8%; t0-s2 meets cost and time and misses quality by one test.
+- *The common failure, traced* (t0-s1's product, its hidden task-15 test run by hand): after "Add to Cart"
+  the cart button still read "🛒 Cart 0". The product page's handler saved the item and changed only its
+  own label; the cart component, built by another slice, never refreshed. task-16 (Place Order shown with
+  an empty cart), task-18 (Refund shown on a failed order) and task-19 #5 (comment form shown after
+  commenting) are the same kind: the page does not follow the data's current state.
