@@ -2085,3 +2085,10 @@ Claude Code compacts; any other refusal of the request is a 400, not retried.
 - A request cut by a container restart may be billed by the provider but is not metered: the ledger
   counts replies.
 - The filter also blocks packages that download from GitHub during install.
+
+*Launch log.* 7 Dec, 18:30 UTC: the user chose 4 builds now (OpenRouter at $0 credit; cap $15). The
+first launch never reached OpenRouter: the router's `fetch` ignored the proxy (Node needs
+`NODE_USE_ENV_PROXY=1`, as harness.js sets) and the host did not resolve. The four builds were stopped
+within 2 minutes, before any request left the machine (no ledger line, no cost). The script now sets it
+for the router and first checks, for free, that the provider's model list answers. The builds start
+again from scratch.

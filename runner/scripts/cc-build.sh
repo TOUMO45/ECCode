@@ -82,7 +82,13 @@ EOF
 
 # The network: the router and the filtering proxy, on sockets the sandbox can reach.
 rm -f "$D/net/router.sock" "$D/net/egress.sock"
-node "$R/lib/ccrouter.js" --config "$D/router.json" >> "$OUT.err" 2>&1 &
+# Node's fetch uses HTTPS_PROXY only with NODE_USE_ENV_PROXY=1 (as harness.js does); without it the router
+# cannot even resolve the provider's host here. Set for these two only: grading and the rest run as before.
+BASE=$(node -e 'const u=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).upstream;console.log(u.baseUrl||(u.provider==="openrouter"?"https://openrouter.ai/api/v1":""))' "$D/router.json")
+# A free check that the provider answers, the same way the router will call it (its model list, no model call).
+reach=$(NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA -e 'fetch(process.argv[1]+"/models",{signal:AbortSignal.timeout(30000)}).then(r=>console.log(r.status)).catch(e=>console.log("error "+(e.cause&&e.cause.code||e.message)))' "$BASE")
+[ "$reach" = 200 ] || { echo "CC-END $L the provider did not answer ($BASE/models: $reach)"; node "$R/scripts/runs.js" end "cc-$L" failed "provider unreachable: $reach"; exit 1; }
+NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA "$R/lib/ccrouter.js" --config "$D/router.json" >> "$OUT.err" 2>&1 &
 ROUTER=$!
 node "$R/lib/egress.js" proxy --upstream "$HTTPS_PROXY" --socket "$D/net/egress.sock" --log "$ELOG" >> "$OUT.err" 2>&1 &
 EGRESS=$!
