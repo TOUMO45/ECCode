@@ -141,6 +141,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security policy --file <cells.json> --actor security-reviewer   Phase 3: role x endpoint x ownership -> allow|deny
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
+  build defaults | check-format | check checks | final-check       the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -450,14 +451,15 @@ function buildCli({ root, sub, arg, flags, print }) {
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   };
   if (sub === 'check') {
-    const which = need(arg, 'spec|design|plan');
+    const which = need(arg, 'spec|design|plan|review|checks');
     const ac = pipeline.criteriaOf(read('spec.md'));
     const problems = which === 'spec' ? pipeline.checkSpec(read('spec.md'))
       : which === 'design' ? pipeline.checkDesign(read('design.md'), ac)
       : which === 'plan' ? pipeline.checkPlan(read('plan.json'), ac).problems
       : which === 'review' ? pipeline.checkReview(read('review.json')).problems
+      : which === 'checks' ? buildCheckChecks(root).problems
       : null;
-    if (!problems) throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review');
+    if (!problems) throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks');
     print(flags, problems.length ? `${which} FAILS its checks:\n- ${problems.join('\n- ')}` : `${which} passes its checks (${ac.length} criteria).`, { which, problems, criteria: ac.length });
     return problems.length ? 2 : 0;
   }
@@ -474,7 +476,92 @@ function buildCli({ root, sub, arg, flags, print }) {
     print(flags, text, { slice, taken, ...r });
     return r.failing.length ? 2 : 0;
   }
-  throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan | eccode build gate --slice <id>');
+  // The weak-model path (/eccode:weak-build, PROTOCOL A80-A83): senior defaults, acceptance checks written
+  // from the plan before any code and kept from the builders, run once on the finished product.
+  if (sub === 'defaults') {
+    const text = [].concat(pipeline.SENIOR_DEFAULTS).join('\n');
+    print(flags, text, { defaults: text });
+    return 0;
+  }
+  if (sub === 'check-format') {
+    const smoke = require('../runner/lib/smoke');
+    const text = [
+      `Write ${PLANNED_DIR}/<slice id>.json, one per slice, as data (no test code):`,
+      '{"start": "<command that starts the app on a fresh database, listening on $PORT, as design.md says>", "flows": [{"name": "...", "criteria": ["AC1"], "steps": [...]}], "skip": {"<criterion id>": "<why no browser or request shows it>"}}',
+      smoke.STEP_GUIDE,
+    ].join('\n');
+    print(flags, text, { format: text });
+    return 0;
+  }
+  if (sub === 'final-check') return buildFinalCheck({ root, flags, print });
+  throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks | gate --slice <id> | defaults | check-format | final-check');
+}
+
+/** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */
+const PLANNED_DIR = '.eccode/planned';
+
+/** eccode build check checks: every slice has a well-formed check that covers its criteria with planned names. */
+function buildCheckChecks(root) {
+  const pipeline = require('../runner/lib/pipeline');
+  const checkrun = require('../runner/lib/checkrun');
+  const smoke = require('../runner/lib/smoke');
+  const read = (f) => { const file = path.join(root, pipeline.PLAN_DIR, f); return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''; };
+  const ac = pipeline.criteriaOf(read('spec.md'));
+  const { plan, problems: planProblems } = pipeline.checkPlan(read('plan.json'), ac);
+  if (!plan) return { problems: [`plan.json must pass its own check first: ${planProblems.join('; ')}`], slices: 0 };
+  const problems = [];
+  for (const slice of plan.slices) {
+    const file = path.join(root, PLANNED_DIR, `${slice.id}.json`);
+    if (!fs.existsSync(file)) { problems.push(`${slice.id}: there is no ${PLANNED_DIR}/${slice.id}.json`); continue; }
+    let spec;
+    try { spec = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { problems.push(`${slice.id}: not valid JSON: ${e.message}`); continue; }
+    const bad = checkrun.validate(spec);
+    if (bad.length) { problems.push(...bad.slice(0, 6).map((b) => `${slice.id}: ${b}`)); continue; }
+    const left = smoke.uncovered(spec, slice.criteria);
+    if (left.length) problems.push(`${slice.id}: ${left.join(', ')} in no flow's "criteria" and not in "skip"`);
+    const inv = smoke.inventedNames(spec, root);
+    if (inv.length) problems.push(`${slice.id}: selector names neither in the code nor in spec.md or design.md: ${inv.join(' ')}`);
+  }
+  return { problems, slices: plan.slices.length };
+}
+
+/**
+ * eccode build final-check: run every acceptance check in .eccode/planned/ against the finished product
+ * (each starts the app with its own "start" command), write .eccode/plan/final-check.json, exit 2 when one
+ * fails, 3 when no browser can be started. The result is advisory: on the two projects measured these
+ * checks, written before any code, gave false alarms (PROTOCOL A73, A81, A82).
+ */
+async function buildFinalCheck({ root, flags, print }) {
+  const { runChecks, checkFiles } = require('../runner/lib/finalrun');
+  const files = checkFiles(path.join(root, PLANNED_DIR));
+  if (!files.length) {
+    print(flags, `No acceptance checks in ${PLANNED_DIR}/: write them first (eccode build check-format, eccode build check checks).`, { checks: 0 });
+    return 2;
+  }
+  let chromium;
+  try {
+    let where;
+    try { where = require.resolve('playwright', { paths: [root, process.cwd()] }); } catch { where = 'playwright'; }
+    chromium = require(where).chromium;
+    const b = await chromium.launch();
+    await b.close();
+  } catch (e) {
+    print(flags, 'The final check needs Playwright and its browser: npm install --save-dev playwright && npx playwright install chromium', { error: 'no browser' });
+    return 3;
+  }
+  const rows = await runChecks(root, files, { chromium });
+  const passed = rows.reduce((n, r) => n + r.passed, 0);
+  const total = rows.reduce((n, r) => n + r.flows, 0);
+  const failing = rows.filter((r) => r.error || r.passed < r.flows);
+  fs.mkdirSync(path.join(root, '.eccode', 'plan'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.eccode', 'plan', 'final-check.json'), `${JSON.stringify({ at: new Date().toISOString(), passed, total, rows }, null, 2)}\n`);
+  const text = [
+    ...rows.map((r) => `${r.id}: ${r.passed}/${r.flows} flows${r.error ? ` (${r.error})` : ''}`),
+    ...failing.flatMap((r) => r.lines.filter((l) => l.startsWith('FAIL')).map((l) => `  ${r.id} ${l}`)),
+    `${passed} of ${total} flows pass. Advisory: these checks were written from the plan before any code; decide each failure by the spec (fix the app, or the check step the spec does not support).`,
+  ].join('\n');
+  print(flags, text, { passed, total, rows });
+  return failing.length ? 2 : 0;
 }
 
 /** eccode standards <extract|show>: the team's observed standards (Phase 3, Part E; report-only). */

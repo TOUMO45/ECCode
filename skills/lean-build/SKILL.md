@@ -23,6 +23,7 @@ Template, exactly:
 - Every requirement in the brief becomes at least one criterion; one observable behaviour per criterion (what a user or API client sees).
 - Copy every name, route, field, selector, text and status code exactly as the brief writes it.
 - Nothing goes to the user as a question: what the brief leaves open becomes an assumption, chosen as a reasonable senior would.
+- Apply the senior defaults (`eccode build defaults`) where the brief is silent: role-only pages, no count below zero, all-or-nothing changes of state, a page that follows the data's current state. Fold each into the criterion it concerns and list it under Assumptions.
 - Check: `eccode build check spec`.
 
 ## 2. Design (`.eccode/plan/design.md`)

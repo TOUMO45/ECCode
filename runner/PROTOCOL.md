@@ -1886,3 +1886,18 @@ to take another suite).
 - *Budget.* The contrast run cost 5.54M (estimated 1.5-2M: the plain loop keeps its whole history, about
   56K tokens a turn). The ledger reached 99.2M of the key's 100M: past the 97M stop line, because the line
   is checked between calls. The key's budget is spent.
+
+### A84. The tier-A setup in the plugin (7 Dec): no model run, no tokens
+
+*What moved.* The steps of A80's setup are now a plugin path, `/eccode:weak-build` (skill `weak-build`):
+the spec with the senior defaults, the checked design and plan, acceptance checks written from the plan by
+a fresh agent per slice, the slices built one at a time with no per-slice gate, then one final run of the
+checks and one fix pass. The CLI gained `eccode build defaults` (prints `SENIOR_DEFAULTS`), `build
+check-format` (the check format and runner semantics), `build check checks` (each slice's
+`.eccode/planned/<id>.json` is well formed, covers the slice's criteria, and uses only planned names), and
+`build final-check` (runs every check with its own start command in a real browser through the new
+`lib/finalrun.js`, writes `.eccode/plan/final-check.json`, exit 2 on a failing flow, 3 with no browser).
+`/eccode:build`'s spec step applies the senior defaults too.
+- *Limits, said now.* Nothing here was measured inside Claude Code: the 88 and 90 of 91 were measured in
+  this harness, which also sets temperature 0 and streaming and hides `.eccode/planned/` from the builders by
+  isolation. The plugin can only ask for those (the skill says so); it cannot enforce them.

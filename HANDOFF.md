@@ -24,7 +24,8 @@ Read first:
   - 65 (the cheap loop at low effort).
 
   See the report. Before this session, g1 reached 87 once.
-- Runner tests: 166 pass. Plugin tests: 1777 pass.
+- The setup is in the plugin as `/eccode:weak-build` (skill `weak-build`; CLI `eccode build defaults|check-format|check checks|final-check`; PROTOCOL A84). Not yet measured inside Claude Code.
+- Runner tests: 166 pass. Plugin tests: 1781 pass.
 
 ## Machine setup for a new session
 
@@ -70,6 +71,6 @@ Read first:
 
 1. The user's decision: a small paid top-up (paid accounts are served first). It is the largest lever
    on time.
-2. `--temperature` (built and tested, never run), to narrow GLM's spread of about 5 tests between runs.
+2. Measure `/eccode:weak-build` inside Claude Code with a weak model behind a router (the harness numbers do not carry over by themselves).
 3. A better judge than GLM-written checks for "tested before done" (A71-A73).
-4. A second project (G4).
+4. A harder second project, one the plain model fails, to show added value beyond the shop (A83).
