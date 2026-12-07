@@ -1865,3 +1865,24 @@ to take another suite).
 - *Contrast run (A82's optional item), settings fixed now:* the plain model on the same brief, `--config
   free --stream on`, the server's default temperature, label `p0-free`, one build. Budget: 3.3M left before
   the 97M stop.
+
+#### A83: the contrast run, and what the second project shows
+
+| Build | Setup | Tests | Tokens | Turns | Time |
+|---|---|---|---|---|---|
+| p1-s1 | ECCode tier-A setup | 17 of 18 | 7.08M | 437 | 2.8 h |
+| p1-s2 | ECCode tier-A setup | 18 of 18 | 5.10M | 323 | 2.2 h |
+| p0-free | plain GLM (`--config free`) | 17 of 18 | 5.54M | 99 | 0.4 h |
+
+(each graded twice; p0-free fails "c1: maxMissing outside 0 to 20 is 400")
+
+- *Reading, said plainly.* The setup carries to a different kind of project (an API service with an upstream
+  and migrations): 17 and 18 of 18, tier B's quality in both, 100% in one. But this project does not separate
+  ECCode from the plain model: plain GLM scored 17 of 18 in 25 minutes. One extra test on average, within
+  the noise of two and one runs, for the same tokens and about six times the time. On the shop, the
+  difference is large (plain GLM 72 and 58 of 91 in A42; this setup 88 and 90). So "general" is shown for
+  "works on another project", not yet for "adds value on another project": that needs a second project hard
+  enough that the plain model fails it, as the shop is.
+- *Budget.* The contrast run cost 5.54M (estimated 1.5-2M: the plain loop keeps its whole history, about
+  56K tokens a turn). The ledger reached 99.2M of the key's 100M: past the 97M stop line, because the line
+  is checked between calls. The key's budget is spent.
