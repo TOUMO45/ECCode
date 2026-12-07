@@ -4,6 +4,8 @@
 # checkpoint after a fatal stop (at most 3 times), then the hidden tests.
 #   full-build.sh <label> [harness options...]       e.g. full-build.sh a1-s1 --gates smoke
 # Writes results/full-<label>.out, .grade.jsonl, .grade.txt; prints FULL-END <label> ... at the end.
+# Registered in runs.js: after a container restart, `runs.js resume` (run by the SessionStart hook) starts it again
+# with the same command, from its workspace and checkpoint (A86). `runs.js stop <label>` stops it for good.
 set -u
 L=${1:?label}; shift
 R=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,6 +14,10 @@ SU=$R/suites/$SUITE
 WS=/tmp/rb/full-$L
 [ -d "$R/suites/wb-express-brief20/_toolchain/node_modules" ] || { echo "FULL-END $L no grading toolchain"; exit 1; }
 mkdir -p /tmp/rb
+# Register the build, so that runs.js resume starts it again after a container restart (A86). Before the
+# exports below: it keeps the settings it was launched with. Refuses a second process on one workspace.
+RESUMES=$(node "$R/scripts/runs.js" start "$L" --pid $$ -- "$R/scripts/full-build.sh" "$L" "$@") || { echo "FULL-END $L not started (see the error above)"; exit 1; }
+[ "${RESUMES:-0}" -gt 0 ] && echo "resumed after a container restart ($RESUMES): from the checkpoint in $WS" >&2
 if [ ! -e "$WS" ]; then
   mkdir -p "$WS" && cp -r "$SU/c01/fixture/." "$WS/"
   git -C "$WS" init -q && git -C "$WS" add -A && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item fixture: $SUITE"
@@ -49,4 +55,6 @@ raw=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | 
 total=$(head -1 "$R/results/full-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | cut -d/ -f2 | cut -d' ' -f1)
 t6=$(grep -c "FAIL task-6: Check Product Detail Page" "$R/results/full-$L.grade.txt")   # only the known-defect test, not all of task-6 (A81)
 if [ "$SUITE" = wb-express-brief20 ]; then [ -n "$raw" ] && fair="$(( raw - (1 - t6) ))/91" || fair="?"; else fair="${raw:-?}/${total:-?}"; fi   # the 91 fair tests: all but task-6, the known-defect test (A44)
-echo "FULL-END $L stop=$stop seconds=$secs raw=${raw:-?}/${total:-?} fair=$fair $(head -1 "$R/results/full-$L.grade.txt")"
+END="FULL-END $L stop=$stop seconds=$secs resumes=${RESUMES:-0} raw=${raw:-?}/${total:-?} fair=$fair $(head -1 "$R/results/full-$L.grade.txt")"
+echo "$END"
+node "$R/scripts/runs.js" end "$L" done "$END"

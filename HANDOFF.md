@@ -25,7 +25,9 @@ Read first:
 
   See the report. Before this session, g1 reached 87 once.
 - The setup is in the plugin as `/eccode:weak-build` (skill `weak-build`; CLI `eccode build defaults|check-format|check checks|check alternatives|final-check`; PROTOCOL A84). It now begins with a study of the alternatives and ends with a comparison (A85). Not yet measured inside Claude Code.
-- Runner tests: 166 pass. Plugin tests: 1781 pass.
+- Builds resume by themselves after a container restart (PROTOCOL A86): `full-build.sh` registers in
+  `runner/scripts/runs.js`, and a SessionStart hook restarts the cut builds from their checkpoints.
+- Runner tests: 169 pass. Plugin tests: 1782 pass.
 
 ## Machine setup for a new session
 
@@ -39,6 +41,13 @@ Read first:
    - `cd runner/suites/wb-express-brief20/_toolchain && npm install`
    - `npm ci` in the root
 5. `bash runner/scripts/preflight.sh` must print `PREFLIGHT OK`.
+6. Auto-resume hook (A86). It lives in local settings, so a new machine needs it again. Put this in
+   `<session project>/.claude/settings.local.json` and add that path to `.git/info/exclude`:
+   ```json
+   {"hooks": {"SessionStart": [{"matcher": "startup|resume", "hooks": [{"type": "command",
+     "command": "node /home/user/ECCode-lean/runner/scripts/runs.js resume --quiet 2>&1 || true",
+     "timeout": 30}]}]}}
+   ```
 
 ## How to run (one command each, no person needed)
 
@@ -50,8 +59,12 @@ Read first:
   `runner/scripts/full-pair.sh <label> <harness options>`
 - Always add `--stream on`. The gateway cuts a non-streamed reply at about 120 s (A69).
 - Run at most two GLM builds at once. The key's parallel cap is about two requests per model (A64).
-- After a container restart, nothing resumes by itself. Run `full-build.sh` again with the same label;
-  it resumes from the checkpoint in `/tmp/rb/full-<label>`.
+- After a container restart, the SessionStart hook resumes each cut build from its checkpoint in
+  `/tmp/rb/full-<label>` (A86). The container comes back only when the session gets an event, so while
+  builds run, arm a scheduled wake into the session (`send_later`, about every hour) and delete it when
+  they end.
+- Registry: `node runner/scripts/runs.js list`. Stop a build for good: `runs.js stop <label>`.
+  Resume one that died without a restart: `runs.js resume --force <label>`.
 - Side report:
   `node runner/scripts/tail-report.js <label> --prefix full-`
 - Rank products by another build's plan-time checks:

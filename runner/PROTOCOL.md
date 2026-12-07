@@ -1928,3 +1928,56 @@ measured setup (A80) had no such step; the report (section 3) named it the one m
 - Without web search, the study is what the model remembers, and the file says so.
 - A rule for the next measured run: compare the study's builds with A81's (88, 90) on the same brief.
   The study is kept only if the hidden tests do not fall.
+
+### A86. Auto-resume after a container restart (7 Dec): no model run, no tokens
+
+*Why.* The report (sections 3 and 9) said nothing resumes a build after a container restart, so a person
+had to run `full-build.sh` again. A restart stops every process and keeps every file (A70), so the
+checkpoint in `/tmp/rb/full-<label>` is still there. Only the restart of the process is missing.
+
+*What changed (the harness and its measured pipeline are unchanged).*
+- **A registry, `runner/scripts/runs.js`, with no model in it.** `full-build.sh` registers itself at the
+  start (`runs.js start`) and marks itself done at the end (`runs.js end`). Each entry keeps the command,
+  the folder, the log, the pid, the boot id and a few settings (suite, model, ledger, ceiling). It never
+  keeps a key: the key stays a network secret.
+- **`runs.js resume`** restarts, from its checkpoint, each build still marked running whose boot id is
+  not the current one, with its own command, settings and log. It writes a line in the log for each
+  resume, and `FULL-END` shows `resumes=<n>`.
+- **Safety.**
+  - A build that died in the same boot (a crash, or a kill) is not resumed; `resume --force <label>`
+    does it.
+  - `runs.js stop <label>` stops a build for good: it is never resumed.
+  - After 8 resumes (`RUNS_MAX_RESUMES`), a build is marked given up.
+  - A lock stops two resumes at once, and a second process on a running label is refused.
+- **The trigger.** A SessionStart hook in the machine's local settings
+  (`/home/user/ECCode/.claude/settings.local.json`, not committed) runs
+  `runs.js resume --quiet` when a session starts or resumes. It returns in about 45 ms and prints only
+  when it resumed something; that line reaches the session as context.
+- **Bringing the container back.** Nothing runs until the session gets an event. While builds run, arm
+  a scheduled wake into the session (`send_later`, about every hour). The wake starts the container,
+  the hook resumes the builds, and the session reports. Delete the wake when the builds end.
+
+*How it was tested.*
+- `runner/test/runs.test.js`, 3 tests:
+  - a cut build is resumed once, with its own command, settings and log, no key, never twice;
+  - a second process is refused;
+  - same-boot builds need `--force`; `stop`, done and given-up builds are left alone;
+  - `--quiet` is silent when there is nothing to do.
+- A real `full-build.sh` run at no cost: the ledger is over its stop line, so the harness stops before
+  any model call. The entry was then set back to running with an old boot id; the hook's command
+  resumed it from its checkpoint, and it ended with status done and `resumes=1`.
+- The hook's command, run as the hook runs it: 42 ms with nothing to do and no output; 46 ms with one
+  cut build, and the resumed build kept running after the hook returned.
+- A real container restart happened during this work (new boot id, uptime 0). Every file survived.
+
+*Limits, said now.*
+- Not seen end to end: a real restart in the middle of a paid build, then the hook firing. That needs
+  budget.
+- Whether a session starts by itself after a restart, with no event, is not known. The scheduled wake
+  is the fallback; without one, the builds resume at the next message.
+- Only `full-build.sh` registers. `bench-pair.sh` is not covered. `full-pair.sh`'s two builds are
+  `full-build.sh` runs, so each is resumed and graded with its own `FULL-END`; but the pair's summary
+  and bundle are not remade after a restart. Do not run `full-pair.sh` again while its builds resume:
+  it would rewrite their logs.
+- The time in `FULL-END` counts only the last attempt.
+- The hook lives in this machine's settings. A new machine needs it added again (HANDOFF, setup).
