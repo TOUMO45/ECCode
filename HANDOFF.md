@@ -13,7 +13,7 @@ project like a senior engineer, with as few human touches as possible, always te
 Read first:
 - `runner/REPORT-2026-12-01.md`: where things stand.
 - `runner/ROADMAP.md` (v3).
-- `runner/PROTOCOL.md` A56-A83: every rule, written before its run, and every result.
+- `runner/PROTOCOL.md` A56-A87: every rule, written before its run, and every result.
 
 ## Where we are
 
@@ -24,10 +24,11 @@ Read first:
   - 65 (the cheap loop at low effort).
 
   See the report. Before this session, g1 reached 87 once.
-- The setup is in the plugin as `/eccode:weak-build` (skill `weak-build`; CLI `eccode build defaults|check-format|check checks|check alternatives|final-check`; PROTOCOL A84). It now begins with a study of the alternatives and ends with a comparison (A85). Not yet measured inside Claude Code.
+- The setup is in the plugin as `/eccode:weak-build` (skill `weak-build-method`, renamed in A87: the old shared name hid the skill in Claude Code; CLI `eccode build defaults|check-format|check checks|check alternatives|final-check`; PROTOCOL A84). It now begins with a study of the alternatives and ends with a comparison (A85).
+- Measuring it inside Claude Code (PROTOCOL A87): `runner/scripts/cc-build.sh <label> weak-build|plain [openrouter|dahl]` runs Claude Code 2.1.337 headless in a sandbox with no network of its own, behind a local router (`runner/lib/ccrouter.js`: Anthropic Messages in, chat completions out, temperature 0, ledger and ceilings) and a filtering proxy (`runner/lib/egress.js`). Checked end to end at zero cost with a scripted model. No paid run yet: it waits for the user's budget decision (OpenRouter has no credit; the dahl key is spent).
 - Builds resume by themselves after a container restart (PROTOCOL A86): `full-build.sh` registers in
   `runner/scripts/runs.js`, and a SessionStart hook restarts the cut builds from their checkpoints.
-- Runner tests: 169 pass. Plugin tests: 1782 pass.
+- Runner tests: 183 pass. Plugin tests: 1782 pass.
 
 ## Machine setup for a new session
 

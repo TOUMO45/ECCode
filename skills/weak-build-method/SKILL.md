@@ -1,5 +1,5 @@
 ---
-name: weak-build
+name: weak-build-method
 description: ECCode's path for building a product from a brief with a weak or free model (GLM, MiniMax, a small open model) as the lead - the setup measured at 88 and 90 of 91 hidden tests on a web shop brief. A study of the alternatives in the product's category, a checked spec written with a senior engineer's defaults and the study, a checked design and plan, acceptance checks written from the plan by an independent agent before any code and kept from the builders, the slices built one at a time in plan order, then one final run of those checks and one fix pass, and a comparison with the alternatives. Used by /eccode:weak-build. For a strong model use lean-build (/eccode:build), which gates every wave.
 ---
 

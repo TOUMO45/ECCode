@@ -1981,3 +1981,107 @@ checkpoint in `/tmp/rb/full-<label>` is still there. Only the restart of the pro
   it would rewrite their logs.
 - The time in `FULL-END` counts only the last attempt.
 - The hook lives in this machine's settings. A new machine needs it added again (HANDOFF, setup).
+
+### A87. `/eccode:weak-build` measured inside Claude Code (written 7 Dec, before any run; the runs wait for the user's budget decision)
+
+*Question.* Do the 88 and 90 of 91 (A80-A81, the harness) carry over when the same weak model runs inside
+Claude Code with the plugin, as a user would run it? And what does the plugin add over plain Claude Code
+with the same model?
+
+*Arms, on the shop (wb-express-brief20, 91 fair hidden tests), two seeds each when the budget allows:*
+- **cc-wb:** Claude Code + the ECCode plugin, prompt `/eccode:weak-build <the brief>`.
+- **cc-plain:** Claude Code alone, prompt `<the brief>`.
+If the budget allows only three builds: two cc-wb and one cc-plain.
+
+*The model.* GLM-5.3-Flash, as in A80. Two ways to reach it, decided by the budget the user gives:
+- OpenRouter, `z-ai/glm-5.3-flash`, restricted to fp8 or bf16 servers (fp4 servers are left out: their
+  quality can differ). Each response's server is logged. This is not the dahl server of A80, so a gap
+  can come from the server as well as from Claude Code; the report says so.
+- dahl (`zai-org/GLM-5.3-Flash`), the server of A80, if its quota is raised.
+Temperature 0 on every request, forced by the router. Reasoning as the server sets it by default, and
+sent back each turn, as in the harness.
+
+*How (code in `runner/lib/ccrouter.js` and `runner/scripts/cc-build.sh`, tested before any run).*
+- A local router turns Claude Code's requests into chat completions. It forces the model and
+  temperature 0, records every response's tokens and cost in a ledger, and refuses any request past the
+  ceilings. It never forwards the caller's headers.
+- Claude Code (version 2.1.337) runs headless (`claude -p`, permissions bypassed) in a sandbox
+  (bubblewrap). It sees only the system's read-only folders, its workspace, its own config folder, and
+  for cc-wb a copy of the plugin without the runner's suites. Every ECCode copy, the harness folder,
+  /root (this session's transcripts) and this session's /tmp are hidden: they hold the hidden tests.
+- Its environment is an allowlist: the path, the proxy and certificate settings, the browser path, and
+  the router's address. No key, token or session variable of this machine.
+- A fresh Claude Code config folder per build: no outer settings, hooks, plugins or memory.
+- The workspace starts from the fixture and the brief, as in full-build.sh. Grading is the same:
+  `regrade.js`, 91 fair tests.
+- A build cut by a container restart resumes its Claude Code session (`--resume`) through runs.js (A86).
+  A build that stops on an error resumes up to 3 times; a budget or payment stop ends it.
+
+*Budget, said now.* Estimated 10-25M tokens per build (Claude Code resends a larger context each turn
+than the harness). On OpenRouter's fp8 servers ($0.08-0.15 per million input tokens, $0.50 per million
+output) that is about $1-4 per build. Ceiling: $15 for the round, and 40M tokens or $5 per build. The
+router stops a build at its ceiling; a stopped build is graded and reported as stopped.
+
+*Decision rule.*
+- cc-wb carries the result over if both seeds reach >= 87 of 91 (tier A).
+- The plugin adds value inside Claude Code if cc-wb's mean is at least 5 tests above cc-plain's.
+  The spread between seeds was 1-2 tests at temperature 0 (A80), so 5 is clear of it.
+- Tokens, time, turns and touches are reported for each build, against tier B (3.5M, 3 h).
+
+*Limits, said now.*
+- Two seeds at most per arm.
+- Claude Code's own steps (its system prompt, its tools, its subagents) are part of what is measured;
+  the plugin can only ask for temperature 0 and for builders not to read the checks (A84). The router
+  enforces temperature 0 here; a user's own setup may not.
+- On OpenRouter, the server is not the one of A80.
+
+#### A87, amended before any paid run (7 Dec): what the zero-cost check found
+
+The setup was checked end to end with the real Claude Code 2.1.337, the router, the sandbox and a
+scripted model server on this machine (no model, no cost; `cc-build.sh <label> <arm> fake=<url>`). It
+found four faults, all fixed before any paid run. The rule above is unchanged; the setup changes as follows.
+
+1. *The private repository was reachable.* This machine's proxy adds GitHub credentials to any request
+   through it: a clean process read the private ECCode repository with `git ls-remote`, and the
+   plugin's `plugin.json` names it. None of the repository's 21 branches on GitHub holds the shop suite
+   or `runner/suites` (all checked), so no earlier result could have been read there. Still, the build
+   now has no network of its own (`bwrap --unshare-net`). It reaches the router and a filtering proxy
+   (`runner/lib/egress.js`) through two Unix sockets. The proxy refuses GitHub, OpenRouter, dahl,
+   Anthropic and claude.ai (with their subdomains), so the build also cannot call a model around the
+   router's ledger. Package registries pass. Checked inside the sandbox: GitHub, OpenRouter, a direct
+   connection and the machine's proxy port all fail; the npm registry answers 200.
+2. *Claude Code's own "system" turns were sent as the model's.* This version sends its "# Environment"
+   section as a `system` message inside the conversation. The router passed it on as an assistant
+   turn. It now joins the system prompt (or, after the first reply, becomes a user turn marked as a
+   system reminder). Claude Code's billing line is dropped.
+3. *The weak-build method could not be read in Claude Code.* The plugin had a command and a skill both
+   named `weak-build`. Claude Code lists only the command, and its Skill tool returned the command's
+   text again (checked). So `/eccode:weak-build` would have run on its 7-step summary, without the
+   method. The skill is renamed `weak-build-method`, the command names it, and
+   `npm run validate` now fails on any command and skill sharing a name. cc-wb measures the plugin
+   with this fix; the harness results (A56-A86) did not go through Claude Code and are unchanged.
+4. *A build cut mid-session would have started over.* The session id was saved only when a try ended.
+   It is now read from the try's own stream. Claude Code also stays in the script's process group, so
+   stopping the build stops the session.
+
+Also added: a context overflow from the provider is returned as Anthropic's "prompt is too long", so
+Claude Code compacts; any other refusal of the request is a 400, not retried.
+
+*Checked at zero cost (scripted model, real Claude Code):*
+- `/eccode:weak-build <brief>` expands, and the model receives the command; the skill
+  `eccode:weak-build-method` is listed and its text reaches the model; `eccode` runs inside the sandbox.
+- Hidden inside the sandbox: /home, every ECCode copy, the harness folder, /root/.claude, /opt/env-runner,
+  this session's /tmp. Visible: the workspace, the CA bundle, the build's own home and plugin copy.
+  Environment: no key, token or session variable of this machine.
+- Chromium launches inside the sandbox.
+- Grading inside the script: a copy of t1-s1's finished product graded 88 of 92 (88 of 91 fair), its
+  recorded score.
+- A build killed mid-request resumed the same session with its history and "Continue the build".
+- A build past its ceiling stopped after one request, with a stop file and no resume.
+
+*Limits added.*
+- No web search: Claude Code's WebSearch runs on Anthropic's servers, which the router replaces. The
+  study can fetch pages (WebFetch, through the filter) and use the model's memory.
+- A request cut by a container restart may be billed by the provider but is not metered: the ledger
+  counts replies.
+- The filter also blocks packages that download from GitHub during install.

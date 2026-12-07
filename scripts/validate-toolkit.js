@@ -54,6 +54,12 @@ for (const s of fs.readdirSync(path.join(ROOT, 'skills'))) {
   if (meta.name && meta.name !== s) errors.push(`skills/${s}: name must equal directory`);
 }
 for (const f of fs.readdirSync(path.join(ROOT, 'commands'))) if (!fm(path.join(ROOT, 'commands', f)).description) errors.push(`commands/${f}: missing description`);
+// A command and a skill with one name: Claude Code lists only the command, and the Skill tool returns the command's
+// text, so the skill can never be read (found in the A87 check with Claude Code 2.1.337).
+for (const f of fs.readdirSync(path.join(ROOT, 'commands'))) {
+  const n = f.replace(/\.md$/, '');
+  if (fs.existsSync(path.join(ROOT, 'skills', n))) errors.push(`commands/${f} and skills/${n}: one name for a command and a skill hides the skill in Claude Code; rename one`);
+}
 
 for (const f of fs.readdirSync(path.join(ROOT, 'schemas'))) {
   try {

@@ -371,6 +371,34 @@ test('A69 a streamed reply is put back together: text, reasoning, tool calls in 
   assert.deepStrictEqual(j.usage, { prompt_tokens: 10, completion_tokens: 5 });
 });
 
+test('A87 a streamed reply keeps OpenRouter reasoning_details: pieces joined by index, other fields kept', async () => {
+  const { readStream } = require('../lib/adapters/openai-compat');
+  const ev = (o) => `data: ${JSON.stringify(o)}\n\n`;
+  const all = [
+    ev({ choices: [{ index: 0, delta: { reasoning: 'A', reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'A', format: 'unknown' }] } }] }),
+    ev({ choices: [{ index: 0, delta: { reasoning: 'B', reasoning_details: [{ type: 'reasoning.text', index: 0, text: 'B', signature: null }] } }] }),
+    ev({ choices: [{ index: 0, delta: { reasoning_details: [{ type: 'reasoning.encrypted', index: 1, data: 'xx' }, { type: 'reasoning.encrypted', index: 1, data: 'yy', id: 'r1' }] } }] }),
+    ev({ choices: [{ index: 0, delta: { content: 'ok', reasoning_details: [null, 'junk'] }, finish_reason: 'stop' }] }),
+    'data: [DONE]\n\n',
+  ].join('');
+  const enc = new TextEncoder();
+  const j = await readStream((async function* () { yield enc.encode(all); })());
+  const m = j.choices[0].message;
+  assert.strictEqual(m.reasoning_content, 'AB');
+  assert.deepStrictEqual(m.reasoning_details, [
+    { type: 'reasoning.text', index: 0, text: 'AB', format: 'unknown' },
+    { type: 'reasoning.encrypted', index: 1, data: 'xxyy', id: 'r1' },
+  ]);
+});
+
+test('A87 a streamed reply with no reasoning_details has none in the message', async () => {
+  const { readStream } = require('../lib/adapters/openai-compat');
+  const enc = new TextEncoder();
+  const all = `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'hi' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`;
+  const j = await readStream((async function* () { yield enc.encode(all); })());
+  assert.strictEqual('reasoning_details' in j.choices[0].message, false);
+});
+
 test('A69 the adapter asks for a stream when told to, and tries again when the server ends a stream with "abort"', async () => {
   const { create } = require('../lib/adapters/openai-compat');
   const enc = new TextEncoder();

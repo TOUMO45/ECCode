@@ -15,7 +15,9 @@ const SYSTEM_DIRS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/etc'
 // Certificate bundles the proxy's TLS needs, named by the usual variables.
 const CA_VARS = ['SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS', 'CURL_CA_BUNDLE', 'PIP_CERT', 'GIT_SSL_CAINFO'];
 // Variables never passed to the agent's shell: credentials and the harness's own state.
-const SECRET_NAME = /(API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY|SESSION)/i;
+// ACCESS_KEY (AWS_ACCESS_KEY_ID) and SEED_KEY (ECCODE_SEED_KEY, a secret ECCode's own code guards) were missed
+// before A87; GIT_CONFIG_KEY_<n> must stay (git fails when GIT_CONFIG_COUNT names a missing key).
+const SECRET_NAME = /(API_?KEY|ACCESS_KEY|SEED_KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|PRIVATE_KEY|SESSION)/i;
 const DROP_PREFIX = /^(ANTHROPIC_|CLAUDE|HARNESS_|ECCODE_BENCH_PROMPT$|GH_|GITHUB_)/;
 
 function bwrapPath() {

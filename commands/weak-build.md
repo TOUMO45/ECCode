@@ -3,7 +3,7 @@ description: Build a product from a brief when the model is weak or free (GLM, M
 argument-hint: <product idea or brief>
 ---
 
-Build this product with the `weak-build` skill, from start to finish, without asking the user anything:
+Build this product with the `weak-build-method` skill, from start to finish, without asking the user anything:
 
 $ARGUMENTS
 
