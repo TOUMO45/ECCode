@@ -2092,3 +2092,20 @@ first launch never reached OpenRouter: the router's `fetch` ignored the proxy (N
 within 2 minutes, before any request left the machine (no ledger line, no cost). The script now sets it
 for the router and first checks, for free, that the provider's model list answers. The builds start
 again from scratch.
+
+*Attempt 1 (7 Dec, 18:32-19:35 UTC): stopped for lack of credit, no result.*
+- OpenRouter served the calls at $0 credit (server Inceptron, once Near AI), but only within a small
+  allowance. It held calls back while others were in flight (402 `in_flight_budget`, retried by the
+  router): the four builds took turns, and one call waited 9 minutes.
+- 18:48: wb-s2 was refused outright (402 "This request's maximum cost exceeds your available credits",
+  reason `weight_exceeded`). The router stopped it as a payment stop.
+- The container was then down until 19:34. The hook resumed all four sessions (A86 worked); wb-s2 met
+  its stop file at once.
+- 19:35: all four stopped on purpose. Each would soon have met the same refusal, leaving half-built
+  products whose grades would mislead. Spent $0.0799 by the router's ledger, $0.0798 by OpenRouter's
+  own counter; 0.83M tokens; 33 replies. Not graded: no build got past its first files.
+- Seen in a real run: both plugin builds opened `eccode:weak-build-method` first, then sent an agent to
+  study the alternatives (WebSearch returned nothing, as expected; WebFetch was used). plain-s1 planned
+  all 20 features in one reasoning step of 24,099 tokens (5.5 minutes).
+- Logs and the ledger: `runner/results/a87-attempt1/`. A87 waits for credit on OpenRouter; the next
+  attempt starts four fresh builds.
