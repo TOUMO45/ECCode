@@ -1901,3 +1901,30 @@ check-format` (the check format and runner semantics), `build check checks` (eac
 - *Limits, said now.* Nothing here was measured inside Claude Code: the 88 and 90 of 91 were measured in
   this harness, which also sets temperature 0 and streaming and hides `.eccode/planned/` from the builders by
   isolation. The plugin can only ask for those (the skill says so); it cannot enforce them.
+
+### A85. The alternatives study in `/eccode:weak-build` (7 Dec): no model run, no tokens
+
+*Why.* The user's goal says the senior developer studies the project's alternatives and competitors. The
+measured setup (A80) had no such step; the report (section 3) named it the one missing part.
+
+*What changed (plugin only; the harness and its measured pipeline are unchanged).*
+- **Step 1, before the spec.** A fresh agent studies the category from the brief alone, with web search if
+  one is available. It writes `.eccode/plan/alternatives.md`:
+  - `## Compared with`: 3 to 6 established products and open-source projects, each linked, or the section
+    marked "(from memory)";
+  - `## Expected behaviours`: what their users take for granted that the brief does not say.
+- **In the spec step**, each expected behaviour ends with where it went: `-> AC<n>` (folded into that
+  criterion and listed under Assumptions), `-> brief`, `-> enhancement` (not built) or `-> non-goal`.
+  The study never changes a name, route, field, text or rule of the brief, and never adds a feature.
+- **Step 7, after the final check.** `## Gaps` and `## Suggested enhancements`, each enhancement with
+  `(effort S|M|L)`, comparing the finished product with the products of the study.
+- **Check by code:** `eccode build check alternatives`, and `--final` for the comparison
+  (`pipeline.checkAlternatives`). `/eccode:build`'s comparison step uses `--final` too.
+
+*Limits, said now.*
+- Not measured. The 88 and 90 of 91 were measured without the study.
+- The study fills only gaps where the brief is silent, so it should not cost a hidden test. But it can
+  add assumptions a grader does not expect: that is the risk to measure.
+- Without web search, the study is what the model remembers, and the file says so.
+- A rule for the next measured run: compare the study's builds with A81's (88, 90) on the same brief.
+  The study is kept only if the hidden tests do not fall.

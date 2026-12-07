@@ -115,3 +115,38 @@ test('build final-check: with no planned checks it says how to write them, exit 
   assert.strictEqual(r.status, 2);
   assert.match(r.stdout, /No acceptance checks/);
 });
+
+// The alternatives study of /eccode:weak-build: before the spec, and the comparison at the end (--final).
+test('build check alternatives: the study needs 3 sourced products and a destination for every expected behaviour; --final needs gaps and sized enhancements', () => {
+  const root = project();
+  const file = path.join(root, '.eccode', 'plan', 'alternatives.md');
+  const check = (...extra) => run(root, 'build', 'check', 'alternatives', ...extra);
+  let r = check();
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stdout, /missing or empty/);
+  fs.writeFileSync(file, '# Alternatives\n## Compared with\n- Calc.exe: the Windows calculator\n- bc: the Unix calculator\n## Expected behaviours\n- a wrong input says why (Calc.exe, bc)\n');
+  r = check();
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stdout, /names 2 product\(s\): at least 3/);
+  assert.match(r.stdout, /has no link/);
+  assert.match(r.stdout, /must end with where it went/);
+  const study = '# Alternatives\n## Compared with (from memory)\n- Calc.exe: the Windows calculator, for everyone\n- bc: the Unix calculator, for scripts\n- Wolfram Alpha: a web answer engine\n## Expected behaviours\n- a wrong input says why instead of returning NaN (all three) -> AC3\n- history of past results (Calc.exe) -> enhancement\n';
+  fs.writeFileSync(file, study);
+  r = check();
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stdout, /AC3 is not a criterion of spec\.md/);
+  fs.writeFileSync(file, study.replace('-> AC3', '-> AC1'));
+  r = check();
+  assert.strictEqual(r.status, 0, r.stdout);
+  r = check('--final');
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stdout, /"## Gaps" is missing/);
+  fs.writeFileSync(file, `${study.replace('-> AC3', '-> AC1')}## Gaps\n- no history of past results\n## Suggested enhancements\n- a history of past results: users reuse them\n`);
+  assert.match(check('--final').stdout, /ends with "\(effort S\)"/);
+  fs.writeFileSync(file, `${study.replace('-> AC3', '-> AC1')}## Gaps\n- no history of past results\n## Suggested enhancements\n- a history of past results: users reuse them (effort S)\n`);
+  r = check('--final');
+  assert.strictEqual(r.status, 0, r.stdout);
+  // lean-build's comparison has no study section: --final accepts it without one
+  fs.writeFileSync(file, '# Alternatives\n## Compared with\n- Calc.exe: the Windows calculator https://example.com/calc\n- bc: the Unix calculator\n- Wolfram Alpha: a web answer engine\n## Gaps\n- no history\n## Suggested enhancements\n- history: reuse (effort M)\n');
+  assert.strictEqual(check('--final').status, 0);
+});

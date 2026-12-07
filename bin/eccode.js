@@ -141,7 +141,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security policy --file <cells.json> --actor security-reviewer   Phase 3: role x endpoint x ownership -> allow|deny
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
-  build defaults | check-format | check checks | final-check       the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
+  build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -451,15 +451,16 @@ function buildCli({ root, sub, arg, flags, print }) {
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   };
   if (sub === 'check') {
-    const which = need(arg, 'spec|design|plan|review|checks');
+    const which = need(arg, 'spec|design|plan|review|checks|alternatives');
     const ac = pipeline.criteriaOf(read('spec.md'));
     const problems = which === 'spec' ? pipeline.checkSpec(read('spec.md'))
       : which === 'design' ? pipeline.checkDesign(read('design.md'), ac)
       : which === 'plan' ? pipeline.checkPlan(read('plan.json'), ac).problems
       : which === 'review' ? pipeline.checkReview(read('review.json')).problems
       : which === 'checks' ? buildCheckChecks(root).problems
+      : which === 'alternatives' ? pipeline.checkAlternatives(read('alternatives.md'), ac, { final: Boolean(flags.final) })
       : null;
-    if (!problems) throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks');
+    if (!problems) throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks|alternatives [--final]');
     print(flags, problems.length ? `${which} FAILS its checks:\n- ${problems.join('\n- ')}` : `${which} passes its checks (${ac.length} criteria).`, { which, problems, criteria: ac.length });
     return problems.length ? 2 : 0;
   }
@@ -494,7 +495,7 @@ function buildCli({ root, sub, arg, flags, print }) {
     return 0;
   }
   if (sub === 'final-check') return buildFinalCheck({ root, flags, print });
-  throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks | gate --slice <id> | defaults | check-format | final-check');
+  throw new EccodeError('USAGE', 'Usage: eccode build check spec|design|plan|review|checks|alternatives [--final] | gate --slice <id> | defaults | check-format | final-check');
 }
 
 /** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */

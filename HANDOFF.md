@@ -24,7 +24,7 @@ Read first:
   - 65 (the cheap loop at low effort).
 
   See the report. Before this session, g1 reached 87 once.
-- The setup is in the plugin as `/eccode:weak-build` (skill `weak-build`; CLI `eccode build defaults|check-format|check checks|final-check`; PROTOCOL A84). Not yet measured inside Claude Code.
+- The setup is in the plugin as `/eccode:weak-build` (skill `weak-build`; CLI `eccode build defaults|check-format|check checks|check alternatives|final-check`; PROTOCOL A84). It now begins with a study of the alternatives and ends with a comparison (A85). Not yet measured inside Claude Code.
 - Runner tests: 166 pass. Plugin tests: 1781 pass.
 
 ## Machine setup for a new session

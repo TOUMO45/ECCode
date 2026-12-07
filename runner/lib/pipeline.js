@@ -417,6 +417,56 @@ function checkReview(text) {
   return { findings: problems.length ? null : findings, problems };
 }
 
+/** Where an expected behaviour of the alternatives study went: folded into a criterion, or not built. */
+const BEHAVIOUR_DESTINATIONS = ['brief', 'assumption', 'enhancement', 'non-goal'];
+
+/**
+ * .eccode/plan/alternatives.md, checked (the weak-build study, and the comparison at the end of either build path).
+ * The study (before the spec): "## Compared with", at least 3 products, each linked or the section marked
+ * "(from memory)"; "## Expected behaviours", each ending "-> AC<n>|brief|assumption|enhancement|non-goal", every
+ * AC<n> a criterion of the spec. With `final`: also "## Gaps" and "## Suggested enhancements", each
+ * enhancement with "(effort S|M|L)"; the expected behaviours are then checked only when present.
+ */
+function checkAlternatives(text, ac, { final = false } = {}) {
+  if (!text.trim()) return ['alternatives.md is missing or empty'];
+  const section = (h) => { const m = new RegExp(`## ${h}[^\\n]*\\n([\\s\\S]*?)(?=\\n## |\\s*$)`).exec(text); return m ? m[1] : null; };
+  const heading = (h) => (new RegExp(`## ${h}[^\\n]*`).exec(text) || [''])[0];
+  const items = (s) => (s || '').split('\n').map((l) => /^\s*[-*]\s+(.+)$/.exec(l)).filter(Boolean).map((m) => m[1].trim());
+  const problems = [];
+  const compared = section('Compared with');
+  if (compared === null) problems.push('the section "## Compared with" is missing');
+  else {
+    const products = items(compared);
+    if (products.length < 3) problems.push(`"## Compared with" names ${products.length} product(s): at least 3 established products or open-source projects in the same category`);
+    const bad = products.filter((p) => !/^[^:]+:\s*\S/.test(p));
+    if (bad.length) problems.push(`in "## Compared with", write each as "- <product>: <what it is and who uses it>": ${bad.slice(0, 3).join(' | ')}`);
+    if (products.length && !/https?:\/\//.test(compared) && !/from memory/i.test(heading('Compared with') + compared)) problems.push('"## Compared with" has no link: put each product\'s link after it, or write "(from memory)" after the heading when you could not search');
+  }
+  const expected = section('Expected behaviours');
+  if (expected === null && !final) problems.push('the section "## Expected behaviours" is missing (what users of those products take for granted that the brief does not say)');
+  if (expected !== null) {
+    const behaviours = items(expected);
+    if (!behaviours.length && !final) problems.push('"## Expected behaviours" lists none: name at least one thing users of those products take for granted');
+    const ids = new Set(ac.map((a) => a.id));
+    for (const b of behaviours) {
+      const m = /(?:->|→)\s*([A-Za-z-]+\d*)\s*\.?\s*$/.exec(b);
+      const dest = m ? m[1] : '';
+      if (/^AC\d+$/.test(dest)) { if (!ids.has(dest)) problems.push(`"${b}": ${dest} is not a criterion of spec.md`); }
+      else if (!BEHAVIOUR_DESTINATIONS.includes(dest.toLowerCase())) problems.push(`"${b}" must end with where it went: "-> AC<n>" (folded into that criterion), "-> brief", "-> assumption", "-> enhancement" (not built) or "-> non-goal"`);
+    }
+  }
+  if (final) {
+    if (section('Gaps') === null || !items(section('Gaps')).length) problems.push('"## Gaps" is missing or empty: what users of those products get that this product does not');
+    const enh = section('Suggested enhancements');
+    if (enh === null || !items(enh).length) problems.push('"## Suggested enhancements" is missing or empty');
+    else {
+      const bad = items(enh).filter((e) => !/\(\s*effort\s*:?\s*[SML]\s*\)/i.test(e));
+      if (bad.length) problems.push(`each suggested enhancement ends with "(effort S)", "(effort M)" or "(effort L)": ${bad.slice(0, 3).join(' | ')}`);
+    }
+  }
+  return problems;
+}
+
 /**
  * A valid plan made by code from the spec alone: the criteria in the spec's
  * order, in slices of at most MAX_CRITERIA_PER_SLICE, the first one the walking
@@ -906,4 +956,4 @@ function report({ spec, ac, plan, slices, verify, findings, alternatives, final 
   ].join('\n');
 }
 
-module.exports = { SENIOR_DEFAULTS, FINAL_FIX_TASK, packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
+module.exports = { SENIOR_DEFAULTS, checkAlternatives, BEHAVIOUR_DESTINATIONS, FINAL_FIX_TASK, packFiles, unionMerge, reviewTask, BIG_FILE, maxSlicesFor, planTask, runPipeline, loadState, stateFile, repoMap, softCallsFor, hardCallsFor, waves, fallbackPlan, criteriaOf, checkSpec, checkDesign, checkPlan, checkReview, report, SPEC_TASK, DESIGN_TASK, PLAN_TASK, SLICE_TASK, VERIFY_TASK, REVIEW_TASK, FIX_TASK, COMPARE_TASK, INTEGRATE_TASK, PLAN_DIR, SYSTEM, BATCH_NOTE, withBatch };
