@@ -1,0 +1,814 @@
+TAP version 13
+# Subtest: bug 1: the exchange fee is 1% rounded half to even (12.50 USD pays 0.12)
+ok 1 - bug 1: the exchange fee is 1% rounded half to even (12.50 USD pays 0.12)
+  ---
+  duration_ms: 271.988007
+  type: 'test'
+  ...
+# Subtest: bug 1: the fee half-to-even rule holds in yen too
+ok 2 - bug 1: the fee half-to-even rule holds in yen too
+  ---
+  duration_ms: 11.206497
+  type: 'test'
+  ...
+# Subtest: bug 2: an exchange needs funds for the amount plus the fee
+ok 3 - bug 2: an exchange needs funds for the amount plus the fee
+  ---
+  duration_ms: 11.945086
+  type: 'test'
+  ...
+# Subtest: bug 2: the overdraft counts toward amount plus fee
+ok 4 - bug 2: the overdraft counts toward amount plus fee
+  ---
+  duration_ms: 10.027354
+  type: 'test'
+  ...
+# Subtest: bug 3: a reused Idempotency-Key with a different body is 409 IDEMPOTENCY_CONFLICT
+ok 5 - bug 3: a reused Idempotency-Key with a different body is 409 IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 6.219057
+  type: 'test'
+  ...
+# Subtest: bug 3: the same body with other key order or spacing is still a replay
+ok 6 - bug 3: the same body with other key order or spacing is still a replay
+  ---
+  duration_ms: 9.799015
+  type: 'test'
+  ...
+# Subtest: bug 4: paging while deposits arrive never repeats or skips a transaction
+ok 7 - bug 4: paging while deposits arrive never repeats or skips a transaction
+  ---
+  duration_ms: 64.352003
+  type: 'test'
+  ...
+# Subtest: bug 4: paging while transfers arrive, with a small page size
+ok 8 - bug 4: paging while transfers arrive, with a small page size
+  ---
+  duration_ms: 37.647543
+  type: 'test'
+  ...
+# Subtest: bug 5: a reversed withdrawal no longer counts toward the daily limit
+ok 9 - bug 5: a reversed withdrawal no longer counts toward the daily limit
+  ---
+  duration_ms: 13.2041
+  type: 'test'
+  ...
+# Subtest: bug 6: an expired hold no longer blocks the money
+ok 10 - bug 6: an expired hold no longer blocks the money
+  ---
+  duration_ms: 9.114891
+  type: 'test'
+  ...
+# Subtest: bug 6: an account whose only hold expired can spend and be closed
+ok 11 - bug 6: an account whose only hold expired can spend and be closed
+  ---
+  duration_ms: 9.315519
+  type: 'test'
+  ...
+# Subtest: bug 7: a statement leaves out a transaction made exactly at its "to" time
+ok 12 - bug 7: a statement leaves out a transaction made exactly at its "to" time
+  ---
+  duration_ms: 6.037652
+  type: 'test'
+  ...
+# Subtest: bug 7: back-to-back statements count each transaction once
+ok 13 - bug 7: back-to-back statements count each transaction once
+  ---
+  duration_ms: 6.8061
+  type: 'test'
+  ...
+# Subtest: bug 8: PATCH dailyWithdrawalLimit null removes the limit
+ok 14 - bug 8: PATCH dailyWithdrawalLimit null removes the limit
+  ---
+  duration_ms: 17.275401
+  type: 'test'
+  ...
+# Subtest: bug 8: PATCH without dailyWithdrawalLimit keeps it
+ok 15 - bug 8: PATCH without dailyWithdrawalLimit keeps it
+  ---
+  duration_ms: 3.248861
+  type: 'test'
+  ...
+# Subtest: bug 9: a frozen account withdrawing more than it has gets 423 ACCOUNT_FROZEN
+ok 16 - bug 9: a frozen account withdrawing more than it has gets 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 5.380918
+  type: 'test'
+  ...
+# Subtest: bug 9: a frozen account over its daily limit gets 423 ACCOUNT_FROZEN
+ok 17 - bug 9: a frozen account over its daily limit gets 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 8.758131
+  type: 'test'
+  ...
+# Subtest: bug 10: a reversal that would overdraw the receiver is 422 and changes nothing
+ok 18 - bug 10: a reversal that would overdraw the receiver is 422 and changes nothing
+  ---
+  duration_ms: 11.690282
+  type: 'test'
+  ...
+# Subtest: bug 10: a reversal may use the receiver's overdraft
+ok 19 - bug 10: a reversal may use the receiver's overdraft
+  ---
+  duration_ms: 13.154168
+  type: 'test'
+  ...
+# Subtest: f1: GET /health returns 200 {"ok": true}
+ok 20 - f1: GET /health returns 200 {"ok": true}
+  ---
+  duration_ms: 225.435388
+  type: 'test'
+  ...
+# Subtest: errors: an unknown route is 404 NOT_FOUND in the error shape
+ok 21 - errors: an unknown route is 404 NOT_FOUND in the error shape
+  ---
+  duration_ms: 3.441279
+  type: 'test'
+  ...
+# Subtest: errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+ok 22 - errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 11.915846
+  type: 'test'
+  ...
+# Subtest: errors: malformed JSON is 400 VALIDATION_ERROR
+ok 23 - errors: malformed JSON is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 3.527716
+  type: 'test'
+  ...
+# Subtest: errors: a withdrawal of -5 from an unknown account is 400, not 404
+ok 24 - errors: a withdrawal of -5 from an unknown account is 400, not 404
+  ---
+  duration_ms: 3.042121
+  type: 'test'
+  ...
+# Subtest: f2: a new account has every field, with the defaults
+ok 25 - f2: a new account has every field, with the defaults
+  ---
+  duration_ms: 5.01561
+  type: 'test'
+  ...
+# Subtest: f2: the name is stored trimmed
+ok 26 - f2: the name is stored trimmed
+  ---
+  duration_ms: 2.916743
+  type: 'test'
+  ...
+# Subtest: f2: the name must be 1 to 100 characters after trimming
+ok 27 - f2: the name must be 1 to 100 characters after trimming
+  ---
+  duration_ms: 12.373571
+  type: 'test'
+  ...
+# Subtest: f2: the currency must be one of the four codes, in upper case
+ok 28 - f2: the currency must be one of the four codes, in upper case
+  ---
+  duration_ms: 19.080805
+  type: 'test'
+  ...
+# Subtest: f2: overdraftLimit and dailyWithdrawalLimit are checked
+ok 29 - f2: overdraftLimit and dailyWithdrawalLimit are checked
+  ---
+  duration_ms: 13.80781
+  type: 'test'
+  ...
+# Subtest: f2: other fields are ignored (a client cannot set its balance or status)
+ok 30 - f2: other fields are ignored (a client cannot set its balance or status)
+  ---
+  duration_ms: 2.119612
+  type: 'test'
+  ...
+# Subtest: f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+ok 31 - f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+  ---
+  duration_ms: 4.703791
+  type: 'test'
+  ...
+# Subtest: f2: GET /accounts lists every account in the order they were created
+ok 32 - f2: GET /accounts lists every account in the order they were created
+  ---
+  duration_ms: 6.36191
+  type: 'test'
+  ...
+# Subtest: f3: a deposit returns the transaction with its double entry
+ok 33 - f3: a deposit returns the transaction with its double entry
+  ---
+  duration_ms: 4.633779
+  type: 'test'
+  ...
+# Subtest: f3: a deposit raises balance and available
+ok 34 - f3: a deposit raises balance and available
+  ---
+  duration_ms: 7.195348
+  type: 'test'
+  ...
+# Subtest: f3: an amount must be an integer from 1 to 10^12
+ok 35 - f3: an amount must be an integer from 1 to 10^12
+  ---
+  duration_ms: 12.018341
+  type: 'test'
+  ...
+# Subtest: f3: a description is kept, and may not exceed 200 characters
+ok 36 - f3: a description is kept, and may not exceed 200 characters
+  ---
+  duration_ms: 6.137913
+  type: 'test'
+  ...
+# Subtest: f3: GET /transactions/{id} returns the transaction, or 404
+ok 37 - f3: GET /transactions/{id} returns the transaction, or 404
+  ---
+  duration_ms: 5.541365
+  type: 'test'
+  ...
+# Subtest: f4: a withdrawal takes the money out to the world account
+ok 38 - f4: a withdrawal takes the money out to the world account
+  ---
+  duration_ms: 5.733259
+  type: 'test'
+  ...
+# Subtest: f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+ok 39 - f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+  ---
+  duration_ms: 7.718633
+  type: 'test'
+  ...
+# Subtest: f4: an overdraft lets the balance go down to -overdraftLimit, no further
+ok 40 - f4: an overdraft lets the balance go down to -overdraftLimit, no further
+  ---
+  duration_ms: 7.348305
+  type: 'test'
+  ...
+# Subtest: f4: a withdrawal from an unknown account is 404
+ok 41 - f4: a withdrawal from an unknown account is 404
+  ---
+  duration_ms: 1.460077
+  type: 'test'
+  ...
+# Subtest: f5: a transfer moves money between accounts of one currency
+ok 42 - f5: a transfer moves money between accounts of one currency
+  ---
+  duration_ms: 9.040116
+  type: 'test'
+  ...
+# Subtest: f5: a transfer to the same account is 400; to an unknown one, 404
+ok 43 - f5: a transfer to the same account is 400; to an unknown one, 404
+  ---
+  duration_ms: 9.713675
+  type: 'test'
+  ...
+# Subtest: f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+ok 44 - f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 6.766882
+  type: 'test'
+  ...
+# Subtest: f5: the sender follows the funds rule
+ok 45 - f5: the sender follows the funds rule
+  ---
+  duration_ms: 6.677704
+  type: 'test'
+  ...
+# Subtest: f5: "exchange": true between accounts of one currency is ignored
+ok 46 - f5: "exchange": true between accounts of one currency is ignored
+  ---
+  duration_ms: 7.734124
+  type: 'test'
+  ...
+# Subtest: f6: history is newest first, with accountAmount and balanceAfter
+ok 47 - f6: history is newest first, with accountAmount and balanceAfter
+  ---
+  duration_ms: 10.556681
+  type: 'test'
+  ...
+# Subtest: f6: a transfer is in both accounts' histories, with opposite accountAmounts
+ok 48 - f6: a transfer is in both accounts' histories, with opposite accountAmounts
+  ---
+  duration_ms: 9.637267
+  type: 'test'
+  ...
+# Subtest: f6: pages of 20 by default, then nextCursor null
+ok 49 - f6: pages of 20 by default, then nextCursor null
+  ---
+  duration_ms: 46.728562
+  type: 'test'
+  ...
+# Subtest: f6: limit must be an integer from 1 to 100
+ok 50 - f6: limit must be an integer from 1 to 100
+  ---
+  duration_ms: 9.846028
+  type: 'test'
+  ...
+# Subtest: f6: pages never repeat or skip, even when new transactions arrive between pages
+ok 51 - f6: pages never repeat or skip, even when new transactions arrive between pages
+  ---
+  duration_ms: 23.40196
+  type: 'test'
+  ...
+# Subtest: f6: an unknown or malformed cursor is 400
+ok 52 - f6: an unknown or malformed cursor is 400
+  ---
+  duration_ms: 5.361198
+  type: 'test'
+  ...
+# Subtest: f7: PATCH changes the name and limits
+ok 53 - f7: PATCH changes the name and limits
+  ---
+  duration_ms: 5.141021
+  type: 'test'
+  ...
+# Subtest: f7: PATCH follows the rules of creation and a bad one changes nothing
+ok 54 - f7: PATCH follows the rules of creation and a bad one changes nothing
+  ---
+  duration_ms: 6.291892
+  type: 'test'
+  ...
+# Subtest: f7: PATCH with {} returns the account unchanged; an unknown account is 404
+ok 55 - f7: PATCH with {} returns the account unchanged; an unknown account is 404
+  ---
+  duration_ms: 3.554782
+  type: 'test'
+  ...
+# Subtest: f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+ok 56 - f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+  ---
+  duration_ms: 263.597064
+  type: 'test'
+  ...
+# Subtest: f17: transfers both ways at once keep the total and overdraw no one
+ok 57 - f17: transfers both ways at once keep the total and overdraw no one
+  ---
+  duration_ms: 56.156869
+  type: 'test'
+  ...
+# Subtest: f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+ok 58 - f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+  ---
+  duration_ms: 266.553142
+  type: 'test'
+  ...
+# Subtest: f17: a hold captured 10 times at once is captured once
+ok 59 - f17: a hold captured 10 times at once is captured once
+  ---
+  duration_ms: 14.992597
+  type: 'test'
+  ...
+# Subtest: f17: 15 requests with one Idempotency-Key at once run once
+ok 60 - f17: 15 requests with one Idempotency-Key at once run once
+  ---
+  duration_ms: 8.23285
+  type: 'test'
+  ...
+# Subtest: runtime: data survives a restart with the same DATA_DIR
+ok 61 - runtime: data survives a restart with the same DATA_DIR
+  ---
+  duration_ms: 455.131134
+  type: 'test'
+  ...
+# Subtest: runtime: an Idempotency-Key survives a restart
+ok 62 - runtime: an Idempotency-Key survives a restart
+  ---
+  duration_ms: 437.669885
+  type: 'test'
+  ...
+# Subtest: clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+ok 63 - clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+  ---
+  duration_ms: 213.767085
+  type: 'test'
+  ...
+# Subtest: A: a batch runs every transfer and returns 201 with them in order
+ok 64 - A: a batch runs every transfer and returns 201 with them in order
+  ---
+  duration_ms: 242.801901
+  type: 'test'
+  ...
+# Subtest: A: a later transfer in a batch sees what the earlier ones did
+ok 65 - A: a later transfer in a batch sees what the earlier ones did
+  ---
+  duration_ms: 15.594938
+  type: 'test'
+  ...
+# Subtest: A: when one transfer fails, none happen and the error names its index
+ok 66 - A: when one transfer fails, none happen and the error names its index
+  ---
+  duration_ms: 10.454985
+  type: 'test'
+  ...
+# Subtest: A: an invalid or unknown item gives its own status and index
+ok 67 - A: an invalid or unknown item gives its own status and index
+  ---
+  duration_ms: 12.295833
+  type: 'test'
+  ...
+# Subtest: A: transfers must be an array of 1 to 50 objects
+ok 68 - A: transfers must be an array of 1 to 50 objects
+  ---
+  duration_ms: 16.799235
+  type: 'test'
+  ...
+# Subtest: A: exchange and currency rules apply inside a batch
+ok 69 - A: exchange and currency rules apply inside a batch
+  ---
+  duration_ms: 8.329924
+  type: 'test'
+  ...
+# Subtest: A: a frozen sender fails the batch with 423 and its index
+ok 70 - A: a frozen sender fails the batch with 423 and its index
+  ---
+  duration_ms: 12.183933
+  type: 'test'
+  ...
+# Subtest: A: a batch with an Idempotency-Key runs once
+ok 71 - A: a batch with an Idempotency-Key runs once
+  ---
+  duration_ms: 8.724107
+  type: 'test'
+  ...
+# Subtest: B: type=deposit lists only deposits, newest first
+ok 72 - B: type=deposit lists only deposits, newest first
+  ---
+  duration_ms: 14.293329
+  type: 'test'
+  ...
+# Subtest: B: several types, and history fields stay right
+ok 73 - B: several types, and history fields stay right
+  ---
+  duration_ms: 14.587652
+  type: 'test'
+  ...
+# Subtest: B: an empty or unknown type is 400
+ok 74 - B: an empty or unknown type is 400
+  ---
+  duration_ms: 18.040102
+  type: 'test'
+  ...
+# Subtest: B: pages walk through the filtered list only
+ok 75 - B: pages walk through the filtered list only
+  ---
+  duration_ms: 47.336336
+  type: 'test'
+  ...
+# Subtest: B: a type with no matches gives an empty page
+ok 76 - B: a type with no matches gives an empty page
+  ---
+  duration_ms: 13.787374
+  type: 'test'
+  ...
+# Subtest: C: sweepTo moves a positive balance as a transfer, then closes
+ok 77 - C: sweepTo moves a positive balance as a transfer, then closes
+  ---
+  duration_ms: 13.390698
+  type: 'test'
+  ...
+# Subtest: C: with a balance of 0, sweepTo just closes
+ok 78 - C: with a balance of 0, sweepTo just closes
+  ---
+  duration_ms: 8.053232
+  type: 'test'
+  ...
+# Subtest: C: sweepTo must be another, known account
+ok 79 - C: sweepTo must be another, known account
+  ---
+  duration_ms: 9.467632
+  type: 'test'
+  ...
+# Subtest: C: sweepTo must have the same currency
+ok 80 - C: sweepTo must have the same currency
+  ---
+  duration_ms: 10.416946
+  type: 'test'
+  ...
+# Subtest: C: a negative balance or an active hold still blocks closing
+ok 81 - C: a negative balance or an active hold still blocks closing
+  ---
+  duration_ms: 12.313996
+  type: 'test'
+  ...
+# Subtest: C: a closed sweepTo is 409; a frozen account with money is 423
+ok 82 - C: a closed sweepTo is 409; a frozen account with money is 423
+  ---
+  duration_ms: 9.921966
+  type: 'test'
+  ...
+# Subtest: C: without sweepTo, closing works as before
+ok 83 - C: without sweepTo, closing works as before
+  ---
+  duration_ms: 6.106713
+  type: 'test'
+  ...
+# Subtest: clock: POST /_test/clock moves the service clock and checks advanceSeconds
+ok 84 - clock: POST /_test/clock moves the service clock and checks advanceSeconds
+  ---
+  duration_ms: 241.987293
+  type: 'test'
+  ...
+# Subtest: f8: a repeated request with the same key is replayed and done once
+ok 85 - f8: a repeated request with the same key is replayed and done once
+  ---
+  duration_ms: 10.746695
+  type: 'test'
+  ...
+# Subtest: f8: the same JSON value with other key order and spacing counts as the same body
+ok 86 - f8: the same JSON value with other key order and spacing counts as the same body
+  ---
+  duration_ms: 6.822252
+  type: 'test'
+  ...
+# Subtest: f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+ok 87 - f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+  ---
+  duration_ms: 9.267536
+  type: 'test'
+  ...
+# Subtest: f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+ok 88 - f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 7.278258
+  type: 'test'
+  ...
+# Subtest: f8: an error response is stored and replayed too
+ok 89 - f8: an error response is stored and replayed too
+  ---
+  duration_ms: 8.260491
+  type: 'test'
+  ...
+# Subtest: f8: a key on POST /accounts does not make a second account
+ok 90 - f8: a key on POST /accounts does not make a second account
+  ---
+  duration_ms: 4.558621
+  type: 'test'
+  ...
+# Subtest: f8: a key can be used anew after 24 hours of service-clock time
+ok 91 - f8: a key can be used anew after 24 hours of service-clock time
+  ---
+  duration_ms: 9.554606
+  type: 'test'
+  ...
+# Subtest: f9: a hold reserves money: held and available change, the balance does not
+ok 92 - f9: a hold reserves money: held and available change, the balance does not
+  ---
+  duration_ms: 9.032484
+  type: 'test'
+  ...
+# Subtest: f9: expiresInSeconds is from 1 to 604800
+ok 93 - f9: expiresInSeconds is from 1 to 604800
+  ---
+  duration_ms: 11.394016
+  type: 'test'
+  ...
+# Subtest: f9: a hold follows the funds rule, counting earlier holds
+ok 94 - f9: a hold follows the funds rule, counting earlier holds
+  ---
+  duration_ms: 7.863772
+  type: 'test'
+  ...
+# Subtest: f9: a full capture moves the held money and needs no free funds
+ok 95 - f9: a full capture moves the held money and needs no free funds
+  ---
+  duration_ms: 11.068274
+  type: 'test'
+  ...
+# Subtest: f9: a partial capture releases the rest
+ok 96 - f9: a partial capture releases the rest
+  ---
+  duration_ms: 9.51797
+  type: 'test'
+  ...
+# Subtest: f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+ok 97 - f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 10.984076
+  type: 'test'
+  ...
+# Subtest: f9: void releases the hold; a hold that is not active cannot be captured or voided
+ok 98 - f9: void releases the hold; a hold that is not active cannot be captured or voided
+  ---
+  duration_ms: 15.481002
+  type: 'test'
+  ...
+# Subtest: f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+ok 99 - f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+  ---
+  duration_ms: 11.087216
+  type: 'test'
+  ...
+# Subtest: f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+ok 100 - f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+  ---
+  duration_ms: 11.197745
+  type: 'test'
+  ...
+# Subtest: f10: freeze and unfreeze, each only from the other state
+ok 101 - f10: freeze and unfreeze, each only from the other state
+  ---
+  duration_ms: 6.264434
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+ok 102 - f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 11.953577
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account still receives deposits and transfers
+ok 103 - f10: a frozen account still receives deposits and transfers
+  ---
+  duration_ms: 9.823629
+  type: 'test'
+  ...
+# Subtest: f10: a hold made before the freeze can still be captured or voided
+ok 104 - f10: a hold made before the freeze can still be captured or voided
+  ---
+  duration_ms: 11.840435
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account is 423 before a currency mismatch or missing funds
+ok 105 - f10: a frozen account is 423 before a currency mismatch or missing funds
+  ---
+  duration_ms: 9.011253
+  type: 'test'
+  ...
+# Subtest: f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+ok 106 - f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+  ---
+  duration_ms: 7.748599
+  type: 'test'
+  ...
+# Subtest: f11: the five entries of an exchange
+ok 107 - f11: the five entries of an exchange
+  ---
+  duration_ms: 5.893919
+  type: 'test'
+  ...
+# Subtest: f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+ok 108 - f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+  ---
+  duration_ms: 6.259172
+  type: 'test'
+  ...
+# Subtest: f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+ok 109 - f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+  ---
+  duration_ms: 10.474894
+  type: 'test'
+  ...
+# Subtest: f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+ok 110 - f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+  ---
+  duration_ms: 16.14909
+  type: 'test'
+  ...
+# Subtest: f11: the fee is 1% rounded half to even, and at least 1
+ok 111 - f11: the fee is 1% rounded half to even, and at least 1
+  ---
+  duration_ms: 11.905349
+  type: 'test'
+  ...
+# Subtest: f11: the funds rule counts amount + fee
+ok 112 - f11: the funds rule counts amount + fee
+  ---
+  duration_ms: 9.215258
+  type: 'test'
+  ...
+# Subtest: f11: other transactions have "exchange": null and "reverses": null
+ok 113 - f11: other transactions have "exchange": null and "reverses": null
+  ---
+  duration_ms: 4.2504
+  type: 'test'
+  ...
+# Subtest: f12: GET /system/balances gives world, fees and exchange for every currency
+ok 114 - f12: GET /system/balances gives world, fees and exchange for every currency
+  ---
+  duration_ms: 14.804602
+  type: 'test'
+  ...
+# Subtest: f12: system accounts are not in GET /accounts
+ok 115 - f12: system accounts are not in GET /accounts
+  ---
+  duration_ms: 1.572147
+  type: 'test'
+  ...
+# Subtest: f12: the books balance: in each currency, all balances add up to 0
+ok 116 - f12: the books balance: in each currency, all balances add up to 0
+  ---
+  duration_ms: 18.463388
+  type: 'test'
+  ...
+# Subtest: f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+ok 117 - f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+  ---
+  duration_ms: 10.360072
+  type: 'test'
+  ...
+# Subtest: f13: transfers and captures do not count toward the limit
+ok 118 - f13: transfers and captures do not count toward the limit
+  ---
+  duration_ms: 12.366485
+  type: 'test'
+  ...
+# Subtest: f13: the limit starts again on the next UTC day
+ok 119 - f13: the limit starts again on the next UTC day
+  ---
+  duration_ms: 11.50713
+  type: 'test'
+  ...
+# Subtest: f13: a reversed withdrawal no longer counts
+ok 120 - f13: a reversed withdrawal no longer counts
+  ---
+  duration_ms: 14.101438
+  type: 'test'
+  ...
+# Subtest: f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+ok 121 - f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+  ---
+  duration_ms: 5.107466
+  type: 'test'
+  ...
+# Subtest: f14: reversing a deposit flips its entries and marks the original
+ok 122 - f14: reversing a deposit flips its entries and marks the original
+  ---
+  duration_ms: 5.401163
+  type: 'test'
+  ...
+# Subtest: f14: a transaction can be reversed once; captures and reversals cannot be
+ok 123 - f14: a transaction can be reversed once; captures and reversals cannot be
+  ---
+  duration_ms: 12.815826
+  type: 'test'
+  ...
+# Subtest: f14: the account that gives money back follows the funds rule
+ok 124 - f14: the account that gives money back follows the funds rule
+  ---
+  duration_ms: 13.570763
+  type: 'test'
+  ...
+# Subtest: f14: reversing an exchange returns everything, the fee included
+ok 125 - f14: reversing an exchange returns everything, the fee included
+  ---
+  duration_ms: 10.19917
+  type: 'test'
+  ...
+# Subtest: f14: a reversal takes money from a frozen account too
+ok 126 - f14: a reversal takes money from a frozen account too
+  ---
+  duration_ms: 5.559094
+  type: 'test'
+  ...
+# Subtest: f14: a transaction with a closed account cannot be reversed
+ok 127 - f14: a transaction with a closed account cannot be reversed
+  ---
+  duration_ms: 8.47927
+  type: 'test'
+  ...
+# Subtest: f15: an account closes only at a zero balance with no active hold
+ok 128 - f15: an account closes only at a zero balance with no active hold
+  ---
+  duration_ms: 18.259938
+  type: 'test'
+  ...
+# Subtest: f15: a closed account takes part in nothing (409 INVALID_STATE)
+ok 129 - f15: a closed account takes part in nothing (409 INVALID_STATE)
+  ---
+  duration_ms: 18.349196
+  type: 'test'
+  ...
+# Subtest: f15: a closed account's history and statement can still be read
+ok 130 - f15: a closed account's history and statement can still be read
+  ---
+  duration_ms: 7.781148
+  type: 'test'
+  ...
+# Subtest: f15: a closed account is 400 before 409 for a bad amount
+ok 131 - f15: a closed account is 400 before 409 for a bad amount
+  ---
+  duration_ms: 3.201079
+  type: 'test'
+  ...
+# Subtest: f16: a statement sums a window of time
+ok 132 - f16: a statement sums a window of time
+  ---
+  duration_ms: 9.440836
+  type: 'test'
+  ...
+# Subtest: f16: from is included and to is excluded
+ok 133 - f16: from is included and to is excluded
+  ---
+  duration_ms: 5.288144
+  type: 'test'
+  ...
+# Subtest: f16: from and to are required times, from before to; both come back with milliseconds
+ok 134 - f16: from and to are required times, from before to; both come back with milliseconds
+  ---
+  duration_ms: 7.728475
+  type: 'test'
+  ...
+1..134
+# tests 134
+# suites 0
+# pass 134
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4454.450365

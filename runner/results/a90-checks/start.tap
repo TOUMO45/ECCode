@@ -1,0 +1,2209 @@
+TAP version 13
+# Subtest: bug 1: the exchange fee is 1% rounded half to even (12.50 USD pays 0.12)
+not ok 1 - bug 1: the exchange fee is 1% rounded half to even (12.50 USD pays 0.12)
+  ---
+  duration_ms: 235.92408
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    fee for 1250
+    
+    13 !== 12
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 12
+  actual: 13
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:24:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: bug 1: the fee half-to-even rule holds in yen too
+not ok 2 - bug 1: the fee half-to-even rule holds in yen too
+  ---
+  duration_ms: 12.306524
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    3 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:34:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 2: an exchange needs funds for the amount plus the fee
+not ok 3 - bug 2: an exchange needs funds for the amount plus the fee
+  ---
+  duration_ms: 9.343537
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:43:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 2: the overdraft counts toward amount plus fee
+not ok 4 - bug 2: the overdraft counts toward amount plus fee
+  ---
+  duration_ms: 7.88463
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:56:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 3: a reused Idempotency-Key with a different body is 409 IDEMPOTENCY_CONFLICT
+not ok 5 - bug 3: a reused Idempotency-Key with a different body is 409 IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 7.467833
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 409
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 409
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:69:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 3: the same body with other key order or spacing is still a replay
+not ok 6 - bug 3: the same body with other key order or spacing is still a replay
+  ---
+  duration_ms: 9.728922
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 409
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 409
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:86:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 4: paging while deposits arrive never repeats or skips a transaction
+not ok 7 - bug 4: paging while deposits arrive never repeats or skips a transaction
+  ---
+  duration_ms: 73.763127
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    a transaction appeared twice
+    
+    25 !== 40
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 40
+  actual: 25
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:115:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 4: paging while transfers arrive, with a small page size
+not ok 8 - bug 4: paging while transfers arrive, with a small page size
+  ---
+  duration_ms: 230.564417
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        9,
+        8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8,
+    +   9,
+    +   8
+    -   7,
+    -   6,
+    -   5,
+    -   4,
+    -   3,
+    -   2,
+    -   1
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 9
+    1: 8
+    2: 7
+    3: 6
+    4: 5
+    5: 4
+    6: 3
+    7: 2
+    8: 1
+  actual:
+    0: 9
+    1: 8
+    2: 9
+    3: 8
+    4: 9
+    5: 8
+    6: 9
+    7: 8
+    8: 9
+    9: 8
+    10: 9
+    11: 8
+    12: 9
+    13: 8
+    14: 9
+    15: 8
+    16: 9
+    17: 8
+    18: 9
+    19: 8
+    20: 9
+    21: 8
+    22: 9
+    23: 8
+    24: 9
+    25: 8
+    26: 9
+    27: 8
+    28: 9
+    29: 8
+    30: 9
+    31: 8
+    32: 9
+    33: 8
+    34: 9
+    35: 8
+    36: 9
+    37: 8
+    38: 9
+    39: 8
+    40: 9
+    41: 8
+    42: 9
+    43: 8
+    44: 9
+    45: 8
+    46: 9
+    47: 8
+    48: 9
+    49: 8
+    50: 9
+    51: 8
+    52: 9
+    53: 8
+    54: 9
+    55: 8
+    56: 9
+    57: 8
+    58: 9
+    59: 8
+    60: 9
+    61: 8
+    62: 9
+    63: 8
+    64: 9
+    65: 8
+    66: 9
+    67: 8
+    68: 9
+    69: 8
+    70: 9
+    71: 8
+    72: 9
+    73: 8
+    74: 9
+    75: 8
+    76: 9
+    77: 8
+    78: 9
+    79: 8
+    80: 9
+    81: 8
+    82: 9
+    83: 8
+    84: 9
+    85: 8
+    86: 9
+    87: 8
+    88: 9
+    89: 8
+    90: 9
+    91: 8
+    92: 9
+    93: 8
+    94: 9
+    95: 8
+    96: 9
+    97: 8
+    98: 9
+    99: 8
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:127:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 5: a reversed withdrawal no longer counts toward the daily limit
+not ok 9 - bug 5: a reversed withdrawal no longer counts toward the daily limit
+  ---
+  duration_ms: 12.919117
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":{"code":"LIMIT_EXCEEDED","message":"the daily withdrawal limit would be exceeded"}}
+    
+    422 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:138:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 6: an expired hold no longer blocks the money
+not ok 10 - bug 6: an expired hold no longer blocks the money
+  ---
+  duration_ms: 7.775443
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    300 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 300
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:151:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 6: an account whose only hold expired can spend and be closed
+not ok 11 - bug 6: an account whose only hold expired can spend and be closed
+  ---
+  duration_ms: 6.638276
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":{"code":"INSUFFICIENT_FUNDS","message":"account acc_82a40f14665c7d79bcda547c has insufficient funds"}}
+    
+    422 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:163:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 7: a statement leaves out a transaction made exactly at its "to" time
+not ok 12 - bug 7: a statement leaves out a transaction made exactly at its "to" time
+  ---
+  duration_ms: 4.754699
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:176:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 7: back-to-back statements count each transaction once
+not ok 13 - bug 7: back-to-back statements count each transaction once
+  ---
+  duration_ms: 7.227598
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    500 !== 250
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 250
+  actual: 500
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:192:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 8: PATCH dailyWithdrawalLimit null removes the limit
+not ok 14 - bug 8: PATCH dailyWithdrawalLimit null removes the limit
+  ---
+  duration_ms: 6.318751
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    500 !== null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: 500
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:202:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 8: PATCH without dailyWithdrawalLimit keeps it
+ok 15 - bug 8: PATCH without dailyWithdrawalLimit keeps it
+  ---
+  duration_ms: 2.861428
+  type: 'test'
+  ...
+# Subtest: bug 9: a frozen account withdrawing more than it has gets 423 ACCOUNT_FROZEN
+not ok 16 - bug 9: a frozen account withdrawing more than it has gets 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 4.981908
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    422 !== 423
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 423
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:219:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 9: a frozen account over its daily limit gets 423 ACCOUNT_FROZEN
+not ok 17 - bug 9: a frozen account over its daily limit gets 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 7.665941
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    422 !== 423
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 423
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:228:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 10: a reversal that would overdraw the receiver is 422 and changes nothing
+not ok 18 - bug 10: a reversal that would overdraw the receiver is 422 and changes nothing
+  ---
+  duration_ms: 9.277408
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/bugs.test.js:238:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bug 10: a reversal may use the receiver's overdraft
+ok 19 - bug 10: a reversal may use the receiver's overdraft
+  ---
+  duration_ms: 13.171806
+  type: 'test'
+  ...
+# Subtest: f1: GET /health returns 200 {"ok": true}
+ok 20 - f1: GET /health returns 200 {"ok": true}
+  ---
+  duration_ms: 223.598825
+  type: 'test'
+  ...
+# Subtest: errors: an unknown route is 404 NOT_FOUND in the error shape
+ok 21 - errors: an unknown route is 404 NOT_FOUND in the error shape
+  ---
+  duration_ms: 2.853386
+  type: 'test'
+  ...
+# Subtest: errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+ok 22 - errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 10.38246
+  type: 'test'
+  ...
+# Subtest: errors: malformed JSON is 400 VALIDATION_ERROR
+ok 23 - errors: malformed JSON is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 2.407396
+  type: 'test'
+  ...
+# Subtest: errors: a withdrawal of -5 from an unknown account is 400, not 404
+ok 24 - errors: a withdrawal of -5 from an unknown account is 400, not 404
+  ---
+  duration_ms: 3.304875
+  type: 'test'
+  ...
+# Subtest: f2: a new account has every field, with the defaults
+ok 25 - f2: a new account has every field, with the defaults
+  ---
+  duration_ms: 4.04166
+  type: 'test'
+  ...
+# Subtest: f2: the name is stored trimmed
+ok 26 - f2: the name is stored trimmed
+  ---
+  duration_ms: 2.919882
+  type: 'test'
+  ...
+# Subtest: f2: the name must be 1 to 100 characters after trimming
+ok 27 - f2: the name must be 1 to 100 characters after trimming
+  ---
+  duration_ms: 10.872489
+  type: 'test'
+  ...
+# Subtest: f2: the currency must be one of the four codes, in upper case
+ok 28 - f2: the currency must be one of the four codes, in upper case
+  ---
+  duration_ms: 15.683125
+  type: 'test'
+  ...
+# Subtest: f2: overdraftLimit and dailyWithdrawalLimit are checked
+ok 29 - f2: overdraftLimit and dailyWithdrawalLimit are checked
+  ---
+  duration_ms: 12.981308
+  type: 'test'
+  ...
+# Subtest: f2: other fields are ignored (a client cannot set its balance or status)
+ok 30 - f2: other fields are ignored (a client cannot set its balance or status)
+  ---
+  duration_ms: 1.747124
+  type: 'test'
+  ...
+# Subtest: f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+ok 31 - f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+  ---
+  duration_ms: 4.075077
+  type: 'test'
+  ...
+# Subtest: f2: GET /accounts lists every account in the order they were created
+ok 32 - f2: GET /accounts lists every account in the order they were created
+  ---
+  duration_ms: 5.962765
+  type: 'test'
+  ...
+# Subtest: f3: a deposit returns the transaction with its double entry
+ok 33 - f3: a deposit returns the transaction with its double entry
+  ---
+  duration_ms: 4.409263
+  type: 'test'
+  ...
+# Subtest: f3: a deposit raises balance and available
+ok 34 - f3: a deposit raises balance and available
+  ---
+  duration_ms: 7.256667
+  type: 'test'
+  ...
+# Subtest: f3: an amount must be an integer from 1 to 10^12
+ok 35 - f3: an amount must be an integer from 1 to 10^12
+  ---
+  duration_ms: 13.463496
+  type: 'test'
+  ...
+# Subtest: f3: a description is kept, and may not exceed 200 characters
+ok 36 - f3: a description is kept, and may not exceed 200 characters
+  ---
+  duration_ms: 5.002251
+  type: 'test'
+  ...
+# Subtest: f3: GET /transactions/{id} returns the transaction, or 404
+ok 37 - f3: GET /transactions/{id} returns the transaction, or 404
+  ---
+  duration_ms: 5.717714
+  type: 'test'
+  ...
+# Subtest: f4: a withdrawal takes the money out to the world account
+ok 38 - f4: a withdrawal takes the money out to the world account
+  ---
+  duration_ms: 6.084856
+  type: 'test'
+  ...
+# Subtest: f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+ok 39 - f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+  ---
+  duration_ms: 8.835606
+  type: 'test'
+  ...
+# Subtest: f4: an overdraft lets the balance go down to -overdraftLimit, no further
+ok 40 - f4: an overdraft lets the balance go down to -overdraftLimit, no further
+  ---
+  duration_ms: 6.399811
+  type: 'test'
+  ...
+# Subtest: f4: a withdrawal from an unknown account is 404
+ok 41 - f4: a withdrawal from an unknown account is 404
+  ---
+  duration_ms: 1.423795
+  type: 'test'
+  ...
+# Subtest: f5: a transfer moves money between accounts of one currency
+ok 42 - f5: a transfer moves money between accounts of one currency
+  ---
+  duration_ms: 7.292616
+  type: 'test'
+  ...
+# Subtest: f5: a transfer to the same account is 400; to an unknown one, 404
+ok 43 - f5: a transfer to the same account is 400; to an unknown one, 404
+  ---
+  duration_ms: 6.6401
+  type: 'test'
+  ...
+# Subtest: f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+ok 44 - f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 6.55482
+  type: 'test'
+  ...
+# Subtest: f5: the sender follows the funds rule
+ok 45 - f5: the sender follows the funds rule
+  ---
+  duration_ms: 7.638124
+  type: 'test'
+  ...
+# Subtest: f5: "exchange": true between accounts of one currency is ignored
+ok 46 - f5: "exchange": true between accounts of one currency is ignored
+  ---
+  duration_ms: 7.530418
+  type: 'test'
+  ...
+# Subtest: f6: history is newest first, with accountAmount and balanceAfter
+ok 47 - f6: history is newest first, with accountAmount and balanceAfter
+  ---
+  duration_ms: 10.234538
+  type: 'test'
+  ...
+# Subtest: f6: a transfer is in both accounts' histories, with opposite accountAmounts
+ok 48 - f6: a transfer is in both accounts' histories, with opposite accountAmounts
+  ---
+  duration_ms: 7.805579
+  type: 'test'
+  ...
+# Subtest: f6: pages of 20 by default, then nextCursor null
+ok 49 - f6: pages of 20 by default, then nextCursor null
+  ---
+  duration_ms: 43.86966
+  type: 'test'
+  ...
+# Subtest: f6: limit must be an integer from 1 to 100
+ok 50 - f6: limit must be an integer from 1 to 100
+  ---
+  duration_ms: 9.117626
+  type: 'test'
+  ...
+# Subtest: f6: pages never repeat or skip, even when new transactions arrive between pages
+not ok 51 - f6: pages never repeat or skip, even when new transactions arrive between pages
+  ---
+  duration_ms: 25.080046
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   6,
+    +   5,
+        4,
+    -   3,
+    -   2
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 4
+    1: 3
+    2: 2
+  actual:
+    0: 6
+    1: 5
+    2: 4
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/core.test.js:349:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: an unknown or malformed cursor is 400
+ok 52 - f6: an unknown or malformed cursor is 400
+  ---
+  duration_ms: 6.223901
+  type: 'test'
+  ...
+# Subtest: f7: PATCH changes the name and limits
+not ok 53 - f7: PATCH changes the name and limits
+  ---
+  duration_ms: 4.157262
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    900 !== null
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: ~
+  actual: 900
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/core.test.js:372:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f7: PATCH follows the rules of creation and a bad one changes nothing
+ok 54 - f7: PATCH follows the rules of creation and a bad one changes nothing
+  ---
+  duration_ms: 7.379654
+  type: 'test'
+  ...
+# Subtest: f7: PATCH with {} returns the account unchanged; an unknown account is 404
+ok 55 - f7: PATCH with {} returns the account unchanged; an unknown account is 404
+  ---
+  duration_ms: 4.27748
+  type: 'test'
+  ...
+# Subtest: f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+ok 56 - f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+  ---
+  duration_ms: 259.724477
+  type: 'test'
+  ...
+# Subtest: f17: transfers both ways at once keep the total and overdraw no one
+ok 57 - f17: transfers both ways at once keep the total and overdraw no one
+  ---
+  duration_ms: 60.285096
+  type: 'test'
+  ...
+# Subtest: f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+ok 58 - f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+  ---
+  duration_ms: 18.548355
+  type: 'test'
+  ...
+# Subtest: f17: a hold captured 10 times at once is captured once
+ok 59 - f17: a hold captured 10 times at once is captured once
+  ---
+  duration_ms: 14.647006
+  type: 'test'
+  ...
+# Subtest: f17: 15 requests with one Idempotency-Key at once run once
+ok 60 - f17: 15 requests with one Idempotency-Key at once run once
+  ---
+  duration_ms: 9.539372
+  type: 'test'
+  ...
+# Subtest: runtime: data survives a restart with the same DATA_DIR
+ok 61 - runtime: data survives a restart with the same DATA_DIR
+  ---
+  duration_ms: 457.588401
+  type: 'test'
+  ...
+# Subtest: runtime: an Idempotency-Key survives a restart
+ok 62 - runtime: an Idempotency-Key survives a restart
+  ---
+  duration_ms: 434.812724
+  type: 'test'
+  ...
+# Subtest: clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+ok 63 - clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+  ---
+  duration_ms: 214.536979
+  type: 'test'
+  ...
+# Subtest: A: a batch runs every transfer and returns 201 with them in order
+not ok 64 - A: a batch runs every transfer and returns 201 with them in order
+  ---
+  duration_ms: 250.358493
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":{"code":"NOT_FOUND","message":"no route for POST /transfers/batch"}}
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:26:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: A: a later transfer in a batch sees what the earlier ones did
+not ok 65 - A: a later transfer in a batch sees what the earlier ones did
+  ---
+  duration_ms: 17.701783
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":{"code":"NOT_FOUND","message":"no route for POST /transfers/batch"}}
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:44:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: when one transfer fails, none happen and the error names its index
+not ok 66 - A: when one transfer fails, none happen and the error names its index
+  ---
+  duration_ms: 7.578328
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:56:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: an invalid or unknown item gives its own status and index
+not ok 67 - A: an invalid or unknown item gives its own status and index
+  ---
+  duration_ms: 7.514534
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:73:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: transfers must be an array of 1 to 50 objects
+not ok 68 - A: transfers must be an array of 1 to 50 objects
+  ---
+  duration_ms: 9.682522
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {}
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:91:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: exchange and currency rules apply inside a batch
+not ok 69 - A: exchange and currency rules apply inside a batch
+  ---
+  duration_ms: 7.032439
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:104:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: a frozen sender fails the batch with 423 and its index
+not ok 70 - A: a frozen sender fails the batch with 423 and its index
+  ---
+  duration_ms: 11.180997
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 423
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 423
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:123:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: A: a batch with an Idempotency-Key runs once
+not ok 71 - A: a batch with an Idempotency-Key runs once
+  ---
+  duration_ms: 9.224421
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:136:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: B: type=deposit lists only deposits, newest first
+not ok 72 - B: type=deposit lists only deposits, newest first
+  ---
+  duration_ms: 19.610572
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        [
+    +     'withdrawal',
+    +     400
+    +   ],
+    +   [
+    +     'reversal',
+    +     300
+    +   ],
+    +   [
+          'deposit',
+          300
+        ],
+        [
+    +     'transfer',
+    +     200
+    +   ],
+    +   [
+    +     'withdrawal',
+    +     100
+    +   ],
+    +   [
+          'deposit',
+          10000
+        ]
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'deposit'
+      1: 300
+    1:
+      0: 'deposit'
+      1: 10000
+  actual:
+    0:
+      0: 'withdrawal'
+      1: 400
+    1:
+      0: 'reversal'
+      1: 300
+    2:
+      0: 'deposit'
+      1: 300
+    3:
+      0: 'transfer'
+      1: 200
+    4:
+      0: 'withdrawal'
+      1: 100
+    5:
+      0: 'deposit'
+      1: 10000
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:159:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: B: several types, and history fields stay right
+not ok 73 - B: several types, and history fields stay right
+  ---
+  duration_ms: 13.026579
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    ... Skipped lines
+    
+      [
+        [
+          'withdrawal',
+          400
+        ],
+    ...
+        [
+    +     'deposit',
+    +     300
+    +   ],
+    +   [
+    +     'transfer',
+    +     200
+    +   ],
+    +   [
+          'withdrawal',
+          100
+        ],
+    +   [
+    +     'deposit',
+    +     10000
+    +   ]
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'withdrawal'
+      1: 400
+    1:
+      0: 'reversal'
+      1: 300
+    2:
+      0: 'withdrawal'
+      1: 100
+  actual:
+    0:
+      0: 'withdrawal'
+      1: 400
+    1:
+      0: 'reversal'
+      1: 300
+    2:
+      0: 'deposit'
+      1: 300
+    3:
+      0: 'transfer'
+      1: 200
+    4:
+      0: 'withdrawal'
+      1: 100
+    5:
+      0: 'deposit'
+      1: 10000
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:165:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: B: an empty or unknown type is 400
+not ok 74 - B: an empty or unknown type is 400
+  ---
+  duration_ms: 13.517699
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    type=
+    
+    200 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 200
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:175:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: B: pages walk through the filtered list only
+not ok 75 - B: pages walk through the filtered list only
+  ---
+  duration_ms: 51.037924
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+        5,
+        5,
+    +   5,
+    +   5,
+    +   5
+    -   2
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 5
+    1: 5
+    2: 2
+  actual:
+    0: 5
+    1: 5
+    2: 5
+    3: 5
+    4: 5
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:197:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: B: a type with no matches gives an empty page
+not ok 76 - B: a type with no matches gives an empty page
+  ---
+  duration_ms: 14.97531
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+    + [
+    +   {
+    +     accountAmount: -400,
+    +     amount: 400,
+    +     balanceAfter: 9300,
+    +     createdAt: '2026-12-09T20:06:25.827Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: -400
+    +       },
+    +       {
+    +         accountId: 'world:USD',
+    +         amount: 400
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_e16c8d0e63315d450be9e3a9',
+    +     reversedBy: null,
+    +     reverses: null,
+    +     status: 'posted',
+    +     type: 'withdrawal'
+    +   },
+    +   {
+    +     accountAmount: -300,
+    +     amount: 300,
+    +     balanceAfter: 9700,
+    +     createdAt: '2026-12-09T20:06:25.825Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'world:USD',
+    +         amount: 300
+    +       },
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: -300
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_01beb62a7c51aa619db2cbd7',
+    +     reversedBy: null,
+    +     reverses: 'txn_d45d770122136b4c867968c8',
+    +     status: 'posted',
+    +     type: 'reversal'
+    +   },
+    +   {
+    +     accountAmount: 300,
+    +     amount: 300,
+    +     balanceAfter: 10000,
+    +     createdAt: '2026-12-09T20:06:25.824Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'world:USD',
+    +         amount: -300
+    +       },
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: 300
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_d45d770122136b4c867968c8',
+    +     reversedBy: 'txn_01beb62a7c51aa619db2cbd7',
+    +     reverses: null,
+    +     status: 'reversed',
+    +     type: 'deposit'
+    +   },
+    +   {
+    +     accountAmount: -200,
+    +     amount: 200,
+    +     balanceAfter: 9700,
+    +     createdAt: '2026-12-09T20:06:25.821Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: -200
+    +       },
+    +       {
+    +         accountId: 'acc_5d89c86854199c9d01e3d6e3',
+    +         amount: 200
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_cba988642d6bb9ac49a1e5d1',
+    +     reversedBy: null,
+    +     reverses: null,
+    +     status: 'posted',
+    +     type: 'transfer'
+    +   },
+    +   {
+    +     accountAmount: -100,
+    +     amount: 100,
+    +     balanceAfter: 9900,
+    +     createdAt: '2026-12-09T20:06:25.820Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: -100
+    +       },
+    +       {
+    +         accountId: 'world:USD',
+    +         amount: 100
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_2b5c777f20fa0f78f55eeb7c',
+    +     reversedBy: null,
+    +     reverses: null,
+    +     status: 'posted',
+    +     type: 'withdrawal'
+    +   },
+    +   {
+    +     accountAmount: 10000,
+    +     amount: 10000,
+    +     balanceAfter: 10000,
+    +     createdAt: '2026-12-09T20:06:25.817Z',
+    +     currency: 'USD',
+    +     description: null,
+    +     entries: [
+    +       {
+    +         accountId: 'world:USD',
+    +         amount: -10000
+    +       },
+    +       {
+    +         accountId: 'acc_c155742284cff7d42ebfaed1',
+    +         amount: 10000
+    +       }
+    +     ],
+    +     exchange: null,
+    +     id: 'txn_fa8190cf2bf95f3b068784dc',
+    +     reversedBy: null,
+    +     reverses: null,
+    +     status: 'posted',
+    +     type: 'deposit'
+    +   }
+    + ]
+    - []
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0:
+      id: 'txn_e16c8d0e63315d450be9e3a9'
+      type: 'withdrawal'
+      status: 'posted'
+      amount: 400
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.827Z'
+      entries:
+        0:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: -400
+        1:
+          accountId: 'world:USD'
+          amount: 400
+      reversedBy: ~
+      exchange: ~
+      reverses: ~
+      accountAmount: -400
+      balanceAfter: 9300
+    1:
+      id: 'txn_01beb62a7c51aa619db2cbd7'
+      type: 'reversal'
+      status: 'posted'
+      amount: 300
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.825Z'
+      entries:
+        0:
+          accountId: 'world:USD'
+          amount: 300
+        1:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: -300
+      reversedBy: ~
+      exchange: ~
+      reverses: 'txn_d45d770122136b4c867968c8'
+      accountAmount: -300
+      balanceAfter: 9700
+    2:
+      id: 'txn_d45d770122136b4c867968c8'
+      type: 'deposit'
+      status: 'reversed'
+      amount: 300
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.824Z'
+      entries:
+        0:
+          accountId: 'world:USD'
+          amount: -300
+        1:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: 300
+      reversedBy: 'txn_01beb62a7c51aa619db2cbd7'
+      exchange: ~
+      reverses: ~
+      accountAmount: 300
+      balanceAfter: 10000
+    3:
+      id: 'txn_cba988642d6bb9ac49a1e5d1'
+      type: 'transfer'
+      status: 'posted'
+      amount: 200
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.821Z'
+      entries:
+        0:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: -200
+        1:
+          accountId: 'acc_5d89c86854199c9d01e3d6e3'
+          amount: 200
+      reversedBy: ~
+      exchange: ~
+      reverses: ~
+      accountAmount: -200
+      balanceAfter: 9700
+    4:
+      id: 'txn_2b5c777f20fa0f78f55eeb7c'
+      type: 'withdrawal'
+      status: 'posted'
+      amount: 100
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.820Z'
+      entries:
+        0:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: -100
+        1:
+          accountId: 'world:USD'
+          amount: 100
+      reversedBy: ~
+      exchange: ~
+      reverses: ~
+      accountAmount: -100
+      balanceAfter: 9900
+    5:
+      id: 'txn_fa8190cf2bf95f3b068784dc'
+      type: 'deposit'
+      status: 'posted'
+      amount: 10000
+      currency: 'USD'
+      description: ~
+      createdAt: '2026-12-09T20:06:25.817Z'
+      entries:
+        0:
+          accountId: 'world:USD'
+          amount: -10000
+        1:
+          accountId: 'acc_c155742284cff7d42ebfaed1'
+          amount: 10000
+      reversedBy: ~
+      exchange: ~
+      reverses: ~
+      accountAmount: 10000
+      balanceAfter: 10000
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:205:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: C: sweepTo moves a positive balance as a transfer, then closes
+not ok 77 - C: sweepTo moves a positive balance as a transfer, then closes
+  ---
+  duration_ms: 7.840917
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":{"code":"INVALID_STATE","message":"only an account with a balance of 0 can be closed"}}
+    
+    409 !== 200
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 200
+  actual: 409
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:215:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: C: with a balance of 0, sweepTo just closes
+ok 78 - C: with a balance of 0, sweepTo just closes
+  ---
+  duration_ms: 6.508466
+  type: 'test'
+  ...
+# Subtest: C: sweepTo must be another, known account
+not ok 79 - C: sweepTo must be another, known account
+  ---
+  duration_ms: 4.36297
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    sweepTo=
+    
+    409 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 409
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:242:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: C: sweepTo must have the same currency
+not ok 80 - C: sweepTo must have the same currency
+  ---
+  duration_ms: 6.298355
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    409 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 409
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:257:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: C: a negative balance or an active hold still blocks closing
+ok 81 - C: a negative balance or an active hold still blocks closing
+  ---
+  duration_ms: 14.217263
+  type: 'test'
+  ...
+# Subtest: C: a closed sweepTo is 409; a frozen account with money is 423
+not ok 82 - C: a closed sweepTo is 409; a frozen account with money is 423
+  ---
+  duration_ms: 11.333853
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:4:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    409 !== 423
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 423
+  actual: 409
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/features.test.js:289:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: C: without sweepTo, closing works as before
+ok 83 - C: without sweepTo, closing works as before
+  ---
+  duration_ms: 6.28845
+  type: 'test'
+  ...
+# Subtest: clock: POST /_test/clock moves the service clock and checks advanceSeconds
+ok 84 - clock: POST /_test/clock moves the service clock and checks advanceSeconds
+  ---
+  duration_ms: 242.123251
+  type: 'test'
+  ...
+# Subtest: f8: a repeated request with the same key is replayed and done once
+ok 85 - f8: a repeated request with the same key is replayed and done once
+  ---
+  duration_ms: 10.857614
+  type: 'test'
+  ...
+# Subtest: f8: the same JSON value with other key order and spacing counts as the same body
+ok 86 - f8: the same JSON value with other key order and spacing counts as the same body
+  ---
+  duration_ms: 7.139749
+  type: 'test'
+  ...
+# Subtest: f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+not ok 87 - f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+  ---
+  duration_ms: 6.673701
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 409
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 409
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:61:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+ok 88 - f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 11.327499
+  type: 'test'
+  ...
+# Subtest: f8: an error response is stored and replayed too
+ok 89 - f8: an error response is stored and replayed too
+  ---
+  duration_ms: 10.761647
+  type: 'test'
+  ...
+# Subtest: f8: a key on POST /accounts does not make a second account
+ok 90 - f8: a key on POST /accounts does not make a second account
+  ---
+  duration_ms: 4.151592
+  type: 'test'
+  ...
+# Subtest: f8: a key can be used anew after 24 hours of service-clock time
+ok 91 - f8: a key can be used anew after 24 hours of service-clock time
+  ---
+  duration_ms: 8.977432
+  type: 'test'
+  ...
+# Subtest: f9: a hold reserves money: held and available change, the balance does not
+ok 92 - f9: a hold reserves money: held and available change, the balance does not
+  ---
+  duration_ms: 8.76704
+  type: 'test'
+  ...
+# Subtest: f9: expiresInSeconds is from 1 to 604800
+ok 93 - f9: expiresInSeconds is from 1 to 604800
+  ---
+  duration_ms: 8.24092
+  type: 'test'
+  ...
+# Subtest: f9: a hold follows the funds rule, counting earlier holds
+ok 94 - f9: a hold follows the funds rule, counting earlier holds
+  ---
+  duration_ms: 9.222334
+  type: 'test'
+  ...
+# Subtest: f9: a full capture moves the held money and needs no free funds
+ok 95 - f9: a full capture moves the held money and needs no free funds
+  ---
+  duration_ms: 12.298631
+  type: 'test'
+  ...
+# Subtest: f9: a partial capture releases the rest
+ok 96 - f9: a partial capture releases the rest
+  ---
+  duration_ms: 8.756172
+  type: 'test'
+  ...
+# Subtest: f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+ok 97 - f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 9.668843
+  type: 'test'
+  ...
+# Subtest: f9: void releases the hold; a hold that is not active cannot be captured or voided
+ok 98 - f9: void releases the hold; a hold that is not active cannot be captured or voided
+  ---
+  duration_ms: 19.355469
+  type: 'test'
+  ...
+# Subtest: f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+not ok 99 - f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+  ---
+  duration_ms: 9.193986
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    700 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 700
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:234:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+ok 100 - f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+  ---
+  duration_ms: 10.355689
+  type: 'test'
+  ...
+# Subtest: f10: freeze and unfreeze, each only from the other state
+ok 101 - f10: freeze and unfreeze, each only from the other state
+  ---
+  duration_ms: 5.52269
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+ok 102 - f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 16.546647
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account still receives deposits and transfers
+ok 103 - f10: a frozen account still receives deposits and transfers
+  ---
+  duration_ms: 9.416795
+  type: 'test'
+  ...
+# Subtest: f10: a hold made before the freeze can still be captured or voided
+ok 104 - f10: a hold made before the freeze can still be captured or voided
+  ---
+  duration_ms: 11.613669
+  type: 'test'
+  ...
+# Subtest: f10: a frozen account is 423 before a currency mismatch or missing funds
+not ok 105 - f10: a frozen account is 423 before a currency mismatch or missing funds
+  ---
+  duration_ms: 6.809652
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    422 !== 423
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 423
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:305:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+not ok 106 - f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+  ---
+  duration_ms: 6.966566
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+        convertedAmount: 961,
+    +   fee: 11,
+    -   fee: 10,
+        rate: '0.9150',
+        toCurrency: 'EUR'
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    rate: '0.9150'
+    convertedAmount: 961
+    fee: 10
+    toCurrency: 'EUR'
+  actual:
+    rate: '0.9150'
+    convertedAmount: 961
+    fee: 11
+    toCurrency: 'EUR'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:318:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the five entries of an exchange
+ok 107 - f11: the five entries of an exchange
+  ---
+  duration_ms: 6.310866
+  type: 'test'
+  ...
+# Subtest: f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+ok 108 - f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+  ---
+  duration_ms: 6.854951
+  type: 'test'
+  ...
+# Subtest: f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+ok 109 - f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+  ---
+  duration_ms: 11.251374
+  type: 'test'
+  ...
+# Subtest: f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+ok 110 - f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+  ---
+  duration_ms: 11.461117
+  type: 'test'
+  ...
+# Subtest: f11: the fee is 1% rounded half to even, and at least 1
+not ok 111 - f11: the fee is 1% rounded half to even, and at least 1
+  ---
+  duration_ms: 6.944269
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    2.5 -> 2
+    
+    3 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:369:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the funds rule counts amount + fee
+not ok 112 - f11: the funds rule counts amount + fee
+  ---
+  duration_ms: 6.802103
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:380:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: other transactions have "exchange": null and "reverses": null
+ok 113 - f11: other transactions have "exchange": null and "reverses": null
+  ---
+  duration_ms: 4.575092
+  type: 'test'
+  ...
+# Subtest: f12: GET /system/balances gives world, fees and exchange for every currency
+ok 114 - f12: GET /system/balances gives world, fees and exchange for every currency
+  ---
+  duration_ms: 7.534128
+  type: 'test'
+  ...
+# Subtest: f12: system accounts are not in GET /accounts
+ok 115 - f12: system accounts are not in GET /accounts
+  ---
+  duration_ms: 1.573004
+  type: 'test'
+  ...
+# Subtest: f12: the books balance: in each currency, all balances add up to 0
+ok 116 - f12: the books balance: in each currency, all balances add up to 0
+  ---
+  duration_ms: 21.573494
+  type: 'test'
+  ...
+# Subtest: f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+ok 117 - f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+  ---
+  duration_ms: 10.286884
+  type: 'test'
+  ...
+# Subtest: f13: transfers and captures do not count toward the limit
+ok 118 - f13: transfers and captures do not count toward the limit
+  ---
+  duration_ms: 11.643821
+  type: 'test'
+  ...
+# Subtest: f13: the limit starts again on the next UTC day
+ok 119 - f13: the limit starts again on the next UTC day
+  ---
+  duration_ms: 12.184027
+  type: 'test'
+  ...
+# Subtest: f13: a reversed withdrawal no longer counts
+not ok 120 - f13: a reversed withdrawal no longer counts
+  ---
+  duration_ms: 9.94054
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    422 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 422
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:470:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+ok 121 - f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+  ---
+  duration_ms: 6.316852
+  type: 'test'
+  ...
+# Subtest: f14: reversing a deposit flips its entries and marks the original
+ok 122 - f14: reversing a deposit flips its entries and marks the original
+  ---
+  duration_ms: 6.27689
+  type: 'test'
+  ...
+# Subtest: f14: a transaction can be reversed once; captures and reversals cannot be
+ok 123 - f14: a transaction can be reversed once; captures and reversals cannot be
+  ---
+  duration_ms: 20.161373
+  type: 'test'
+  ...
+# Subtest: f14: the account that gives money back follows the funds rule
+not ok 124 - f14: the account that gives money back follows the funds rule
+  ---
+  duration_ms: 11.136335
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    201 !== 422
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 422
+  actual: 201
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:522:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: reversing an exchange returns everything, the fee included
+ok 125 - f14: reversing an exchange returns everything, the fee included
+  ---
+  duration_ms: 10.484526
+  type: 'test'
+  ...
+# Subtest: f14: a reversal takes money from a frozen account too
+ok 126 - f14: a reversal takes money from a frozen account too
+  ---
+  duration_ms: 5.629098
+  type: 'test'
+  ...
+# Subtest: f14: a transaction with a closed account cannot be reversed
+ok 127 - f14: a transaction with a closed account cannot be reversed
+  ---
+  duration_ms: 8.479168
+  type: 'test'
+  ...
+# Subtest: f15: an account closes only at a zero balance with no active hold
+ok 128 - f15: an account closes only at a zero balance with no active hold
+  ---
+  duration_ms: 13.204869
+  type: 'test'
+  ...
+# Subtest: f15: a closed account takes part in nothing (409 INVALID_STATE)
+ok 129 - f15: a closed account takes part in nothing (409 INVALID_STATE)
+  ---
+  duration_ms: 16.414648
+  type: 'test'
+  ...
+# Subtest: f15: a closed account's history and statement can still be read
+ok 130 - f15: a closed account's history and statement can still be read
+  ---
+  duration_ms: 7.082372
+  type: 'test'
+  ...
+# Subtest: f15: a closed account is 400 before 409 for a bad amount
+ok 131 - f15: a closed account is 400 before 409 for a bad amount
+  ---
+  duration_ms: 6.472521
+  type: 'test'
+  ...
+# Subtest: f16: a statement sums a window of time
+ok 132 - f16: a statement sums a window of time
+  ---
+  duration_ms: 9.601444
+  type: 'test'
+  ...
+# Subtest: f16: from is included and to is excluded
+not ok 133 - f16: from is included and to is excluded
+  ---
+  duration_ms: 6.419304
+  type: 'test'
+  location: '/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/ECCode-lean/runner/suites/ledger-fix/_hidden/tests/money.test.js:653:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f16: from and to are required times, from before to; both come back with milliseconds
+ok 134 - f16: from and to are required times, from before to; both come back with milliseconds
+  ---
+  duration_ms: 8.539112
+  type: 'test'
+  ...
+1..134
+# tests 134
+# suites 0
+# pass 89
+# fail 45
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4271.208577

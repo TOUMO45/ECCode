@@ -1,0 +1,637 @@
+diff --git a/docs/API.md b/docs/API.md
+index 81358a0..7683abe 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -95,8 +95,9 @@ POST /transfers with `{"from", "to", "amount", "description"}` returns 201 with
+ 
+ ### 6. Account history
+ 
+-GET /accounts/{id}/transactions?limit=<n>&cursor=<c> returns 200 `{"items": [...], "nextCursor"}`.
++GET /accounts/{id}/transactions?limit=<n>&cursor=<c>&type=<types> returns 200 `{"items": [...], "nextCursor"}`.
+ - items holds every transaction with an entry on this account, newest first. Two transactions created at the same time are in reverse order of creation.
++- type is an optional comma-separated list of transaction types: deposit, withdrawal, transfer, capture, reversal (for example `type=deposit,reversal`). Only transactions of those types are listed; the order, limit and nextCursor work as before, over the filtered list. Pass the same type with the cursor to get the next page. An empty or unknown type is 400.
+ - Each item is the transaction plus two fields:
+   - accountAmount: the sum of this account's entries in it;
+   - balanceAfter: this account's balance just after it.
+@@ -112,7 +113,7 @@ PATCH /accounts/{id} with any of `{"name", "overdraftLimit", "dailyWithdrawalLim
+ ### 8. Idempotency
+ 
+ Every POST, PATCH and DELETE (except /_test/clock) accepts an optional header `Idempotency-Key`, from 1 to 255 characters long.
+-- The service stores the first response for each key, whatever its status, with the request's method, path and body.
++- The service stores the first response for each key, whatever its status, with the request's method, path (including its query string) and body.
+ - A later request with the same key and the same method, path and body gets the stored response again. Status and body are the same, the response has the header `Idempotent-Replayed: true`, and nothing is done again. The body counts as the same when it is the same JSON value, whatever the order of keys or the spacing.
+ - A later request with the same key and a different method, path or body gets 409 IDEMPOTENCY_CONFLICT. Nothing is done and nothing is stored.
+ - A key is kept for 24 hours of service-clock time from its first request. After that, it can be used anew.
+@@ -214,6 +215,15 @@ Each customer account that the reversal takes money from follows the funds rule
+ 
+ DELETE /accounts/{id} returns 200 with the account, now "closed". This works only when its balance is 0 and it has no active holds; otherwise it is 409 INVALID_STATE.
+ 
++DELETE /accounts/{id}?sweepTo=<account id> also moves the balance out first:
++- If the balance is positive, the whole balance first moves to sweepTo as a transfer of type "transfer" with description "account closed". Then the account closes. The response is 200 with the closed account, whose balance is now 0.
++- If the balance is 0, the account just closes, and nothing moves.
++- sweepTo must be another account: an empty value or the account's own id is 400 VALIDATION_ERROR, and an unknown one is 404 NOT_FOUND.
++- Both accounts must be open (409 INVALID_STATE), and sweepTo must have the same currency (422 CURRENCY_MISMATCH).
++- A negative balance or an active hold still makes it 409 INVALID_STATE, as without sweepTo.
++- When money would move, a frozen account is 423 ACCOUNT_FROZEN.
++- Without sweepTo, DELETE works as before.
++
+ A closed account takes part in nothing. Each of these is 409 INVALID_STATE:
+ - deposits, withdrawals and holds;
+ - transfers to or from it, and captures to it;
+@@ -243,3 +253,11 @@ Requests may arrive at the same time. Whatever the timing:
+ - no daily limit is exceeded;
+ - each hold is captured or voided at most once;
+ - requests that share an Idempotency-Key run once.
++
++### 18. Batch transfers
++
++POST /transfers/batch with `{"transfers": [...]}`, where each item has the body of POST /transfers.
++- transfers must be an array of 1 to 50 JSON objects; otherwise the request is 400 VALIDATION_ERROR, and nothing runs.
++- The transfers run in the given order, each exactly as POST /transfers would run it at that point, so a later transfer sees what the earlier ones did.
++- All or nothing. If every transfer succeeds, the response is 201 `{"items": [...]}`: the new transactions, in the same order. If one fails, the response is the error POST /transfers would give for it at that point, with its 0-based position added to the error object as `"index"`: `{"error": {"code", "message", "index"}}`. Then none of the batch's transfers happen.
++- Idempotency (feature 8) applies to the batch as a whole.
+diff --git a/ledger.js b/ledger.js
+index a8f846e..ccbaace 100644
+--- a/ledger.js
++++ b/ledger.js
+@@ -9,12 +9,16 @@ const { CURRENCIES, convert, exchangeFee } = require('./money');
+ const MAX_AMOUNT = 1e12;
+ const DAY_MS = 24 * 60 * 60 * 1000;
+ const REVERSIBLE = ['deposit', 'withdrawal', 'transfer'];
++const TYPES = ['deposit', 'withdrawal', 'transfer', 'capture', 'reversal'];
++const BATCH_MAX = 50;
+ 
+ class ApiError extends Error {
+-  constructor(status, code, message) {
++  // `extra` holds fields added to the error object (such as the batch "index").
++  constructor(status, code, message, extra = {}) {
+     super(message);
+     this.status = status;
+     this.code = code;
++    this.extra = extra;
+   }
+ }
+ const invalid = (m) => new ApiError(400, 'VALIDATION_ERROR', m);
+@@ -83,17 +87,30 @@ function parseLimit(raw) {
+   return Number(raw);
+ }
+ 
+-// A cursor is base64url("o<offset>"): where the next page starts in the account's history.
+-function encodeCursor(offset) {
+-  return Buffer.from(`o${offset}`).toString('base64url');
++// A cursor is base64url("k<createdMs>.<seq>") of the last transaction on a page. The next page
++// holds the transactions that sort after it, so transactions made in between never shift a page.
++function encodeCursor({ ms, seq }) {
++  return Buffer.from(`k${ms}.${seq}`).toString('base64url');
+ }
+ 
+ function decodeCursor(raw) {
+   const bad = () => invalid('malformed or unknown cursor');
+   if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) throw bad();
+-  const m = /^o([1-9]\d{0,9})$/.exec(Buffer.from(raw, 'base64url').toString('utf8'));
+-  if (!m || encodeCursor(m[1]) !== raw) throw bad();
+-  return Number(m[1]);
++  const m = /^k(\d{1,15})\.(\d{1,15})$/.exec(Buffer.from(raw, 'base64url').toString('utf8'));
++  if (!m) throw bad();
++  const cursor = { ms: Number(m[1]), seq: Number(m[2]) };
++  if (encodeCursor(cursor) !== raw) throw bad();
++  return cursor;
++}
++
++// The history filter: a comma-separated list of transaction types, or null for all of them.
++function parseTypes(raw) {
++  if (raw === null) return null;
++  const types = raw.split(',');
++  if (!types.every((t) => TYPES.includes(t))) {
++    throw invalid(`type must be a comma-separated list of ${TYPES.join(', ')}`);
++  }
++  return [...new Set(types)];
+ }
+ 
+ // ISO 8601 date or date-time. Without a zone designator it is read as UTC.
+@@ -135,7 +152,7 @@ function createLedger(db) {
+       'UPDATE system_accounts SET balance = balance + ? WHERE id = ? RETURNING balance'),
+     systemAccounts: db.prepare('SELECT * FROM system_accounts'),
+     held: db.prepare(`SELECT COALESCE(SUM(amount), 0) AS held FROM holds
+-      WHERE account_id = ? AND status = 'active'`),
++      WHERE account_id = ? AND status = 'active' AND expires_ms > ?`),
+     insertTxn: db.prepare(`INSERT INTO transactions
+       (id, type, status, amount, currency, description, created_ms, account_id, reverses, exchange)
+       VALUES (?, ?, 'posted', ?, ?, ?, ?, ?, ?, ?)`),
+@@ -146,17 +163,14 @@ function createLedger(db) {
+     entriesOf: db.prepare('SELECT account_id, amount FROM entries WHERE txn_seq = ? ORDER BY idx'),
+     markReversed: db.prepare(`UPDATE transactions SET status = 'reversed', reversed_by = ? WHERE seq = ?`),
+     withdrawnInDay: db.prepare(`SELECT COALESCE(SUM(amount), 0) AS total FROM transactions
+-      WHERE account_id = ? AND type = 'withdrawal'
++      WHERE account_id = ? AND type = 'withdrawal' AND status = 'posted'
+         AND created_ms >= ? AND created_ms < ?`),
+-    historyPage: db.prepare(`SELECT t.*, SUM(e.amount) AS account_amount, MAX(e.balance_after) AS balance_after
+-      FROM transactions t JOIN entries e ON e.txn_seq = t.seq AND e.account_id = :acc
+-      GROUP BY t.seq ORDER BY t.created_ms DESC, t.seq DESC LIMIT :lim OFFSET :off`),
+     balanceBefore: db.prepare(`SELECT COALESCE(SUM(e.amount), 0) AS total
+       FROM entries e JOIN transactions t ON t.seq = e.txn_seq
+       WHERE e.account_id = ? AND t.created_ms < ?`),
+     windowAmounts: db.prepare(`SELECT SUM(e.amount) AS amount
+       FROM entries e JOIN transactions t ON t.seq = e.txn_seq
+-      WHERE e.account_id = ? AND t.created_ms >= ? AND t.created_ms <= ? GROUP BY t.seq`),
++      WHERE e.account_id = ? AND t.created_ms >= ? AND t.created_ms < ? GROUP BY t.seq`),
+     insertHold: db.prepare(`INSERT INTO holds
+       (id, account_id, amount, currency, status, captured_amount, description, created_ms, expires_ms)
+       VALUES (?, ?, ?, ?, 'active', 0, ?, ?, ?)`),
+@@ -167,10 +181,11 @@ function createLedger(db) {
+ 
+   // ---- representations ----
+ 
+-  const heldOf = (accountId) => q.held.get(accountId).held;
++  // The amount of the account's holds that is still active at `now` (an expired hold is not).
++  const heldOf = (accountId, now) => q.held.get(accountId, now).held;
+ 
+   function accountJson(row, now) {
+-    const held = heldOf(row.id);
++    const held = heldOf(row.id, now);
+     return {
+       id: row.id,
+       name: row.name,
+@@ -242,7 +257,7 @@ function createLedger(db) {
+ 
+   // The funds rule: an account may spend X only if X <= available + overdraftLimit.
+   function ensureFunds(row, x, now) {
+-    const available = row.balance - heldOf(row.id);
++    const available = row.balance - heldOf(row.id, now);
+     if (x > available + row.overdraft_limit) {
+       throw new ApiError(422, 'INSUFFICIENT_FUNDS', `account ${row.id} has insufficient funds`);
+     }
+@@ -284,7 +299,8 @@ function createLedger(db) {
+   function patchAccount({ params, body, now }) {
+     const name = body.name === undefined ? undefined : validName(body.name);
+     const overdraft = body.overdraftLimit === undefined ? undefined : validOverdraft(body.overdraftLimit);
+-    const daily = body.dailyWithdrawalLimit == null ? undefined : validDailyLimit(body.dailyWithdrawalLimit);
++    // null removes the limit; an absent field leaves it as it is.
++    const daily = body.dailyWithdrawalLimit === undefined ? undefined : validDailyLimit(body.dailyWithdrawalLimit);
+     const acc = loadAccount(params[0]);
+     ensureOpen(acc);
+     q.updateAccount.run(
+@@ -295,11 +311,35 @@ function createLedger(db) {
+     return ok(accountJson(loadAccount(acc.id), now));
+   }
+ 
+-  function closeAccount({ params, now }) {
++  // DELETE /accounts/{id}, with an optional sweepTo: the balance moves there before the account closes.
++  function closeAccount({ params, query, now }) {
++    const sweepTo = query.get('sweepTo');
++    if (sweepTo === '' || sweepTo === params[0]) {
++      throw invalid('sweepTo must be another account id');
++    }
+     const acc = loadAccount(params[0]);
++    const target = sweepTo === null ? null : loadAccount(sweepTo);
+     ensureOpen(acc);
+-    if (acc.balance !== 0) throw invalidState('only an account with a balance of 0 can be closed');
+-    if (heldOf(acc.id) > 0) throw invalidState('an account with active holds cannot be closed');
++    if (target) ensureOpen(target);
++    if (target === null ? acc.balance !== 0 : acc.balance < 0) {
++      throw invalidState(target === null
++        ? 'only an account with a balance of 0 can be closed'
++        : 'an account with a negative balance cannot be closed');
++    }
++    if (heldOf(acc.id, now) > 0) throw invalidState('an account with active holds cannot be closed');
++    if (target) {
++      if (acc.balance > 0) ensureNotFrozen(acc);
++      if (target.currency !== acc.currency) {
++        throw new ApiError(422, 'CURRENCY_MISMATCH', 'sweepTo must have the same currency');
++      }
++      if (acc.balance > 0) {
++        post(now, {
++          type: 'transfer', amount: acc.balance, currency: acc.currency, description: 'account closed',
++          accountId: acc.id,
++          entries: [{ accountId: acc.id, amount: -acc.balance }, { accountId: target.id, amount: acc.balance }],
++        });
++      }
++    }
+     q.setStatus.run('closed', acc.id);
+     return ok(accountJson(loadAccount(acc.id), now));
+   }
+@@ -332,6 +372,7 @@ function createLedger(db) {
+     const description = optionalDescription(body.description);
+     const acc = loadAccount(params[0]);
+     ensureOpen(acc);
++    ensureNotFrozen(acc);
+     if (acc.daily_withdrawal_limit !== null) {
+       const dayStart = now - (now % DAY_MS);
+       const today = q.withdrawnInDay.get(acc.id, dayStart, dayStart + DAY_MS).total;
+@@ -340,7 +381,6 @@ function createLedger(db) {
+       }
+     }
+     ensureFunds(acc, amount, now);
+-    ensureNotFrozen(acc);
+     const txn = post(now, {
+       type: 'withdrawal', amount, currency: acc.currency, description, accountId: acc.id,
+       entries: [{ accountId: acc.id, amount: -amount }, { accountId: `world:${acc.currency}`, amount }],
+@@ -373,7 +413,7 @@ function createLedger(db) {
+     }
+     const { rate, convertedAmount } = convert(amount, from.currency, to.currency);
+     const fee = exchangeFee(amount);
+-    ensureFunds(from, amount, now);
++    ensureFunds(from, amount + fee, now);
+     const entries = [
+       { accountId: from.id, amount: -(amount + fee) },
+       { accountId: `fees:${from.currency}`, amount: fee },
+@@ -385,6 +425,49 @@ function createLedger(db) {
+     return created(txnJson(post(now, { ...base, entries, exchange })));
+   }
+ 
++  // One page of an account's history, newest first, starting after the cursor (if any).
++  // Fetches limit + 1 rows, so the caller can tell whether there is a next page.
++  function historyRows(accountId, { types, after, limit }) {
++    const where = ['e.account_id = ?'];
++    const params = [accountId];
++    if (types) {
++      where.push(`t.type IN (${types.map(() => '?').join(', ')})`);
++      params.push(...types);
++    }
++    if (after) {
++      where.push('(t.created_ms < ? OR (t.created_ms = ? AND t.seq < ?))');
++      params.push(after.ms, after.ms, after.seq);
++    }
++    params.push(limit);
++    return db.prepare(`SELECT t.*, SUM(e.amount) AS account_amount, MAX(e.balance_after) AS balance_after
++      FROM transactions t JOIN entries e ON e.txn_seq = t.seq
++      WHERE ${where.join(' AND ')}
++      GROUP BY t.seq ORDER BY t.created_ms DESC, t.seq DESC LIMIT ?`).all(...params);
++  }
++
++  // POST /transfers/batch: each transfer runs as POST /transfers would run it, in order, inside
++  // the request's savepoint, so one failure rolls back every transfer of the batch.
++  function transferBatch({ body, now }) {
++    const list = body.transfers;
++    if (!Array.isArray(list) || list.length < 1 || list.length > BATCH_MAX) {
++      throw invalid(`transfers must be an array of 1 to ${BATCH_MAX} transfer objects`);
++    }
++    for (const item of list) {
++      if (item === null || typeof item !== 'object' || Array.isArray(item)) {
++        throw invalid('each transfer must be a JSON object');
++      }
++    }
++    const items = list.map((item, index) => {
++      try {
++        return transfer({ body: item, now }).data;
++      } catch (err) {
++        if (err instanceof ApiError) throw new ApiError(err.status, err.code, err.message, { index });
++        throw err;
++      }
++    });
++    return created({ items });
++  }
++
+   function getTransaction({ params }) {
+     const row = q.txn.get(params[0]);
+     if (!row) throw notFound(`transaction ${params[0]} not found`);
+@@ -393,12 +476,14 @@ function createLedger(db) {
+ 
+   function history({ params, query }) {
+     const limit = parseLimit(query.get('limit'));
+-    const offset = query.has('cursor') ? decodeCursor(query.get('cursor')) : 0;
++    const after = query.has('cursor') ? decodeCursor(query.get('cursor')) : null;
++    const types = parseTypes(query.get('type'));
+     const acc = loadAccount(params[0]);
+-    const rows = q.historyPage.all({ acc: acc.id, lim: limit + 1, off: offset });
++    const rows = historyRows(acc.id, { types, after, limit: limit + 1 });
+     const page = rows.slice(0, limit);
+     const items = page.map((r) => ({ ...txnJson(r), accountAmount: r.account_amount, balanceAfter: r.balance_after }));
+-    const nextCursor = rows.length > limit ? encodeCursor(offset + limit) : null;
++    const last = page[page.length - 1];
++    const nextCursor = rows.length > limit ? encodeCursor({ ms: last.created_ms, seq: last.seq }) : null;
+     return ok({ items, nextCursor });
+   }
+ 
+@@ -462,6 +547,11 @@ function createLedger(db) {
+     }
+     const accounts = [...net.keys()].map(loadAccount);
+     for (const acc of accounts) ensureOpen(acc);
++    // A customer account the reversal takes money from must pass the funds rule.
++    for (const acc of accounts) {
++      const taken = net.get(acc.id);
++      if (taken < 0) ensureFunds(acc, -taken, now);
++    }
+     const txn = post(now, {
+       type: 'reversal', amount: orig.amount, currency: orig.currency, description: null,
+       accountId: orig.account_id, entries, reverses: orig.id,
+@@ -519,6 +609,7 @@ function createLedger(db) {
+     ['POST', `/accounts/${ID}/unfreeze`, setFrozen(false)],
+     ['GET', `/accounts/${ID}/statement`, statement],
+     ['POST', '/transfers', transfer],
++    ['POST', '/transfers/batch', transferBatch],
+     ['GET', `/transactions/${ID}`, getTransaction],
+     ['POST', `/transactions/${ID}/reverse`, reverse],
+     ['GET', `/holds/${ID}`, getHold],
+diff --git a/money.js b/money.js
+index fd4c673..5ced4cb 100644
+--- a/money.js
++++ b/money.js
+@@ -41,9 +41,9 @@ function convert(amount, source, target) {
+   return { rate, convertedAmount: Number(divHalfEven(num, den)) };
+ }
+ 
+-// fee = 1% of the amount, at least 1.
++// fee = 1% of the amount, rounded half to even (exactly, in integers), at least 1.
+ function exchangeFee(amount) {
+-  return Math.max(Math.round(amount / 100), 1);
++  return Math.max(Number(divHalfEven(BigInt(amount), 100n)), 1);
+ }
+ 
+ module.exports = { CURRENCIES, DECIMALS, RATES, convert, exchangeFee, divHalfEven };
+diff --git a/server.js b/server.js
+index 0980963..ce88d71 100644
+--- a/server.js
++++ b/server.js
+@@ -28,8 +28,8 @@ const keys = {
+     (key, method, path, body, status, response, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)`),
+ };
+ 
+-const errorBody = (code, message) => JSON.stringify({ error: { code, message } });
+-const errorResult = (status, code, message) => ({ status, body: errorBody(code, message), headers: {} });
++const errorBody = (code, message, extra = {}) => JSON.stringify({ error: { code, message, ...extra } });
++const errorResult = (status, code, message, extra) => ({ status, body: errorBody(code, message, extra), headers: {} });
+ 
+ // A request without a body counts as {}. Anything else must be a JSON object.
+ function parseBody(raw) {
+@@ -77,23 +77,24 @@ function dispatch(method, path, query, raw, now) {
+   } catch (err) {
+     db.exec('ROLLBACK TO request');
+     db.exec('RELEASE request');
+-    if (err instanceof ApiError) return errorResult(err.status, err.code, err.message);
++    if (err instanceof ApiError) return errorResult(err.status, err.code, err.message, err.extra);
+     throw err;
+   }
+ }
+ 
+ // Feature 8: replay the stored response, refuse a different request, or run and store.
+-function withIdempotency(key, method, path, raw, now, run) {
++// `target` is the request target (path and query string).
++function withIdempotency(key, method, target, raw, now, run) {
+   const body = canonicalBody(raw);
+   const prior = keys.get.get(key);
+   if (prior && now - prior.created_ms < KEY_TTL_MS) {
+-    if (prior.method === method && prior.path === path) {
++    if (prior.method === method && prior.path === target && prior.body === body) {
+       return { status: prior.status, body: prior.response, headers: { 'Idempotent-Replayed': 'true' } };
+     }
+     return errorResult(409, 'IDEMPOTENCY_CONFLICT', 'this Idempotency-Key was used for a different request');
+   }
+   const result = run();
+-  keys.put.run(key, method, path, body, result.status, result.body, now);
++  keys.put.run(key, method, target, body, result.status, result.body, now);
+   return result;
+ }
+ 
+@@ -121,14 +122,14 @@ function handle(req, raw) {
+   if (path === '/_test/clock') return testClock(method, raw);
+ 
+   const key = IDEMPOTENT_METHODS.includes(method) ? req.headers['idempotency-key'] : undefined;
+-  if (key !== undefined && (key.length < 1 || key.length > 255)) {
++  if (key !== undefined && ([...key].length < 1 || [...key].length > 255)) {
+     return errorResult(400, 'VALIDATION_ERROR', 'Idempotency-Key must be 1 to 255 characters long');
+   }
+   const now = clockNow();
+   db.exec('BEGIN IMMEDIATE');
+   try {
+     const run = () => dispatch(method, path, query, raw, now);
+-    const result = key === undefined ? run() : withIdempotency(key, method, path, raw, now, run);
++    const result = key === undefined ? run() : withIdempotency(key, method, req.url, raw, now, run);
+     db.exec('COMMIT');
+     return result;
+   } catch (err) {
+diff --git a/test/ledger.test.js b/test/ledger.test.js
+index 3a404c2..44fe966 100644
+--- a/test/ledger.test.js
++++ b/test/ledger.test.js
+@@ -672,6 +672,230 @@ test('error precedence, unknown routes and the test clock', async () => {
+   assert.ok(now > t0);
+ });
+ 
++// ---- regressions for the reported problems, and features A-C (batch, type filter, sweepTo) ----
++
++const DAY = 86400000;
++async function toNextUtcMidnight() {
++  const now = await advance(1);
++  const next = Math.floor(now / DAY) * DAY + DAY;
++  await advance(Math.ceil((next - now) / 1000) + 60);
++}
++
++test('18. exchange fee rounds half to even, and the funds rule covers amount plus fee', async () => {
++  const usd = await account('USD');
++  const eur = await account('EUR');
++  await deposit(usd.id, 2000);
++  // 1% of 1250 is 12.5, which rounds to 12 (not 13).
++  const x = await api('POST', '/transfers', { from: usd.id, to: eur.id, amount: 1250, exchange: true });
++  assert.equal(x.status, 201);
++  assert.equal(x.body.exchange.fee, 12);
++  assert.equal((await get(usd.id)).balance, 2000 - 1262);
++  // 738 left: 738 + fee 7 = 745 is more than the balance, so it is refused.
++  isError(await api('POST', '/transfers', { from: usd.id, to: eur.id, amount: 738, exchange: true }), 422, 'INSUFFICIENT_FUNDS');
++  assert.equal((await get(usd.id)).balance, 738);
++  assert.equal((await api('POST', '/transfers', { from: usd.id, to: eur.id, amount: 730, exchange: true })).status, 201);
++  assert.equal((await get(usd.id)).balance, 1);
++  await assertBooksBalance();
++});
++
++test('18. idempotency: a reused key with a different body is a conflict and changes nothing', async () => {
++  const a = await account('USD');
++  const h = { 'Idempotency-Key': 'reused-body' };
++  const first = await api('POST', `/accounts/${a.id}/deposits`, { amount: 10 }, h);
++  assert.equal(first.status, 201);
++  isError(await api('POST', `/accounts/${a.id}/deposits`, { amount: 20 }, h), 409, 'IDEMPOTENCY_CONFLICT');
++  assert.equal((await get(a.id)).balance, 10);
++  const again = await api('POST', `/accounts/${a.id}/deposits`, { amount: 10 }, h);
++  assert.equal(again.headers.get('idempotent-replayed'), 'true');
++});
++
++test('18. history pages do not shift when transactions arrive between page requests', async () => {
++  const a = await account('USD');
++  const ids = [];
++  for (let i = 1; i <= 25; i++) ids.push((await deposit(a.id, i)).id);
++  const p1 = (await api('GET', `/accounts/${a.id}/transactions?limit=10`)).body;
++  assert.deepEqual(p1.items.map((x) => x.id), ids.slice(15).reverse());
++  for (let i = 0; i < 3; i++) await deposit(a.id, 1);
++  const p2 = (await api('GET', `/accounts/${a.id}/transactions?limit=10&cursor=${p1.nextCursor}`)).body;
++  assert.deepEqual(p2.items.map((x) => x.id), ids.slice(5, 15).reverse());
++  const p3 = (await api('GET', `/accounts/${a.id}/transactions?limit=10&cursor=${p2.nextCursor}`)).body;
++  assert.deepEqual(p3.items.map((x) => x.id), ids.slice(0, 5).reverse());
++  assert.equal(p3.nextCursor, null);
++});
++
++test('18. history type filter', async () => {
++  const a = await account('USD', { overdraftLimit: 100 });
++  const b = await account('USD');
++  const d = await deposit(a.id, 500);
++  const w = (await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 50 })).body;
++  const t = (await api('POST', '/transfers', { from: a.id, to: b.id, amount: 100 })).body;
++  const list = (q) => api('GET', `/accounts/${a.id}/transactions?${q}`);
++  assert.deepEqual((await list('type=deposit')).body.items.map((x) => x.id), [d.id]);
++  assert.deepEqual((await list('type=deposit,withdrawal')).body.items.map((x) => x.id), [w.id, d.id]);
++  assert.deepEqual((await list('type=transfer')).body.items.map((x) => x.id), [t.id]);
++  const p1 = (await list('type=deposit,withdrawal,transfer&limit=2')).body;
++  assert.deepEqual(p1.items.map((x) => x.id), [t.id, w.id]);
++  const p2 = (await list(`type=deposit,withdrawal,transfer&limit=2&cursor=${p1.nextCursor}`)).body;
++  assert.deepEqual(p2.items.map((x) => x.id), [d.id]);
++  assert.equal(p2.nextCursor, null);
++  for (const q of ['type=', 'type=deposit,', 'type=refund', 'type=Deposit', 'type=deposit,refund']) {
++    isError(await list(q), 400, 'VALIDATION_ERROR');
++  }
++});
++
++test('18. a reversed withdrawal no longer counts toward the daily limit', async () => {
++  await toNextUtcMidnight();
++  const a = await account('USD', { dailyWithdrawalLimit: 500 });
++  await deposit(a.id, 1000);
++  const w = (await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 300 })).body;
++  isError(await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 300 }), 422, 'LIMIT_EXCEEDED');
++  assert.equal((await api('POST', `/transactions/${w.id}/reverse`)).status, 201);
++  assert.equal((await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 500 })).status, 201);
++});
++
++test('18. an expired hold no longer counts as held', async () => {
++  const a = await account('USD');
++  await deposit(a.id, 1000);
++  await api('POST', `/accounts/${a.id}/holds`, { amount: 1000, expiresInSeconds: 60 });
++  isError(await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 1 }), 422, 'INSUFFICIENT_FUNDS');
++  await advance(60);
++  assert.equal((await get(a.id)).held, 0);
++  assert.equal((await get(a.id)).available, 1000);
++  assert.equal((await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 1000 })).status, 201);
++});
++
++test('18. frozen accounts: 423 before 422; PATCH with null removes the daily limit', async () => {
++  const a = await account('USD', { dailyWithdrawalLimit: 100 });
++  const b = await account('USD');
++  await deposit(a.id, 50);
++  await api('POST', `/accounts/${a.id}/freeze`);
++  isError(await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 500 }), 423, 'ACCOUNT_FROZEN');
++  isError(await api('POST', '/transfers', { from: a.id, to: b.id, amount: 500 }), 423, 'ACCOUNT_FROZEN');
++  await api('POST', `/accounts/${a.id}/unfreeze`);
++  const p = await api('PATCH', `/accounts/${a.id}`, { dailyWithdrawalLimit: null });
++  assert.equal(p.status, 200);
++  assert.equal(p.body.dailyWithdrawalLimit, null);
++  assert.equal((await api('POST', `/accounts/${a.id}/withdrawals`, { amount: 50 })).status, 201);
++});
++
++test('18. a reversal that would take money the receiver has spent is refused', async () => {
++  const a = await account('USD');
++  const b = await account('USD', { overdraftLimit: 100 });
++  await deposit(a.id, 500);
++  const t = (await api('POST', '/transfers', { from: a.id, to: b.id, amount: 500 })).body;
++  await api('POST', `/accounts/${b.id}/withdrawals`, { amount: 400 });
++  isError(await api('POST', `/transactions/${t.id}/reverse`), 422, 'INSUFFICIENT_FUNDS');
++  assert.equal((await get(b.id)).balance, 100);
++  assert.equal((await api('GET', `/transactions/${t.id}`)).body.status, 'posted');
++  await deposit(b.id, 400);
++  assert.equal((await api('POST', `/transactions/${t.id}/reverse`)).status, 201);
++  assert.equal((await get(b.id)).balance, 0);
++  await assertBooksBalance();
++});
++
++test('18. statements: a transaction at the end of the window is not counted', async () => {
++  const a = await account('USD');
++  await deposit(a.id, 100);
++  await advance(1);
++  const d = await deposit(a.id, 50);
++  const before = (await api('GET', `/accounts/${a.id}/statement?from=2000-01-01T00:00:00Z&to=${d.createdAt}`)).body;
++  assert.equal(before.count, 1);
++  assert.equal(before.closingBalance, 100);
++  const after = (await api('GET', `/accounts/${a.id}/statement?from=${d.createdAt}&to=2100-01-01T00:00:00Z`)).body;
++  assert.equal(after.count, 1);
++  assert.equal(after.openingBalance, 100);
++});
++
++test('18. batch transfers: in order, all or nothing', async () => {
++  const a = await account('USD');
++  const b = await account('USD');
++  const c = await account('USD');
++  const e = await account('EUR');
++  await deposit(a.id, 300);
++  const ok = await api('POST', '/transfers/batch', { transfers: [
++    { from: a.id, to: b.id, amount: 200, description: 'one' },
++    { from: b.id, to: c.id, amount: 150 },
++  ] });
++  assert.equal(ok.status, 201);
++  assert.deepEqual(ok.body.items.map((t) => t.description), ['one', null]);
++  assert.deepEqual(ok.body.items.map((t) => t.type), ['transfer', 'transfer']);
++  assert.deepEqual([(await get(a.id)).balance, (await get(b.id)).balance, (await get(c.id)).balance], [100, 50, 150]);
++
++  const short = await api('POST', '/transfers/batch', { transfers: [
++    { from: a.id, to: b.id, amount: 60 },
++    { from: a.id, to: c.id, amount: 60 },
++  ] });
++  isError(short, 422, 'INSUFFICIENT_FUNDS');
++  assert.equal(short.body.error.index, 1);
++  assert.deepEqual([(await get(a.id)).balance, (await get(b.id)).balance, (await get(c.id)).balance], [100, 50, 150]);
++
++  const missing = await api('POST', '/transfers/batch', { transfers: [{ from: a.id, to: 'acc_missing', amount: 1 }] });
++  isError(missing, 404, 'NOT_FOUND');
++  assert.equal(missing.body.error.index, 0);
++
++  const cur = await api('POST', '/transfers/batch', { transfers: [
++    { from: a.id, to: b.id, amount: 1 },
++    { from: a.id, to: e.id, amount: 1 },
++  ] });
++  isError(cur, 422, 'CURRENCY_MISMATCH');
++  assert.equal(cur.body.error.index, 1);
++
++  const same = await api('POST', '/transfers/batch', { transfers: [
++    { from: a.id, to: b.id, amount: 1 },
++    { from: a.id, to: a.id, amount: 1 },
++  ] });
++  isError(same, 400, 'VALIDATION_ERROR');
++  assert.equal(same.body.error.index, 1);
++
++  for (const body of [{}, { transfers: [] }, { transfers: 'x' }, { transfers: Array(51).fill({ from: a.id, to: b.id, amount: 1 }) },
++    { transfers: [1] }, { transfers: [null] }, { transfers: [[]] }, { transfers: [{ from: a.id, to: b.id, amount: 1 }, 'x'] }]) {
++    const r = await api('POST', '/transfers/batch', body);
++    isError(r, 400, 'VALIDATION_ERROR');
++    assert.equal(r.body.error.index, undefined);
++  }
++  assert.equal((await api('POST', '/transfers/batch', { transfers: Array(50).fill({ from: a.id, to: b.id, amount: 1 }) })).status, 201);
++  assert.deepEqual([(await get(a.id)).balance, (await get(b.id)).balance], [50, 100]);
++  await assertBooksBalance();
++});
++
++test('18. closing an account can sweep its balance to another account', async () => {
++  const a = await account('USD');
++  const b = await account('USD');
++  const e = await account('EUR');
++  await deposit(a.id, 500);
++  isError(await api('DELETE', `/accounts/${a.id}?sweepTo=`), 400, 'VALIDATION_ERROR');
++  isError(await api('DELETE', `/accounts/${a.id}?sweepTo=${a.id}`), 400, 'VALIDATION_ERROR');
++  isError(await api('DELETE', `/accounts/${a.id}?sweepTo=acc_missing`), 404, 'NOT_FOUND');
++  isError(await api('DELETE', `/accounts/${a.id}?sweepTo=${e.id}`), 422, 'CURRENCY_MISMATCH');
++  await api('POST', `/accounts/${a.id}/freeze`);
++  isError(await api('DELETE', `/accounts/${a.id}?sweepTo=${b.id}`), 423, 'ACCOUNT_FROZEN');
++  await api('POST', `/accounts/${a.id}/unfreeze`);
++  const closed = await api('DELETE', `/accounts/${a.id}?sweepTo=${b.id}`);
++  assert.equal(closed.status, 200);
++  assert.equal(closed.body.status, 'closed');
++  assert.equal(closed.body.balance, 0);
++  assert.equal((await get(b.id)).balance, 500);
++  const moved = (await api('GET', `/accounts/${a.id}/transactions?type=transfer`)).body.items;
++  assert.equal(moved[0].description, 'account closed');
++  assert.equal(moved[0].amount, 500);
++  await assertBooksBalance();
++
++  // A closed sweep target, a negative balance, and an empty account.
++  const c = await account('USD');
++  await api('DELETE', `/accounts/${c.id}`);
++  const d = await account('USD');
++  await deposit(d.id, 10);
++  isError(await api('DELETE', `/accounts/${d.id}?sweepTo=${c.id}`), 409, 'INVALID_STATE');
++  const n = await account('USD', { overdraftLimit: 50 });
++  await api('POST', `/accounts/${n.id}/withdrawals`, { amount: 20 });
++  isError(await api('DELETE', `/accounts/${n.id}?sweepTo=${b.id}`), 409, 'INVALID_STATE');
++  const z = await account('USD');
++  const zc = await api('DELETE', `/accounts/${z.id}?sweepTo=${b.id}`);
++  assert.equal(zc.status, 200);
++  assert.equal((await get(b.id)).balance, 500);
++  await assertBooksBalance();
++});
++
+ test('data survives a restart; /_test/clock is 404 without LEDGER_TEST_CLOCK', async () => {
+   const a = await account('GBP', { overdraftLimit: 10 });
+   const d = (await api('POST', `/accounts/${a.id}/deposits`, { amount: 300 }, { 'Idempotency-Key': 'persist' })).body;

@@ -2258,3 +2258,75 @@ for weaker models (GLM-5.3-Flash: 58-72 alone, 88-90 with the plugin, A80-A81). 
 model has to be looked for in other work: changing a large existing codebase, finding bugs from vague reports,
 long projects. **No paid run is proposed on ledger-brief:** by A88's rule, cc-plain would very likely reach
 90 of 95. The budget stays at $1.07 of $18 spent. The suite stays: a harder test for weak models.
+
+### A90. ledger-fix: an existing codebase with reported bugs and new features (written 9 Dec, before any paid run on it)
+
+*Why.* A89: on clear greenfield briefs, Haiku 5.5 alone builds at the top (88 of 91 on the shop, 95 of 95 on
+ledger-brief). Senior work is also changing code that already exists: finding a bug from a vague report,
+fixing it at its cause without breaking anything else, and adding features in the code's own style. The user
+asked for such a test, built free, with a free Haiku probe first and no paid run without asking.
+
+*The project* (`runner/suites/ledger-fix/README.md`). The starting code is the ledger-brief reference (about
+900 lines) with its API docs (`docs/API.md`, the ledger-brief brief as a contract) and its own test suite, which
+passes 19 of 19. Ten bugs were planted in it, and the task gives them as ten support tickets that say what
+people saw, never where:
+1. the exchange fee rounds half up with floating point (docs: half to even);
+2. an exchange checks the funds rule on the amount without the fee;
+3. a reused Idempotency-Key replays even when the body differs;
+4. history pages by offset, so a payment that arrives between pages repeats a transaction;
+5. a reversed withdrawal still counts toward the daily limit;
+6. an expired hold still counts as held (its status says expired);
+7. a statement includes a transaction made exactly at its `to` time;
+8. PATCH treats `dailyWithdrawalLimit: null` as "not given";
+9. a frozen account's withdrawal checks the funds before the freeze (422 instead of 423);
+10. a reversal skips the funds rule.
+The task also asks for three features: batch transfers (all or nothing, the failing item's index in the
+error), a history filter by type (with cursors), and closing an account while sweeping its money to another.
+The docs win where code and docs disagree, and `npm test` must still pass.
+
+*Grading.* 134 hidden tests: the 95 ledger-brief tests unchanged, 19 for the reported bugs (`bugs.test.js`) and
+20 for the features (`features.test.js`). `fairTests` is 134.
+
+*Checked at zero cost (9 Dec). Logs: `runner/results/a90-checks/`.*
+- The unchanged starting code scores **89 of 134** (84 of the 95 old tests, 2 of 19 bug tests, 3 of 20
+  feature tests), directly and through `regrade.js`. Each of the 11 old tests it fails tests one reported bug:
+  no hidden test grades a bug that was not reported.
+- The fixed reference (`_reference/`) scores 134 of 134 through `regrade.js`, and passes the starting code's
+  own 19 tests and its own self-test.
+- The whole chain (real Claude Code in the sandbox, the stand-in model, the plugin, grading) runs on this
+  suite: the workspace holds the starting code and the prompt, and an unchanged build grades 89 of 134.
+- One planned bug was dropped before any run: a hold that expires one millisecond late cannot be tested, since
+  the service clock is real time plus an offset and never lands exactly on the expiry. "Expired holds still
+  block money" replaced it.
+- `suites/ledger-fix/split.js` splits a grade into its three parts (old, bugs, features).
+
+*Spend ledger.* The A88 paid runs ran in a child session, and their ledger file is not in this container
+(`/home/user/harness/haiku-ledger.jsonl` does not exist here). Before any paid run from this container, that
+file gets one record of the $1.07 already spent, so the $18 ceiling still counts it.
+
+*A Haiku probe* (as in A89: a sub-agent of this session on the `haiku` model, this session's account, not the
+user's key; its own copy of the starting repository with PROMPT.md, told to stay inside it). In about 6
+minutes and 44 tool calls (19 shell commands, 24 edits) it fixed all ten reports, each at its planted cause,
+added the three features, updated `docs/API.md`, and added 11 tests of its own (`npm test` 30 of 30). Graded
+with the hidden tests: **134 of 134** (old 95/95, bugs 19/19, features 20/20). It listed three judgement calls
+of its own (an idempotency key compares the query string too; sweepTo's currency is checked even at a zero
+balance; key length counts characters). Its transcript shows no read outside its directory. It made one stray
+call to this session's task-suggestion tool, with placeholder text; the call timed out after 60 s. Logs:
+`runner/results/a90-checks/haiku-probe.*` (its full change is `haiku-probe.patch`).
+
+*What it shows.* On three projects ECCode made, Haiku 5.5 alone is at the top-model bar: 88 of 91 on the shop
+in real Claude Code (A88), and in the probes 95 of 95 on ledger-brief (A89) and 134 of 134 on ledger-fix. Ten
+vague bug reports in an existing codebase did not separate it from a top model either: it found every cause
+and broke nothing. So these tests cannot show what ECCode adds for Haiku, and **no paid run is proposed on
+ledger-fix.** The budget stays at $1.07 of $18 spent.
+
+*Limits.* One probe per project. A probe is not the A88 setup (no sandbox, no router, and a sub-agent's
+instructions differ from plain Claude Code's), and no project has both a probe and a real run to compare. ECCode
+wrote all three projects; each is small (under 1,500 lines), documented, and has a rule in the docs for every
+graded behaviour. Real work is often larger and less documented.
+
+*Next, for the user to choose.* ECCode's measured value is for weaker models (GLM-5.3-Flash: 58-72 alone,
+88-90 with the plugin, A80-A81). For Haiku, a test that separates it from a top model would have to be much
+larger or less specified (a real open-source repository's issues, hours of work), and would cost more to build,
+run and grade. Recommendation: spend nothing more on Haiku with these projects; keep ledger-brief and ledger-fix
+as harder tests for weak models.

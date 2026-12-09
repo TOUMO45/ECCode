@@ -13,7 +13,7 @@ project like a senior engineer, with as few human touches as possible, always te
 Read first:
 - `runner/REPORT-2026-12-01.md`: where things stand.
 - `runner/ROADMAP.md` (v3).
-- `runner/PROTOCOL.md` A56-A89: every rule, written before its run, and every result.
+- `runner/PROTOCOL.md` A56-A90: every rule, written before its run, and every result.
 
 ## Where we are
 
@@ -27,7 +27,7 @@ Read first:
 - The setup is in the plugin as `/eccode:weak-build` (skill `weak-build-method`, renamed in A87: the old shared name hid the skill in Claude Code; CLI `eccode build defaults|check-format|check checks|check alternatives|final-check`; PROTOCOL A84). It now begins with a study of the alternatives and ends with a comparison (A85).
 - Measuring it inside Claude Code (PROTOCOL A87): `runner/scripts/cc-build.sh <label> weak-build|plain [openrouter|dahl]` runs Claude Code 2.1.337 headless in a sandbox with no network of its own, behind a local router (`runner/lib/ccrouter.js`: Anthropic Messages in, chat completions out, temperature 0, ledger and ceilings) and a filtering proxy (`runner/lib/egress.js`). Checked end to end at zero cost with a scripted model. Attempt 1 on OpenRouter stopped for lack of credit ($0.08, no result).
 - Haiku 5.5 inside Claude Code (PROTOCOL A88): `cc-build.sh <label> weak-build|plain anthropic`. The router's `anthropic` provider passes requests to the Anthropic API unchanged except the model (forced to `claude-haiku-5-5`), the sampling parameters (dropped) and the key (`ECCODE_ANTHROPIC_KEY`, the router's environment only). Ledger `/home/user/harness/haiku-ledger.jsonl`, $18 in all, $4.50 a build. Checked end to end at zero cost through `fake-anthropic=<url>`. The key must be named `ECCODE_ANTHROPIC_KEY`, never `ANTHROPIC_API_KEY` (Claude Code itself would bill it).
-- Haiku 5.5 results (A88-A89): on the shop, Haiku alone 88 of 91 in 8 minutes ($0.20), with the plugin 89 in 40 minutes ($0.86). On ECCode's harder suite `ledger-brief` (95 tests; `cc-build.sh <label> <arm> anthropic ledger-brief`), a free Haiku probe scored 95 of 95 alone. Clear greenfield briefs do not separate Haiku from a top model; no paid run was made on the ledger. Spent: $1.07 of the user's $18.
+- Haiku 5.5 results (A88-A89): on the shop, Haiku alone 88 of 91 in 8 minutes ($0.20), with the plugin 89 in 40 minutes ($0.86). On ECCode's harder suite `ledger-brief` (95 tests; `cc-build.sh <label> <arm> anthropic ledger-brief`), a free Haiku probe scored 95 of 95 alone. On `ledger-fix` (A90: the ledger as an existing codebase with 10 planted bugs given as vague reports, plus 3 new features; 134 tests; the unchanged code scores 89), a free Haiku probe scored 134 of 134 alone. Neither greenfield briefs nor this brownfield task separate Haiku from a top model; no paid run was made on either ledger suite. Spent: $1.07 of the user's $18 (the A88 spend ledger lives in the child session's container, not here: seed it before any paid run from here).
 - Builds resume by themselves after a container restart (PROTOCOL A86): `full-build.sh` registers in
   `runner/scripts/runs.js`, and a SessionStart hook restarts the cut builds from their checkpoints.
 - Runner tests: 191 pass. Known flaky (9 Dec): `runs.test.js` "a build that died in this boot is not resumed unless forced..." failed 2 of 10 full-suite runs and 0 of 12 runs alone; a timing race under load, cause not yet found. Plugin tests: 1782 pass.
