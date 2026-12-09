@@ -3,7 +3,7 @@
 // million tokens, Anthropic first-party rates as listed on 2026-11-03). Tokens
 // are measured; the dollar figure is an estimate from these prices and is
 // reported as such (costBasis). Cache writes are taken at 1.25x the input rate
-// and cache reads at 0.1x unless a model lists its own read rate.
+// (2x for the one-hour cache) and cache reads at 0.1x unless a model lists its own read rate.
 
 const PRICES = {
   // Haiku 5.5: prompts above 100K tokens are billed at the higher rates.
@@ -32,8 +32,11 @@ function costOf(model, usage, override = null) {
   const inRate = long ? p.longInput : p.input;
   const outRate = long ? p.longOutput : p.output;
   const readRate = p.cacheRead !== undefined && !long ? p.cacheRead : inRate * 0.1;
-  const writeRate = inRate * 1.25;
-  return (input * inRate + output * outRate + read * readRate + write * writeRate) / 1e6;
+  // Writes to the one-hour cache cost 2x the input rate (five-minute writes 1.25x); the usage splits them when
+  // the API reports the split (cache_creation), and the whole write is taken at 1.25x otherwise.
+  const split = usage.cache_creation && typeof usage.cache_creation === 'object' ? usage.cache_creation : null;
+  const write1h = split ? Math.min(write, Number(split.ephemeral_1h_input_tokens || 0)) : 0;
+  return (input * inRate + output * outRate + read * readRate + (write - write1h) * inRate * 1.25 + write1h * inRate * 2) / 1e6;
 }
 
 module.exports = { PRICES, COST_BASIS, priceOf, costOf };

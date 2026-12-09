@@ -2109,3 +2109,69 @@ again from scratch.
   all 20 features in one reasoning step of 24,099 tokens (5.5 minutes).
 - Logs and the ledger: `runner/results/a87-attempt1/`. A87 waits for credit on OpenRouter; the next
   attempt starts four fresh builds.
+
+### A88. Claude Haiku 5.5 inside Claude Code, with and without ECCode (written 9 Dec, before any run; the user set $10-20)
+
+*Question.* Does the plugin lift Claude Haiku 5.5, Anthropic's smallest current model, to a top model's
+result on the shop, run as a user would run it in Claude Code? The user's aim: Haiku with ECCode codes at the
+level of Claude Fable 5.2.
+
+*What this can show, and what it cannot.* The shop has 91 fair hidden tests. A build at 87 or more leaves at
+most 4 tests for any stronger model to win on this project, so a Fable build is not needed to compare: one
+would cost an estimated $15-40, over the budget. It cannot show "Fable level" in general: one project, one
+kind of task. ECCode adds a way of working (study, plan, tests first, small steps, browser checks), not
+reasoning.
+
+*Arms,* on wb-express-brief20, as in A87: **cc-wb** (Claude Code + the plugin, `/eccode:weak-build <brief>`)
+and **cc-plain** (Claude Code alone, the brief). Sandbox, workspace, grading (`regrade.js`, 91 fair tests),
+resume after a restart: as in A87, unchanged.
+
+*The model.* `claude-haiku-5-5` on the Anthropic API, through the router's pass-through
+(`runner/lib/ccrouter.js`, provider `anthropic`). The request goes out as Claude Code wrote it, except:
+- the model is forced on every request, the plugin's agents and Claude Code's own small requests included,
+  so nothing is billed at a larger model's price;
+- `temperature`, `top_p` and `top_k` are dropped: Haiku 5.5 refuses non-default values, so there is no
+  temperature 0 here (unlike A80 and A87). Both arms run alike;
+- thinking and effort are as Claude Code sets them for Haiku, logged for every request;
+- the key comes from `ECCODE_ANTHROPIC_KEY` in the router's environment only. The sandbox never sees it.
+
+*Budget, said now.* The user's limit is $10-20. Router ceilings: $18 for the experiment
+(`/home/user/harness/haiku-ledger.jsonl`), $4.50 per build. The ledger prices measured tokens at list prices:
+$0.10 input and $0.50 output per million; $0.50 and $2.50 for prompts above 100K tokens; cache reads at 0.1x
+input, cache writes at 1.25x (2x for the one-hour cache). These are estimates. The hard lock is the spend
+limit the user sets on the key's workspace in the Claude Console, and the Console's usage is the true figure.
+Estimated $1-4 per build.
+
+*Order.*
+1. One cc-wb and one cc-plain, at the same time. The per-build ceilings cap the pair at $9.
+2. Only if both builds of step 1 are graded within budget: a second pair, up to $18 in all.
+
+*Decision rule.*
+- Haiku with ECCode reaches the top-model bar on the shop if its builds reach 87 of 91 or more.
+- The plugin adds value if cc-wb's mean is at least 5 tests above cc-plain's (as in A87). With one pair only,
+  the result is reported as one seed: a signal, not a proof.
+- If cc-plain also reaches 87, the shop is too easy for Haiku: the plugin's value is not shown on it, and a
+  harder project is needed. That is reported, not hidden.
+- A build stopped by a ceiling is graded as it stands and reported as stopped. Cost, tokens, time and
+  requests are reported per build.
+
+*Checked at zero cost before any paid call (9 Dec, 11:20-11:35 UTC). Logs: `runner/results/a88-checks/`.*
+- Eight router tests against a fake Anthropic API (`test/ccrouter-anthropic.test.js`): the stream reaches Claude
+  Code byte for byte; a request for a larger model goes out as Haiku; the sampling parameters and the sign-in
+  beta are dropped; the router's key replaces the caller's; usage is billed at Haiku's prices, one-hour cache
+  writes at 2x and prompts above 100K at the higher rate; a refused key, a credit refusal or a ceiling stops
+  the build before the next call; a rate limit passes through with its retry-after; token counting is
+  forwarded and never billed. Runner tests: 191 pass.
+- Real Claude Code in the sandbox, both arms, through a stand-in Anthropic API (an inner router in front of
+  the scripted model): every request served as `claude-haiku-5-5`. Claude Code asks Haiku for effort
+  `medium`, adaptive thinking and `max_tokens` 128000, with the betas interleaved-thinking, claude-code and
+  effort. The plugin's skill loads (cc-wb). The browser works. The sandbox cannot reach api.anthropic.com,
+  GitHub or OpenRouter (4 blocked connections each). The ledger meters each request; grading and the end
+  line run.
+- A `CLAUDE_CODE_MESSAGING_TOKEN` is visible inside the sandbox. It is Claude Code's own (its hash differs
+  from this machine's); nothing of the machine's is passed.
+- A wrong key is caught by the free key check (Anthropic's model list answers 401) before the router or
+  Claude Code starts. Nothing is written to the ledger.
+- Not run yet: no paid call. The user saved the key as `ANTHROPIC_API_KEY` in the cloud environment. This
+  session sees environment variables only after a restart, and that name could make Claude Code itself bill
+  the key; the user is asked to rename it `ECCODE_ANTHROPIC_KEY`.

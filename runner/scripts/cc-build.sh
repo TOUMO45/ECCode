@@ -3,6 +3,7 @@
 # (PROTOCOL A87). Two arms: "weak-build" runs `/eccode:weak-build <brief>` with the ECCode plugin; "plain" gives
 # Claude Code the brief alone, with no plugin.
 #   cc-build.sh <label> <weak-build|plain> [openrouter|dahl|fake=<OpenAI-compatible base URL>]
+#   (A88) also: anthropic (Claude Haiku 5.5, the key in ECCODE_ANTHROPIC_KEY) | fake-anthropic=<URL of a stand-in Anthropic API>
 # The model: GLM-5.3-Flash. "openrouter" (default) meters USD in /home/user/harness/cc-ledger.jsonl ($15 for the
 # round, $5 and 40M tokens per build); "dahl" meters tokens in the dahl ledger; "fake=" is for tests (no cost).
 # Isolation: bubblewrap with no network of its own. The build reaches the router and a filtering proxy (no GitHub,
@@ -71,23 +72,41 @@ case $UP in
     UPSTREAM='{"provider":"openai-compat","baseUrl":"https://inference.dahl.global/v1","model":"zai-org/GLM-5.3-Flash","prices":{"input":0,"output":0,"cacheRead":0},"maxTokens":32000}'
     # The dahl quota (100M tokens) stops at 85%: until it is raised, this refuses the first request.
     LEDGER="{\"file\":\"/home/user/harness/dahl-ledger-4.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingTokens\":85000000,\"runMaxTokens\":40000000}" ;;
+  anthropic)
+    # A88: Claude Haiku 5.5 on the Anthropic API, the key from ECCODE_ANTHROPIC_KEY (the router's environment only,
+    # never the sandbox's). $18 for the whole experiment, $4.50 a build, at list prices (lib/pricing.js).
+    UPSTREAM='{"provider":"anthropic","model":"claude-haiku-5-5","keyEnv":"ECCODE_ANTHROPIC_KEY"}'
+    LEDGER="{\"file\":\"/home/user/harness/haiku-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":18,\"runMaxUsd\":4.5,\"runMaxTokens\":200000000}" ;;
+  fake-anthropic=*)
+    # A local stand-in for the Anthropic API (zero-cost checks): billed in the ledger at Haiku's prices all the same.
+    export ECCODE_FAKE_ANTHROPIC_KEY=fake
+    UPSTREAM="{\"provider\":\"anthropic\",\"baseUrl\":\"${UP#fake-anthropic=}\",\"model\":\"claude-haiku-5-5\",\"keyEnv\":\"ECCODE_FAKE_ANTHROPIC_KEY\"}"
+    LEDGER="{\"file\":\"$D/fake-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":18,\"runMaxUsd\":4.5}" ;;
   fake=*)
     UPSTREAM="{\"provider\":\"openai-compat\",\"baseUrl\":\"${UP#fake=}\",\"model\":\"fake-glm\",\"prices\":{\"input\":0,\"output\":0,\"cacheRead\":0},\"maxTokens\":32000}"
     LEDGER="{\"file\":\"$D/fake-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingTokens\":5000000,\"runMaxTokens\":5000000}" ;;
   *) echo "CC-END $L unknown upstream: $UP"; node "$R/scripts/runs.js" end "cc-$L" failed "unknown upstream"; exit 1 ;;
 esac
+# The model Claude Code is told it runs (so it shapes its requests for it), and the calls allowed at once.
+case $UP in anthropic|fake-anthropic=*) M=claude-haiku-5-5; PAR=4 ;; *) M=glm-5.3-flash; PAR=2 ;; esac
 cat > "$D/router.json" <<EOF
-{"upstream":$UPSTREAM,"ledger":$LEDGER,"logFile":"$RLOG","stopFile":"$D/stop","socket":"$D/net/router.sock","maxParallel":2}
+{"upstream":$UPSTREAM,"ledger":$LEDGER,"logFile":"$RLOG","stopFile":"$D/stop","socket":"$D/net/router.sock","maxParallel":$PAR}
 EOF
 
 # The network: the router and the filtering proxy, on sockets the sandbox can reach.
 rm -f "$D/net/router.sock" "$D/net/egress.sock"
 # Node's fetch uses HTTPS_PROXY only with NODE_USE_ENV_PROXY=1 (as harness.js does); without it the router
 # cannot even resolve the provider's host here. Set for these two only: grading and the rest run as before.
-BASE=$(node -e 'const u=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).upstream;console.log(u.baseUrl||(u.provider==="openrouter"?"https://openrouter.ai/api/v1":""))' "$D/router.json")
+BASE=$(node -e 'const u=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).upstream;console.log(u.baseUrl||(u.provider==="openrouter"?"https://openrouter.ai/api/v1":u.provider==="anthropic"?"https://api.anthropic.com":""))' "$D/router.json")
 # A free check that the provider answers, the same way the router will call it (its model list, no model call).
-reach=$(NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA -e 'fetch(process.argv[1]+"/models",{signal:AbortSignal.timeout(30000)}).then(r=>console.log(r.status)).catch(e=>console.log("error "+(e.cause&&e.cause.code||e.message)))' "$BASE")
-[ "$reach" = 200 ] || { echo "CC-END $L the provider did not answer ($BASE/models: $reach)"; node "$R/scripts/runs.js" end "cc-$L" failed "provider unreachable: $reach"; exit 1; }
+# For Anthropic it also checks the key: the model list answers 200 only to a valid one.
+case $UP in
+  anthropic) CHECK="$BASE/v1/models"; KEYVAR=ECCODE_ANTHROPIC_KEY ;;
+  fake-anthropic=*) CHECK="$BASE/health"; KEYVAR=ECCODE_FAKE_ANTHROPIC_KEY ;;
+  *) CHECK="$BASE/models"; KEYVAR= ;;
+esac
+reach=$(NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA -e 'const k=process.argv[2]&&process.env[process.argv[2]];fetch(process.argv[1],{headers:k?{"x-api-key":k,"anthropic-version":"2023-06-01"}:{},signal:AbortSignal.timeout(30000)}).then(r=>console.log(r.status)).catch(e=>console.log("error "+(e.cause&&e.cause.code||e.message)))' "$CHECK" "$KEYVAR")
+[ "$reach" = 200 ] || { echo "CC-END $L the provider did not answer ($CHECK: $reach)"; node "$R/scripts/runs.js" end "cc-$L" failed "provider unreachable: $reach"; exit 1; }
 NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA "$R/lib/ccrouter.js" --config "$D/router.json" >> "$OUT.err" 2>&1 &
 ROUTER=$!
 node "$R/lib/egress.js" proxy --upstream "$HTTPS_PROXY" --socket "$D/net/egress.sock" --log "$ELOG" >> "$OUT.err" 2>&1 &
@@ -112,7 +131,7 @@ if [ "$ARM" = weak-build ]; then
   PLUGARGS=(--plugin-dir "$D/plugin")
 fi
 BW+=(--chdir "$WS")
-P=http://127.0.0.1:18081; LOCAL=localhost,127.0.0.1,::1; M=glm-5.3-flash
+P=http://127.0.0.1:18081; LOCAL=localhost,127.0.0.1,::1
 ENVV=(PATH="$PATHV" HOME="$D/home" CLAUDE_CONFIG_DIR="$D/home/.claude" TERM=dumb LANG=C.UTF-8 TMPDIR=/tmp
   HTTPS_PROXY=$P https_proxy=$P HTTP_PROXY=$P http_proxy=$P NO_PROXY=$LOCAL no_proxy=$LOCAL
   npm_config_https_proxy=$P npm_config_proxy=$P npm_config_noproxy=$LOCAL YARN_HTTPS_PROXY=$P YARN_HTTP_PROXY=$P

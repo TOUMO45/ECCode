@@ -14,12 +14,51 @@
 // Reasoning: a reply's reasoning goes back to Claude Code as a thinking block whose signature holds
 // the provider's reasoning details; Claude Code sends thinking blocks back, and they become the
 // reasoning the adapter passes back to the model, as in the harness.
+//
+// With upstream.provider 'anthropic' (A88) nothing is translated: the request goes to the Anthropic
+// Messages API as Claude Code wrote it, except three things. The model is forced (a plugin agent that asks
+// for a larger model still gets the one under test, so no request is billed at a larger model's price);
+// the sampling parameters are dropped (current models refuse them); and the key is this process's
+// (upstream.keyEnv), never the caller's. The reply streams back unchanged while its usage is read for the
+// ledger, at the list prices of lib/pricing.js. A refused key or a credit or spend-limit refusal stops the build.
 
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const ledger = require('./ledger');
 const openai = require('./adapters/openai-compat');
+const pricing = require('./pricing');
+
+// --- The Anthropic pass-through (A88) ---
+const SAMPLING = ['temperature', 'top_p', 'top_k'];
+const PAYMENT_ERROR = /credit balance|spend limit|spending limit|billing|insufficient (funds|credit)/i;
+
+/** The request as it goes to Anthropic: the model forced, the sampling parameters dropped. */
+function forAnthropic(body, model) {
+  const out = { ...body, model };
+  for (const k of SAMPLING) delete out[k];
+  return out;
+}
+
+/** Claude Code's beta list, less the ones that need its own sign-in (an API key is used here). */
+function betaHeader(value) {
+  if (!value) return null;
+  const keep = String(value).split(',').map((s) => s.trim()).filter((s) => s && !/^oauth-/.test(s));
+  return keep.length ? keep.join(',') : null;
+}
+
+/** Folds one streamed event into the message's usage: message_start has the input side, message_delta the output. */
+function usageFromEvent(acc, data) {
+  if (!data || typeof data !== 'object') return acc;
+  if (data.type === 'message_start' && data.message) {
+    Object.assign(acc.usage, data.message.usage || {});
+    acc.model = data.message.model || acc.model;
+  } else if (data.type === 'message_delta') {
+    for (const [k, v] of Object.entries(data.usage || {})) if (v !== null && v !== undefined) acc.usage[k] = v;
+    if (data.delta && data.delta.stop_reason) acc.stop_reason = data.delta.stop_reason;
+  } else if (data.type === 'error') acc.error = data.error || data;
+  return acc;
+}
 
 const SIG = 'eccode1:';
 
@@ -173,7 +212,13 @@ function semaphore(n) {
  * Returns {port (null on a socket), socket, close(), stats()}.
  */
 function start({ upstream, ledger: lg, logFile = null, stopFile = null, port = 0, socket = null, maxParallel = 2, adapterOptions = {} }) {
-  const adapter = openai.create({
+  const direct = upstream.provider === 'anthropic';
+  const key = direct ? process.env[upstream.keyEnv || 'ECCODE_ANTHROPIC_KEY'] : null;
+  if (direct && !key) return Promise.reject(new Error(`no Anthropic key: ${upstream.keyEnv || 'ECCODE_ANTHROPIC_KEY'} is not set`));
+  if (direct && !pricing.priceOf(upstream.model, upstream.prices || null)) return Promise.reject(new Error(`no price is known for ${upstream.model}; spending cannot be tracked`));
+  const base = String(upstream.baseUrl || 'https://api.anthropic.com').replace(/\/+$/, '');
+  const fetchImpl = adapterOptions.fetchImpl || fetch;
+  const adapter = direct ? { costOf: (u) => pricing.costOf(upstream.model, u, upstream.prices || null), state: null } : openai.create({
     model: upstream.model,
     provider: upstream.provider || 'openai-compat',
     baseUrl: upstream.baseUrl || null,
@@ -210,6 +255,93 @@ function start({ upstream, ledger: lg, logFile = null, stopFile = null, port = 0
   const sendJson = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const apiError = (type, message) => ({ type: 'error', error: { type, message } });
 
+  /** A served request's usage into this run's totals and the ledger. Returns its cost. */
+  function account(u) {
+    const tokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
+    const usd = adapter.costOf(u) || 0;
+    run.tokens += tokens;
+    run.usd += usd;
+    run.requests += 1;
+    ledger.record(lg.file, { run: lg.run, model: upstream.model, config: lg.config || 'cc', costUsd: run.usd, tokens: run.tokens, requests: run.requests, final: false });
+    return usd;
+  }
+
+  const anthropicHeaders = (req) => {
+    const h = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': req.headers['anthropic-version'] || '2023-06-01' };
+    const beta = betaHeader(req.headers['anthropic-beta']);
+    if (beta) h['anthropic-beta'] = beta;
+    return h;
+  };
+
+  /** Token counting is free on the Anthropic API: asked of it with the forced model, estimated if it fails. */
+  async function countTokens(req, res, body) {
+    const estimate = { input_tokens: Math.ceil(JSON.stringify(body).length / 3.5) };
+    if (!direct) return sendJson(res, 200, estimate);
+    try {
+      const up = await fetchImpl(`${base}/v1/messages/count_tokens`, { method: 'POST', headers: anthropicHeaders(req), body: JSON.stringify(forAnthropic(body, upstream.model)), signal: AbortSignal.timeout(60000) });
+      const text = await up.text();
+      if (up.status === 200) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(text); }
+    } catch { /* estimated below */ }
+    return sendJson(res, 200, estimate);
+  }
+
+  /** The Anthropic pass-through: the request out (model forced), the reply back unchanged, its usage to the ledger. */
+  async function passThrough(req, res, body, id, t0) {
+    const release = await gate();
+    const abort = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) abort.abort(); });
+    let up;
+    try {
+      up = await fetchImpl(`${base}/v1/messages`, { method: 'POST', headers: anthropicHeaders(req), body: JSON.stringify(forAnthropic(body, upstream.model)), signal: abort.signal });
+    } catch (err) {
+      release();
+      const why = (err && err.cause && err.cause.code) || (err && err.message) || String(err);
+      log({ n: id, ms: Date.now() - t0, error: `no answer: ${String(why).slice(0, 200)}` });
+      return sendJson(res, 529, apiError('overloaded_error', `ECCode router: Anthropic did not answer (${why})`));
+    }
+    const asked = { model: body.model || null, effort: (body.output_config && body.output_config.effort) || null, thinking: (body.thinking && body.thinking.type) || null, max_tokens: body.max_tokens || null, beta: betaHeader(req.headers['anthropic-beta']) };
+    if (up.status !== 200) {
+      const text = await up.text().catch(() => '');
+      release();
+      if (up.status === 401 || up.status === 403) stop(`auth: Anthropic refused the key (${up.status}: ${text.slice(0, 160)})`);
+      else if (PAYMENT_ERROR.test(text)) stop(`payment: Anthropic refused for lack of credit or a spend limit (${text.slice(0, 160)})`);
+      log({ n: id, ms: Date.now() - t0, status: up.status, error: text.slice(0, 300), ...asked });
+      const headers = { 'content-type': up.headers.get('content-type') || 'application/json' };
+      if (up.headers.get('retry-after')) headers['retry-after'] = up.headers.get('retry-after');
+      res.writeHead(up.status, headers);
+      return res.end(text);
+    }
+    const acc = { usage: {}, stop_reason: null, model: null, error: null };
+    if (String(up.headers.get('content-type') || '').includes('text/event-stream')) {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+      const dec = new TextDecoder();
+      let buf = '';
+      try {
+        for await (const chunk of up.body) {
+          res.write(chunk);
+          buf += dec.decode(chunk, { stream: true });
+          let i;
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (line.startsWith('data:')) { try { usageFromEvent(acc, JSON.parse(line.slice(5))); } catch { /* not JSON */ } }
+          }
+        }
+      } catch (err) { acc.error = acc.error || { message: `stream cut: ${err && err.message}` }; }
+      res.end();
+    } else {
+      const text = await up.text();
+      try { const j = JSON.parse(text); Object.assign(acc.usage, j.usage || {}); acc.stop_reason = j.stop_reason || null; acc.model = j.model || null; } catch { /* not JSON */ }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(text);
+    }
+    release();
+    const u = acc.usage;
+    const usd = account(u);
+    log({ n: id, ms: Date.now() - t0, served_by: acc.model, ...asked, input: u.input_tokens || 0, cache_read: u.cache_read_input_tokens || 0, cache_write: u.cache_creation_input_tokens || 0, output: u.output_tokens || 0, usd, stop_reason: acc.stop_reason, error: acc.error ? String(acc.error.message || acc.error.type || 'error').slice(0, 200) : undefined, run_tokens: run.tokens, run_usd: run.usd });
+    return undefined;
+  }
+
   async function messages(req, res, body) {
     const id = ++n;
     const t0 = Date.now();
@@ -219,6 +351,7 @@ function start({ upstream, ledger: lg, logFile = null, stopFile = null, port = 0
       log({ n: id, refused });
       return sendJson(res, 400, apiError('invalid_request_error', `ECCode router: ${refused}. The build stops here.`));
     }
+    if (direct) return passThrough(req, res, body, id, t0);
     const wantsThinking = Boolean(body.thinking && body.thinking.type && body.thinking.type !== 'disabled');
     const streaming = Boolean(body.stream);
     let ping = null;
@@ -279,7 +412,7 @@ function start({ upstream, ledger: lg, logFile = null, stopFile = null, port = 0
         if (req.method !== 'POST') return sendJson(res, 404, apiError('not_found_error', `not served: ${req.method} ${url}`));
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return sendJson(res, 400, apiError('invalid_request_error', 'body is not JSON')); }
-        if (url === '/v1/messages/count_tokens') return sendJson(res, 200, { input_tokens: Math.ceil(JSON.stringify(body).length / 3.5) });
+        if (url === '/v1/messages/count_tokens') return await countTokens(req, res, body);
         if (url === '/v1/messages') return await messages(req, res, body);
         return sendJson(res, 404, apiError('not_found_error', `not served: POST ${url}`));
       } catch (err) {
@@ -302,7 +435,7 @@ function start({ upstream, ledger: lg, logFile = null, stopFile = null, port = 0
   });
 }
 
-module.exports = { start, toLoop, toFunctions, toAnthropic, systemText, splitSystem, encodeSig, decodeSig, events };
+module.exports = { start, toLoop, toFunctions, toAnthropic, systemText, splitSystem, encodeSig, decodeSig, events, forAnthropic, betaHeader, usageFromEvent };
 
 // CLI: node ccrouter.js --config <file.json> [--port-file <file>]: runs until killed, prints the port (or the
 // socket, when the config names one).
