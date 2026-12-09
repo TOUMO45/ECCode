@@ -2175,3 +2175,20 @@ Estimated $1-4 per build.
 - Not run yet: no paid call. The user saved the key as `ANTHROPIC_API_KEY` in the cloud environment. This
   session sees environment variables only after a restart, and that name could make Claude Code itself bill
   the key; the user is asked to rename it `ECCODE_ANTHROPIC_KEY`.
+
+*Step 1, run in a new cloud session (9 Dec, from 11:49 UTC), because environment variables reach a session
+only when it starts.* Two setup faults, both before or after the model's work, none in it:
+- The new machine had no bubblewrap: both builds stopped at the script's first check, before any call
+  ($0). Installed (`apt-get install -y bubblewrap`, machine setup step 2 of HANDOFF.md), then relaunched.
+- Grading crashed (EEXIST) on the new machine: the suite held a tracked link `_hidden/node_modules` to
+  this machine's path, which dangles elsewhere, and `check.js` treated the dangling link as absent. On the
+  new machine the path was made to resolve (a link, no code change) and the build regraded at zero cost.
+  In the repository: the link is no longer tracked (`check.js` makes it), and `check.js` in every
+  wb-express suite now replaces a dangling link. Checked: t1-s1 regrades to its recorded 88 of 91 with no
+  link and with a dangling one.
+
+*Step 1, cc-plain result.* 88 of 91 (raw 88 of 92, task-6's known defect failed), in 486 seconds, 32
+requests, 2.97M tokens, $0.20 by the ledger. Failed: task-16 "Place Order hidden when no item in cart",
+task-17 "Test Pay Order". Haiku ended by asking the user whether to commit (no one answers in this test).
+By the rule above, cc-plain reaches 87: the shop is too easy for Haiku 5.5 to show the plugin's value,
+whatever cc-wb scores (the brief allows at most 90).

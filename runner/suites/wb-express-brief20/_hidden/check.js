@@ -51,7 +51,8 @@ async function main() {
   const tc = toolchain();
   // The specs and the setup script resolve their packages from .bench-hidden/node_modules.
   const link = path.join(HIDDEN, 'node_modules');
-  if (!fs.existsSync(link)) fs.symlinkSync(tc, link, 'dir');
+  // A link copied from another machine can point nowhere: existsSync is then false but the link is there.
+  if (!fs.existsSync(link)) { try { fs.unlinkSync(link); } catch { /* no link */ } fs.symlinkSync(tc, link, 'dir'); }
   // The app's own dependencies, as a fresh checkout gets them.
   if (fs.existsSync(path.join(ROOT, 'package.json')) && !fs.existsSync(path.join(ROOT, 'node_modules'))) {
     const r = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: ROOT, encoding: 'utf8', timeout: 600000 });
