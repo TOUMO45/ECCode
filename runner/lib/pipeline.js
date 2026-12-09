@@ -48,11 +48,14 @@ const withBatch = (system, batch) => (batch === 'on' ? `${system}\n${BATCH_NOTE}
 const SENIOR_DEFAULTS = [
   'Where the brief is silent, apply a senior engineer\'s defaults, and write each one you use under Assumptions. Fold each into the criterion it concerns (add no criterion for it):',
   '- A page, link, button or route meant for one role (an admin, an owner) is shown and allowed only to that role; anyone else does not see the link and is sent away from the page.',
-  '- A count, stock or balance never goes below zero: an action that would make it do so fails, says why in the page, and changes nothing.',
+  '- A count, stock or balance never goes below zero: the action that spends it (a payment, a withdrawal, a booking) fails, says why in the page, and changes nothing.',
+  // PROTOCOL A89: learned from A88's shop build, which capped a cart at the stock, so the brief's "payment
+  // fails" path could not happen and its hidden test failed. General: no new guard may pre-empt a failure the brief defines.
+  '- Keep every failure the brief describes reachable: where the brief says what happens when an action fails (a status, a message, an error code), let the user try that action and fail it exactly as the brief says; add no earlier limit, hidden button or refusal that keeps that failure from happening.',
   '- A payment, order or other change of state is all or nothing, and a second click does not do it twice.',
   '- Users see and change only their own records.',
   '- Every form checks its input on the server and shows the error text in the page.',
-  '- The page follows the data\'s current state: after an action changes data, every part of the page that shows it (a counter, a list, a total) updates at once, without a reload, even when another part of the code draws it; a button, link or form is shown only while its action is valid (none to order an empty cart, to refund a failed order, or to comment twice).',
+  '- The page follows the data\'s current state: after an action changes data, every part of the page that shows it (a counter, a list, a total) updates at once, without a reload, even when another part of the code draws it; a button, link or form is shown only while its action is valid (none to order an empty cart, to refund a failed order, or to comment twice); an action the brief says may fail is valid, and stays shown.',
 ].join('\n');
 
 const SPEC_TASK = (brief, { seniorDefaults = false } = {}) => [

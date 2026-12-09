@@ -66,6 +66,7 @@ test('build defaults: prints the senior defaults, with the state-following rule'
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(r.stdout, /senior engineer's defaults/);
   assert.match(r.stdout, /follows the data's current state/);
+  assert.match(r.stdout, /Keep every failure the brief describes reachable/);
   assert.match(run(os.tmpdir(), 'build', 'check-format').stdout, /"expectText"/);
 });
 
