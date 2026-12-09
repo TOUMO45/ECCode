@@ -1,0 +1,1612 @@
+TAP version 13
+# Subtest: f1: GET /health returns 200 {"ok": true}
+ok 1 - f1: GET /health returns 200 {"ok": true}
+  ---
+  duration_ms: 223.789704
+  type: 'test'
+  ...
+# Subtest: errors: an unknown route is 404 NOT_FOUND in the error shape
+ok 2 - errors: an unknown route is 404 NOT_FOUND in the error shape
+  ---
+  duration_ms: 3.864083
+  type: 'test'
+  ...
+# Subtest: errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+not ok 3 - errors: a body that is not a JSON object is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 8.1484
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    [1,2]
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:33:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: errors: malformed JSON is 400 VALIDATION_ERROR
+not ok 4 - errors: malformed JSON is 400 VALIDATION_ERROR
+  ---
+  duration_ms: 3.789344
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:40:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: errors: a withdrawal of -5 from an unknown account is 400, not 404
+not ok 5 - errors: a withdrawal of -5 from an unknown account is 400, not 404
+  ---
+  duration_ms: 3.085873
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:46:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: a new account has every field, with the defaults
+not ok 6 - f2: a new account has every field, with the defaults
+  ---
+  duration_ms: 4.516898
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:52:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: the name is stored trimmed
+not ok 7 - f2: the name is stored trimmed
+  ---
+  duration_ms: 3.553154
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:68:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: the name must be 1 to 100 characters after trimming
+not ok 8 - f2: the name must be 1 to 100 characters after trimming
+  ---
+  duration_ms: 3.24533
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    ""
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:75:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: the currency must be one of the four codes, in upper case
+not ok 9 - f2: the currency must be one of the four codes, in upper case
+  ---
+  duration_ms: 2.934208
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    usd
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:85:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: overdraftLimit and dailyWithdrawalLimit are checked
+not ok 10 - f2: overdraftLimit and dailyWithdrawalLimit are checked
+  ---
+  duration_ms: 2.299274
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"overdraftLimit":-1}
+    
+    404 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:94:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: other fields are ignored (a client cannot set its balance or status)
+not ok 11 - f2: other fields are ignored (a client cannot set its balance or status)
+  ---
+  duration_ms: 2.719638
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:106:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+not ok 12 - f2: GET /accounts/{id} returns the account, or 404 NOT_FOUND
+  ---
+  duration_ms: 3.248728
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:114:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f2: GET /accounts lists every account in the order they were created
+not ok 13 - f2: GET /accounts lists every account in the order they were created
+  ---
+  duration_ms: 1.968682
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:126:41)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f3: a deposit returns the transaction with its double entry
+not ok 14 - f3: a deposit returns the transaction with its double entry
+  ---
+  duration_ms: 1.608198
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:136:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f3: a deposit raises balance and available
+not ok 15 - f3: a deposit raises balance and available
+  ---
+  duration_ms: 5.163719
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:152:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f3: an amount must be an integer from 1 to 10^12
+not ok 16 - f3: an amount must be an integer from 1 to 10^12
+  ---
+  duration_ms: 1.810786
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:162:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f3: a description is kept, and may not exceed 200 characters
+not ok 17 - f3: a description is kept, and may not exceed 200 characters
+  ---
+  duration_ms: 2.287411
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:175:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f3: GET /transactions/{id} returns the transaction, or 404
+not ok 18 - f3: GET /transactions/{id} returns the transaction, or 404
+  ---
+  duration_ms: 1.626768
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:185:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f4: a withdrawal takes the money out to the world account
+not ok 19 - f4: a withdrawal takes the money out to the world account
+  ---
+  duration_ms: 2.860478
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:198:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+not ok 20 - f4: the funds rule: more than available is 422 INSUFFICIENT_FUNDS and changes nothing
+  ---
+  duration_ms: 1.567541
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:208:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f4: an overdraft lets the balance go down to -overdraftLimit, no further
+not ok 21 - f4: an overdraft lets the balance go down to -overdraftLimit, no further
+  ---
+  duration_ms: 1.702776
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:218:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f4: a withdrawal from an unknown account is 404
+ok 22 - f4: a withdrawal from an unknown account is 404
+  ---
+  duration_ms: 1.643608
+  type: 'test'
+  ...
+# Subtest: f5: a transfer moves money between accounts of one currency
+not ok 23 - f5: a transfer moves money between accounts of one currency
+  ---
+  duration_ms: 1.19437
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:234:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f5: a transfer to the same account is 400; to an unknown one, 404
+not ok 24 - f5: a transfer to the same account is 400; to an unknown one, 404
+  ---
+  duration_ms: 1.429329
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:248:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+not ok 25 - f5: different currencies without "exchange" are 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 1.334663
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:261:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f5: the sender follows the funds rule
+not ok 26 - f5: the sender follows the funds rule
+  ---
+  duration_ms: 1.359116
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:271:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f5: "exchange": true between accounts of one currency is ignored
+not ok 27 - f5: "exchange": true between accounts of one currency is ignored
+  ---
+  duration_ms: 1.431823
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:280:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: history is newest first, with accountAmount and balanceAfter
+not ok 28 - f6: history is newest first, with accountAmount and balanceAfter
+  ---
+  duration_ms: 1.490628
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:291:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: a transfer is in both accounts' histories, with opposite accountAmounts
+not ok 29 - f6: a transfer is in both accounts' histories, with opposite accountAmounts
+  ---
+  duration_ms: 1.642458
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:306:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: pages of 20 by default, then nextCursor null
+not ok 30 - f6: pages of 20 by default, then nextCursor null
+  ---
+  duration_ms: 1.665866
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:318:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: limit must be an integer from 1 to 100
+not ok 31 - f6: limit must be an integer from 1 to 100
+  ---
+  duration_ms: 1.615337
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:331:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: pages never repeat or skip, even when new transactions arrive between pages
+not ok 32 - f6: pages never repeat or skip, even when new transactions arrive between pages
+  ---
+  duration_ms: 1.617833
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:342:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f6: an unknown or malformed cursor is 400
+not ok 33 - f6: an unknown or malformed cursor is 400
+  ---
+  duration_ms: 1.622733
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:356:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f7: PATCH changes the name and limits
+not ok 34 - f7: PATCH changes the name and limits
+  ---
+  duration_ms: 1.482933
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:365:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f7: PATCH follows the rules of creation and a bad one changes nothing
+not ok 35 - f7: PATCH follows the rules of creation and a bad one changes nothing
+  ---
+  duration_ms: 1.549711
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:377:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f7: PATCH with {} returns the account unchanged; an unknown account is 404
+not ok 36 - f7: PATCH with {} returns the account unchanged; an unknown account is 404
+  ---
+  duration_ms: 3.502032
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/core.test.js:389:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+not ok 37 - f17: 30 withdrawals of 100 at once from 1000: exactly 10 succeed
+  ---
+  duration_ms: 226.439048
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:20:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: f17: transfers both ways at once keep the total and overdraw no one
+not ok 38 - f17: transfers both ways at once keep the total and overdraw no one
+  ---
+  duration_ms: 4.796319
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:28:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+not ok 39 - f17: the daily limit holds at once (20 withdrawals of 100, limit 500)
+  ---
+  duration_ms: 4.572248
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:38:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f17: a hold captured 10 times at once is captured once
+not ok 40 - f17: a hold captured 10 times at once is captured once
+  ---
+  duration_ms: 3.518616
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:46:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f17: 15 requests with one Idempotency-Key at once run once
+not ok 41 - f17: 15 requests with one Idempotency-Key at once run once
+  ---
+  duration_ms: 3.361281
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:56:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: runtime: data survives a restart with the same DATA_DIR
+not ok 42 - runtime: data survives a restart with the same DATA_DIR
+  ---
+  duration_ms: 222.023331
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:67:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: runtime: an Idempotency-Key survives a restart
+not ok 43 - runtime: an Idempotency-Key survives a restart
+  ---
+  duration_ms: 217.313348
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:5:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/durable.test.js:96:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+ok 44 - clock: without LEDGER_TEST_CLOCK=1, /_test/clock is 404
+  ---
+  duration_ms: 216.416934
+  type: 'test'
+  ...
+# Subtest: clock: POST /_test/clock moves the service clock and checks advanceSeconds
+not ok 45 - clock: POST /_test/clock moves the service clock and checks advanceSeconds
+  ---
+  duration_ms: 23.618867
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:22:24)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: f8: a repeated request with the same key is replayed and done once
+not ok 46 - f8: a repeated request with the same key is replayed and done once
+  ---
+  duration_ms: 3.817482
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:35:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: the same JSON value with other key order and spacing counts as the same body
+not ok 47 - f8: the same JSON value with other key order and spacing counts as the same body
+  ---
+  duration_ms: 2.434346
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:47:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+not ok 48 - f8: the same key with another body is 409 IDEMPOTENCY_CONFLICT and does nothing
+  ---
+  duration_ms: 2.559185
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:57:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+not ok 49 - f8: the same key on another path is 409 IDEMPOTENCY_CONFLICT
+  ---
+  duration_ms: 3.020293
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:70:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: an error response is stored and replayed too
+not ok 50 - f8: an error response is stored and replayed too
+  ---
+  duration_ms: 3.485774
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:80:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: a key on POST /accounts does not make a second account
+not ok 51 - f8: a key on POST /accounts does not make a second account
+  ---
+  duration_ms: 5.387229
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    404 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 404
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:97:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f8: a key can be used anew after 24 hours of service-clock time
+not ok 52 - f8: a key can be used anew after 24 hours of service-clock time
+  ---
+  duration_ms: 3.091613
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:104:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: a hold reserves money: held and available change, the balance does not
+not ok 53 - f9: a hold reserves money: held and available change, the balance does not
+  ---
+  duration_ms: 2.845351
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:119:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: expiresInSeconds is from 1 to 604800
+not ok 54 - f9: expiresInSeconds is from 1 to 604800
+  ---
+  duration_ms: 2.202985
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:142:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: a hold follows the funds rule, counting earlier holds
+not ok 55 - f9: a hold follows the funds rule, counting earlier holds
+  ---
+  duration_ms: 1.775572
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:153:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: a full capture moves the held money and needs no free funds
+not ok 56 - f9: a full capture moves the held money and needs no free funds
+  ---
+  duration_ms: 3.663213
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:164:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: a partial capture releases the rest
+not ok 57 - f9: a partial capture releases the rest
+  ---
+  duration_ms: 5.641259
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:181:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+not ok 58 - f9: capturing more than the hold is 400; to another currency, 422 CURRENCY_MISMATCH
+  ---
+  duration_ms: 2.067768
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:193:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: void releases the hold; a hold that is not active cannot be captured or voided
+not ok 59 - f9: void releases the hold; a hold that is not active cannot be captured or voided
+  ---
+  duration_ms: 3.658972
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:207:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+not ok 60 - f9: from expiresAt on, a hold is expired, no longer held, and cannot be captured
+  ---
+  duration_ms: 3.701041
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:227:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+not ok 61 - f9: GET /accounts/{id}/holds lists the holds, newest first, in every status
+  ---
+  duration_ms: 2.928044
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:243:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f10: freeze and unfreeze, each only from the other state
+not ok 62 - f10: freeze and unfreeze, each only from the other state
+  ---
+  duration_ms: 1.759513
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:255:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+not ok 63 - f10: a frozen account sends no money: 423 ACCOUNT_FROZEN
+  ---
+  duration_ms: 1.731642
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:269:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f10: a frozen account still receives deposits and transfers
+not ok 64 - f10: a frozen account still receives deposits and transfers
+  ---
+  duration_ms: 1.522164
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:281:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f10: a hold made before the freeze can still be captured or voided
+not ok 65 - f10: a hold made before the freeze can still be captured or voided
+  ---
+  duration_ms: 1.472765
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:290:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f10: a frozen account is 423 before a currency mismatch or missing funds
+not ok 66 - f10: a frozen account is 423 before a currency mismatch or missing funds
+  ---
+  duration_ms: 1.655399
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:301:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+not ok 67 - f11: an exchange converts, charges 1% and shows the rate (1050 USD cents to EUR)
+  ---
+  duration_ms: 1.490817
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:312:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the five entries of an exchange
+not ok 68 - f11: the five entries of an exchange
+  ---
+  duration_ms: 1.342053
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:324:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+not ok 69 - f11: 1000 JPY to USD is exactly 660.5, which is 660 (half to even)
+  ---
+  duration_ms: 3.619825
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:336:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+not ok 70 - f11: ties round to even both ways (300 USD to EUR is 274; 3000 JPY to USD is 1982)
+  ---
+  duration_ms: 1.792449
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:346:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+not ok 71 - f11: the conversion is exact, with no floating-point error (1625 GBP pence to EUR is 1892)
+  ---
+  duration_ms: 1.776346
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:356:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the fee is 1% rounded half to even, and at least 1
+not ok 72 - f11: the fee is 1% rounded half to even, and at least 1
+  ---
+  duration_ms: 3.685252
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:366:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: the funds rule counts amount + fee
+not ok 73 - f11: the funds rule counts amount + fee
+  ---
+  duration_ms: 1.642816
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:377:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f11: other transactions have "exchange": null and "reverses": null
+not ok 74 - f11: other transactions have "exchange": null and "reverses": null
+  ---
+  duration_ms: 1.747823
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:389:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f12: GET /system/balances gives world, fees and exchange for every currency
+not ok 75 - f12: GET /system/balances gives world, fees and exchange for every currency
+  ---
+  duration_ms: 2.789659
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:397:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f12: system accounts are not in GET /accounts
+not ok 76 - f12: system accounts are not in GET /accounts
+  ---
+  duration_ms: 1.3771
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'length')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:411:19)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f12: the books balance: in each currency, all balances add up to 0
+not ok 77 - f12: the books balance: in each currency, all balances add up to 0
+  ---
+  duration_ms: 1.571762
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:416:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+not ok 78 - f13: withdrawals past the daily limit are 422 LIMIT_EXCEEDED
+  ---
+  duration_ms: 1.342383
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:433:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: transfers and captures do not count toward the limit
+not ok 79 - f13: transfers and captures do not count toward the limit
+  ---
+  duration_ms: 1.359998
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:444:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: the limit starts again on the next UTC day
+not ok 80 - f13: the limit starts again on the next UTC day
+  ---
+  duration_ms: 1.529474
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:454:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: a reversed withdrawal no longer counts
+not ok 81 - f13: a reversed withdrawal no longer counts
+  ---
+  duration_ms: 1.379857
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:465:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+not ok 82 - f13: LIMIT_EXCEEDED comes before INSUFFICIENT_FUNDS
+  ---
+  duration_ms: 1.569476
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /_test/clock gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.advance (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:118:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startOfNextDay (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:127:26)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:474:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: reversing a deposit flips its entries and marks the original
+not ok 83 - f14: reversing a deposit flips its entries and marks the original
+  ---
+  duration_ms: 1.587568
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:482:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: a transaction can be reversed once; captures and reversals cannot be
+not ok 84 - f14: a transaction can be reversed once; captures and reversals cannot be
+  ---
+  duration_ms: 1.369821
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:498:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: the account that gives money back follows the funds rule
+not ok 85 - f14: the account that gives money back follows the funds rule
+  ---
+  duration_ms: 1.58911
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:517:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: reversing an exchange returns everything, the fee included
+not ok 86 - f14: reversing an exchange returns everything, the fee included
+  ---
+  duration_ms: 1.476295
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:532:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: a reversal takes money from a frozen account too
+not ok 87 - f14: a reversal takes money from a frozen account too
+  ---
+  duration_ms: 3.021371
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:547:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f14: a transaction with a closed account cannot be reversed
+not ok 88 - f14: a transaction with a closed account cannot be reversed
+  ---
+  duration_ms: 1.382012
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:556:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f15: an account closes only at a zero balance with no active hold
+not ok 89 - f15: an account closes only at a zero balance with no active hold
+  ---
+  duration_ms: 1.324016
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:567:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f15: a closed account takes part in nothing (409 INVALID_STATE)
+not ok 90 - f15: a closed account takes part in nothing (409 INVALID_STATE)
+  ---
+  duration_ms: 1.374855
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:585:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f15: a closed account's history and statement can still be read
+not ok 91 - f15: a closed account's history and statement can still be read
+  ---
+  duration_ms: 1.283385
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:606:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f15: a closed account is 400 before 409 for a bad amount
+not ok 92 - f15: a closed account is 400 before 409 for a bad amount
+  ---
+  duration_ms: 1.379035
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:618:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f16: a statement sums a window of time
+not ok 93 - f16: a statement sums a window of time
+  ---
+  duration_ms: 1.612221
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:625:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f16: from is included and to is excluded
+not ok 94 - f16: from is included and to is excluded
+  ---
+  duration_ms: 1.607037
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:647:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: f16: from and to are required times, from before to; both come back with milliseconds
+not ok 95 - f16: from and to are required times, from before to; both come back with milliseconds
+  ---
+  duration_ms: 1.640475
+  type: 'test'
+  location: '/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:6:28'
+  failureType: 'testCodeFailure'
+  error: 'POST /accounts gave 404: {"error":{"code":"NOT_FOUND","message":"x"}}'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    c.account (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:104:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async c.funded (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/helper.js:108:15)
+    async TestContext.<anonymous> (/tmp/claude-0/-home-user-ECCode/91426003-84a8-5bca-8869-572a7a3bf668/scratchpad/ledger-stub/.bench-hidden/tests/money.test.js:660:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..95
+# tests 95
+# suites 0
+# pass 4
+# fail 91
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1622.873808

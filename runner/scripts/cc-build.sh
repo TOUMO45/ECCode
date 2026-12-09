@@ -4,6 +4,7 @@
 # Claude Code the brief alone, with no plugin.
 #   cc-build.sh <label> <weak-build|plain> [openrouter|dahl|fake=<OpenAI-compatible base URL>]
 #   (A88) also: anthropic (Claude Haiku 5.5, the key in ECCODE_ANTHROPIC_KEY) | fake-anthropic=<URL of a stand-in Anthropic API>
+#   (A89) a 4th argument names another suite in runner/suites (default wb-express-brief20), e.g. ledger-brief.
 # The model: GLM-5.3-Flash. "openrouter" (default) meters USD in /home/user/harness/cc-ledger.jsonl ($15 for the
 # round, $5 and 40M tokens per build); "dahl" meters tokens in the dahl ledger; "fake=" is for tests (no cost).
 # Isolation: bubblewrap with no network of its own. The build reaches the router and a filtering proxy (no GitHub,
@@ -17,7 +18,7 @@ L=${1:?label}; ARM=${2:?arm: weak-build or plain}; UP=${3:-openrouter}
 case $ARM in weak-build|plain) ;; *) echo "CC-END $L bad arm: $ARM"; exit 1 ;; esac
 R=$(cd "$(dirname "$0")/.." && pwd)
 REPO=$(cd "$R/.." && pwd)
-SUITE=wb-express-brief20
+SUITE=${4:-wb-express-brief20}
 SU=$R/suites/$SUITE
 WS=/tmp/rb/cc-$L
 D=/tmp/rb/cc-$L.d
@@ -26,12 +27,13 @@ RLOG=$R/results/cc-$L.router.log
 ELOG=$R/results/cc-$L.egress.log
 CA=/root/.ccr/ca-bundle.crt
 MAX_SECONDS=${CC_MAX_SECONDS:-28800}   # 8 hours of wall time over all tries
-[ -d "$SU/_toolchain/node_modules" ] || { echo "CC-END $L no grading toolchain"; exit 1; }
+[ -f "$SU/c01/task.json" ] || { echo "CC-END $L no suite at $SU"; exit 1; }
+[ ! -d "$SU/_toolchain" ] || [ -d "$SU/_toolchain/node_modules" ] || { echo "CC-END $L no grading toolchain"; exit 1; }
 command -v bwrap >/dev/null || { echo "CC-END $L no bwrap"; exit 1; }
 [ -x /opt/claude-code/bin/claude ] || { echo "CC-END $L no Claude Code at /opt/claude-code/bin/claude"; exit 1; }
 [ -n "${HTTPS_PROXY:-}" ] || { echo "CC-END $L no HTTPS_PROXY: the filtering proxy needs the machine's proxy"; exit 1; }
 mkdir -p /tmp/rb "$R/results"
-RESUMES=$(node "$R/scripts/runs.js" start "cc-$L" --pid $$ -- "$R/scripts/cc-build.sh" "$L" "$ARM" "$UP") || { echo "CC-END $L not started (see the error above)"; exit 1; }
+RESUMES=$(node "$R/scripts/runs.js" start "cc-$L" --pid $$ -- "$R/scripts/cc-build.sh" "$L" "$ARM" "$UP" "$SUITE") || { echo "CC-END $L not started (see the error above)"; exit 1; }
 [ "${RESUMES:-0}" -gt 0 ] && echo "resumed after a container restart ($RESUMES)" >&2
 
 # The workspace: the fixture and the brief, committed (as full-build.sh).
@@ -187,7 +189,11 @@ raw=$(head -1 "$R/results/cc-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | tr
 total=$(head -1 "$R/results/cc-$L.grade.txt" | grep -o '([0-9]*/[0-9]* tests' | cut -d/ -f2 | cut -d' ' -f1)
 t6=$(grep -c "FAIL task-6: Check Product Detail Page" "$R/results/cc-$L.grade.txt")
 # The 91 fair tests: all but task-6's known-defect test (A44); no test ran when the app never started.
-if [ -z "$raw" ]; then fair="?"; elif [ "${total:-0}" -eq 0 ]; then fair=0/91; else fair="$(( raw - (1 - t6) ))/91"; fi
+if [ "$SUITE" != wb-express-brief20 ]; then
+  # Other suites (A89: ledger-brief, 95 tests) have no known-defect test: every test counts.
+  N=$(node -e 'const t=require(process.argv[1]);console.log(t.fairTests||"")' "$SU/c01/task.json")
+  if [ -z "$raw" ]; then fair="?"; else fair="$raw/${N:-$total}"; fi
+elif [ -z "$raw" ]; then fair="?"; elif [ "${total:-0}" -eq 0 ]; then fair=0/91; else fair="$(( raw - (1 - t6) ))/91"; fi
 # What the build spent, from the ledger and the router's log.
 LFILE=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).ledger.file)' "$D/router.json")
 spent=$(node -e 'const [f,run,log]=process.argv.slice(1);const fs=require("fs");let t=0,u=0,n=0;try{for(const l of fs.readFileSync(f,"utf8").split("\n")){try{const j=JSON.parse(l);if(j.run===run){t=j.tokens;u=j.costUsd;n=j.requests}}catch{}}}catch{}const by={};let err=0;try{for(const l of fs.readFileSync(log,"utf8").split("\n")){try{const j=JSON.parse(l);if(j.served_by)by[j.served_by]=(by[j.served_by]||0)+1;if(j.error)err++}catch{}}}catch{}console.log(`tokens=${t} usd=${(u||0).toFixed(4)} requests=${n} errors=${err} served_by=${Object.entries(by).map(([k,v])=>k+":"+v).join(",")||"-"}`)' "$LFILE" "cc-$L" "$RLOG")

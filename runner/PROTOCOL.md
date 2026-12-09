@@ -2210,3 +2210,51 @@ no restart. Ledger total for step 1: $1.07 of the $18. Logs: `runner/results/cc-
 - Both builds failed task-17 "Test Pay Order". The plugin's tester did not catch it.
 - Step 2 is not run on the shop: a second pair cannot change this conclusion. The rest of the budget is kept
   for a harder project, which the user decides.
+
+### A89. After A88: ECCode faster, one default fixed, and a harder project, ledger-brief (written 9 Dec, before any paid run on it)
+
+*Why.* A88 step 1 showed the shop is too easy for Haiku 5.5 (alone 88, with ECCode 89 of 91), and ECCode took
+5x the time. Two changes follow, both at zero cost: ECCode wastes less time, and a harder project is made.
+
+*Where cc-wb's 40 minutes went* (A88, from its transcript): setup 2 min, study and plan 3, twelve check writers
+one after another 10, twelve builders one after another 20, final check and its fix pass 5.
+
+*Changes to ECCode.*
+- The check writers start in batches of up to 4 (one after another only if the provider rate-limits or allows
+  two requests at once). They read only the plan and write one file each, so they do not wait for each other.
+  Expected to save most of those 10 minutes. Not yet measured. The builders stay one at a time.
+- The one test cc-wb lost that cc-plain passed ("The Rest Quantity of Product is not enough") came from cc-wb's
+  own spec: it assumed "a cart holds at most the stock", from the zero-floor default. The brief says a payment
+  can fail; with the cap, that failure could no longer happen. New senior default: keep every failure the brief
+  describes reachable. The zero-floor default now names the action that spends (a payment, a withdrawal, a
+  booking), and "a button is shown only while its action is valid" now says that an action the brief says may
+  fail is valid. This default was learned from a shop hidden test: later shop runs are not independent evidence
+  for it.
+- Plugin tests: 1782 pass. Runner tests: 191 pass.
+
+*The new project: ledger-brief* (`runner/suites/ledger-brief/README.md`). An HTTP JSON wallet ledger from one
+brief: 17 features, among them idempotency keys, holds with expiry, freezing, exact currency exchange (half to
+even, no floating-point error), a daily limit, reversals, closing, statements, a restart that keeps the data,
+and concurrent requests. 95 hidden tests, each checking one rule the brief states. Made fair by two independent
+readings: a separate agent wrote a reference implementation from the brief while the tests were written from
+it. They agreed on all 95 at the first run; the agent's list of open points added two sentences to the brief
+(a deposit's type is "deposit"; an exchange is a "transfer"). `cc-build.sh` takes the suite as a 4th argument.
+
+*Checked at zero cost (9 Dec). Logs: `runner/results/a89-checks/`.*
+- A stub that answers only /health passes 4 of 95. The reference passes 95 of 95, four runs out of four, and
+  through `regrade.js`. The reference with float rounding (half to even on floats, Math.round for the fee)
+  passes 91: the four exchange tests catch it.
+- The whole chain (real Claude Code in the sandbox, the stand-in model, the plugin, grading) runs on this
+  suite: workspace, brief and grading as for the shop.
+- **A Haiku probe:** a sub-agent of this session on the `haiku` model (served as `claude-haiku-5-5`, this
+  session's account, not the user's key), given the brief alone in an empty directory, built the service in
+  one go in about 6 minutes (1051 lines, 14 tests of its own). Graded with the hidden tests: **95 of 95.** Its
+  transcript shows no read outside its directory. A probe, not the A88 setup (no sandbox, no router, and a
+  sub-agent's instructions differ from plain Claude Code's), but a clear one.
+
+*What it shows.* On a clear greenfield brief, Haiku 5.5 alone already builds at the top: 88 of 91 on the shop
+(A88), 95 of 95 here. A harder brief of the same kind would likely not change that. ECCode's measured value is
+for weaker models (GLM-5.3-Flash: 58-72 alone, 88-90 with the plugin, A80-A81). For Haiku, the gap to a top
+model has to be looked for in other work: changing a large existing codebase, finding bugs from vague reports,
+long projects. **No paid run is proposed on ledger-brief:** by A88's rule, cc-plain would very likely reach
+90 of 95. The budget stays at $1.07 of $18 spent. The suite stays: a harder test for weak models.
