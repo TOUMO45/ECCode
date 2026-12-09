@@ -2188,7 +2188,25 @@ only when it starts.* Two setup faults, both before or after the model's work, n
   link and with a dangling one.
 
 *Step 1, cc-plain result.* 88 of 91 (raw 88 of 92, task-6's known defect failed), in 486 seconds, 32
-requests, 2.97M tokens, $0.20 by the ledger. Failed: task-16 "Place Order hidden when no item in cart",
-task-17 "Test Pay Order". Haiku ended by asking the user whether to commit (no one answers in this test).
+requests, 2.97M tokens, $0.20 by the ledger. Failed: task-13 "Admin Portal visibility", task-16 "Place Order
+hidden when no item in cart", task-17 "Test Pay Order". Haiku ended by asking the user whether to commit (no one
+answers in this test). It wrote the app in one pass (34 writes, 15 shell commands) and ran no test of its own.
 By the rule above, cc-plain reaches 87: the shop is too easy for Haiku 5.5 to show the plugin's value,
 whatever cc-wb scores (the brief allows at most 90).
+
+*Step 1, cc-wb result.* 89 of 91 (raw 89 of 92, task-6's known defect failed), in 2403 seconds, 319 requests,
+15.0M tokens (13.6M of them cache reads), $0.86 by the ledger. Failed: task-17 "Test Pay Order" and task-17
+"The Rest Quantity of Product is not enough". The plugin ran its whole method: one study agent, a plan of 12
+slices, a tester agent writing acceptance checks before each slice, then an engineer agent building it (27
+agents, 234 shell commands, 5 web searches). Every request was served as `claude-haiku-5-5`. No ceiling hit,
+no restart. Ledger total for step 1: $1.07 of the $18. Logs: `runner/results/cc-h-*-s1.*`,
+`runner/results/a88-step1-ledger.jsonl`.
+
+*Step 1, what it shows (one seed each: a signal, not a proof).*
+- Haiku 5.5 reaches the top-model bar on the shop with and without the plugin (89 and 88 of 91). By the rule
+  written above, the shop is too easy for Haiku: the plugin's value cannot be shown on it.
+- The plugin's gain here is 1 test (task-13 and task-16 fixed, one more task-17 check lost) for 5x the time
+  and 4x the cost. Below the 5-test bar: not a measured gain.
+- Both builds failed task-17 "Test Pay Order". The plugin's tester did not catch it.
+- Step 2 is not run on the shop: a second pair cannot change this conclusion. The rest of the budget is kept
+  for a harder project, which the user decides.
