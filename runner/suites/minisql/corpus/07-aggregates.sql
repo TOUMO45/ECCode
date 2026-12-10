@@ -1,0 +1,33 @@
+-- use: shop
+CREATE TABLE empty_t (a INTEGER, b TEXT);
+-- checks
+SELECT count(*) FROM customers;
+SELECT count(tier), count(city), count(*) FROM customers;
+SELECT count(DISTINCT tier), count(DISTINCT city), count(DISTINCT lower(city)) FROM customers;
+SELECT sum(qty), total(qty), avg(qty), min(qty), max(qty) FROM orders;
+SELECT typeof(sum(qty)), typeof(total(qty)), typeof(avg(qty)), typeof(sum(discount)) FROM orders;
+SELECT sum(price), avg(price), min(price), max(price) FROM products;
+SELECT sum(discount), avg(discount), count(discount) FROM orders;
+SELECT count(*), count(a), sum(a), total(a), avg(a), min(a), max(a), group_concat(b) FROM empty_t;
+SELECT typeof(total(a)), typeof(sum(a)) FROM empty_t;
+SELECT min(name), max(name) FROM customers;
+SELECT min(city), max(city) FROM customers;
+SELECT max(day), min(day) FROM orders;
+SELECT sum(DISTINCT qty), count(DISTINCT qty), avg(DISTINCT qty) FROM orders;
+SELECT group_concat(name, ', ' ORDER BY name) FROM customers;
+SELECT group_concat(name ORDER BY id DESC) FROM customers;
+SELECT group_concat(DISTINCT city ORDER BY city) FROM customers;
+SELECT string_agg(name, '|' ORDER BY tier, name) FROM customers;
+SELECT group_concat(tier, '-' ORDER BY id) FROM customers;
+SELECT count(*) FILTER (WHERE tier = 2), sum(tier) FILTER (WHERE city = 'Lisbon') FROM customers;
+SELECT count(*) FROM orders WHERE qty > 100;
+SELECT max(qty) FROM orders WHERE qty > 100;
+SELECT sum(qty * 2), max(qty) - min(qty), avg(qty) * count(*) FROM orders;
+SELECT sum(price * stock) FROM products;
+SELECT count(*) + 1, 'x' || count(*) FROM products;
+SELECT max(price), min(stock) FROM products WHERE category = 'office';
+SELECT avg(tier), total(tier), sum(tier) / count(tier) FROM customers;
+SELECT count(1), count(NULL), count('') FROM customers;
+SELECT max(length(name)), min(length(name)) FROM customers;
+SELECT sum(CASE WHEN discount IS NULL THEN 1 ELSE 0 END) FROM orders;
+SELECT max(qty, 3) FROM orders ORDER BY id;

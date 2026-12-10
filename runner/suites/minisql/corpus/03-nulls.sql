@@ -1,0 +1,33 @@
+-- use: shop
+-- checks
+SELECT NULL = NULL, NULL <> NULL, NULL IS NULL, NULL IS NOT NULL, 1 = NULL, NULL < 1;
+SELECT NULL AND 0, NULL AND 1, NULL OR 0, NULL OR 1, NOT NULL, NULL AND NULL;
+SELECT 1 IS NULL, NULL IS 1, NULL IS NOT 1, 1 IS 1, NULL IS NULL;
+SELECT 1 IS DISTINCT FROM NULL, NULL IS DISTINCT FROM NULL, 1 IS NOT DISTINCT FROM 1, NULL IS NOT DISTINCT FROM NULL;
+SELECT NULL + 1, NULL * 0, NULL || 'a', -NULL, NULL / 0;
+SELECT coalesce(NULL, NULL, 3, 4), coalesce(NULL, 'x'), ifnull(NULL, 5), ifnull(2, 5), nullif(3, 3), nullif(3, 4);
+SELECT iif(NULL, 'yes', 'no'), iif(1, 'yes', 'no'), iif(0, 'yes', 'no');
+SELECT 1 IN (1, NULL), 2 IN (1, NULL), 2 NOT IN (1, NULL), NULL IN (1, 2), NULL IN (), 1 NOT IN ();
+SELECT 3 IN (1, 2, 3), 3 NOT IN (1, 2), NULL NOT IN (1);
+SELECT NULL BETWEEN 1 AND 2, 1 BETWEEN NULL AND 2, 3 BETWEEN NULL AND 2, 1 BETWEEN 0 AND NULL;
+SELECT NULL LIKE 'a', 'a' LIKE NULL, NULL GLOB '*';
+SELECT name FROM customers WHERE tier IS NULL;
+SELECT name FROM customers WHERE tier IS NOT NULL ORDER BY name;
+SELECT name FROM customers WHERE city ISNULL;
+SELECT name FROM customers WHERE city NOTNULL ORDER BY id;
+SELECT name FROM customers WHERE city NOT NULL ORDER BY id;
+SELECT name FROM customers WHERE tier = NULL;
+SELECT name FROM customers WHERE tier <> 2 ORDER BY id;
+SELECT name FROM customers WHERE NOT (tier = 2) ORDER BY id;
+SELECT name FROM customers WHERE tier != 2 OR tier IS NULL ORDER BY id;
+SELECT id FROM orders WHERE discount > 0 ORDER BY id;
+SELECT id FROM orders WHERE NOT discount > 0 ORDER BY id;
+SELECT id, coalesce(discount, 0) FROM orders ORDER BY id;
+SELECT id, price * stock FROM products ORDER BY id;
+SELECT id FROM products WHERE stock IN (0, NULL, 5) ORDER BY id;
+SELECT id FROM products WHERE stock NOT IN (0, NULL, 5) ORDER BY id;
+SELECT id FROM products WHERE stock NOT IN (0, 5) ORDER BY id;
+SELECT CASE NULL WHEN NULL THEN 'match' ELSE 'no match' END;
+SELECT CASE WHEN NULL THEN 'a' WHEN 1 THEN 'b' END, CASE WHEN 0 THEN 'a' END;
+SELECT max(1, NULL, 3), min(1, NULL), max(2, 3), min('b', 'a', 'c');
+SELECT id, max(stock, 10), min(price, 10) FROM products ORDER BY id;

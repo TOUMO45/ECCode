@@ -2330,3 +2330,90 @@ graded behaviour. Real work is often larger and less documented.
 larger or less specified (a real open-source repository's issues, hours of work), and would cost more to build,
 run and grade. Recommendation: spend nothing more on Haiku with these projects; keep ledger-brief and ledger-fix
 as harder tests for weak models.
+
+### A91. A bigger test, where a top model should beat Haiku alone (design written 10 Dec, before anything is built or run)
+
+*Why.* On three projects ECCode made (A88-A90), Haiku 5.5 alone scores at the top. Those projects are small,
+documented, and one session long. ECCode can only show its value for Haiku on work where a top model does
+better than Haiku alone. The user asked for a bigger test, designed free, with no paid run before asking.
+
+*What should separate the models* (a hypothesis, from public benchmarks: the gaps are small on short, clear
+tasks and larger on long ones):
+- a long project with many rules that interact, where one session cannot hold the whole design;
+- exact behaviour defined by a large reference, not by a short brief;
+- a large codebase the model did not write, with real bugs.
+
+*Track 1: minisql (a long build, graded against a reference engine).*
+- Task: build an in-memory SQL engine in Node.js 22, with no dependencies, that gives the same results as
+  SQLite 3.54 for a stated subset: tables and types, NULL logic, expressions and functions, sorting, grouping
+  and aggregates, joins, subqueries, set operations, WITH and recursive WITH, window functions, UPDATE, DELETE,
+  constraints and errors.
+- Interface: a command that reads SQL statements on stdin and prints one JSON line per statement.
+- Answer key: SQLite itself. Each expected result is computed with Node's built-in SQLite when the suite is
+  built, and stored with the suite.
+- Grading: about 1,500 checks in about 40 groups. A check is one statement's result. Integers and text must
+  match exactly, reals to a relative 1e-9. Row order counts only when the query's ORDER BY fixes it (checked
+  by running SQLite a second time with `PRAGMA reverse_unordered_selects`).
+- The engine must not use any SQL engine when it runs. The grader blocks `node:sqlite` and child processes,
+  and refuses npm dependencies and binary files. While building, the model may use Node's built-in SQLite:
+  the brief names it as the reference. Comparing against it is a senior habit, and both arms have it.
+- Why it should separate: it is long, it has hundreds of interacting rules, every answer is exact, and the
+  score rises smoothly instead of hitting a ceiling.
+
+*Track 2: knex-issues (real bugs in a real codebase).*
+- Starting code: knex 2.5.1, an open-source SQL query builder, from the npm registry: about 21,000 lines in
+  140 files, with its dependencies installed.
+- Task: about 10 bugs that later knex releases fixed, written from the changelog as user reports (what went
+  wrong, never the fix), plus 2 or 3 features that later releases added.
+- Hidden tests: the exact SQL that knex builds (it needs no database). Each bug and feature test passes on the
+  later knex release and fails on 2.5.1. Regression tests pass on both.
+- The sandbox blocks the npm registry for this suite, so the fixed release cannot be downloaded.
+- Limit: knex is public, and a model may remember later code. That favours bigger models, and it is reported.
+
+*Calibration, free.* Before any paid run, each track gets a Haiku probe and a Fable probe: sub-agents of this
+session, on this session's account, not the user's key. Both get the same instructions and their own
+directory, and their transcripts are checked for reads outside it.
+
+*Decision rule.*
+- A track separates the models if the Fable probe beats the Haiku probe by at least 10% of the track's
+  checks. Only such a track is proposed for paid runs.
+- The paid plan, asked first: one cc-plain and one cc-wb build with Haiku 5.5 on that track, as in A88.
+- ECCode closes the gap if cc-wb's score minus cc-plain's is at least half of the Fable probe's minus the
+  Haiku probe's. One pair is one seed: a signal, not a proof.
+- If no track separates the models, that is reported, and no paid run is proposed.
+
+*Cost.* Paid: the per-build ceiling stays $4.50, and a long build at Haiku's prices should cost $1-4. A pair
+costs at most $9, of the $16.93 left. Probes use this session's account, not the user's key.
+
+#### A91, track 1 as built (10 Dec, before any probe or paid run)
+
+`suites/minisql/` (its README has the details).
+- **Size.** 1597 checks in 44 groups:
+  - 21 hand-written groups (632 checks);
+  - 23 seeded generated groups (965 checks): scalar expressions, WHERE and ORDER BY over a table of mixed
+    types and affinities, GROUP BY, joins, window functions, and one group with two 20,000-row tables.
+- **Order, stronger than the design said.** The reverse pragma alone missed real ties: SQLite returned
+  tied groups in the same order both ways. So build.js also reruns each ordered query 16 times with
+  `, random()` as its last ORDER BY term:
+  - a query whose rows change order is graded as a set;
+  - a query whose rows change (a LIMIT through a tie) is dropped.
+
+  No check is dropped now, and the 809 graded in order all have a fixed order.
+- **Checks taken out because the brief does not promise their answer:**
+  - SQLite quirks: iif with 2 arguments, a repeated table alias, LIMIT 'x', ntile(0);
+  - an unclosed string, which swallows the following statements in any splitter;
+  - DISTINCT on a NOCASE value whose case differs;
+  - row values, BLOBs, rowid, GROUPS frames and EXCLUDE.
+- **Grader.** The engine runs in a copy of the project without node_modules, once per group, with a 25 s
+  timeout (the brief says 20 s). block.js stops `node:sqlite`, the SQLite packages, child processes,
+  native bindings and WebAssembly, also inside workers. Each route was tested.
+- **Refusals.** Dependencies in package.json, binary or WebAssembly files, and code that looks like
+  compiled SQLite fail every check.
+- **Self-test.**
+  - a SQLite-backed engine: 1597/1597 with sqlite allowed, and 0 when graded normally;
+  - a stub that always answers with an error: 86 (the error checks);
+  - an empty stub: 0.
+- **Zero-cost run.** cc-build.sh with the scripted model reached stop=done, graded 0/1597. That is
+  expected: the scripted model writes no engine.
+- **Runner tests.** 190 of 191 passed. runs.test.js "a build that died in this boot..." failed once under
+  load and passed 4 of 4 alone. It is a timing flake in code A91 does not touch.

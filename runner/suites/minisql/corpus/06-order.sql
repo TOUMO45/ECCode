@@ -1,0 +1,33 @@
+-- use: shop
+-- checks
+SELECT name FROM customers ORDER BY name;
+SELECT name FROM customers ORDER BY name DESC;
+SELECT name FROM customers ORDER BY name COLLATE NOCASE;
+SELECT name FROM customers ORDER BY lower(name) DESC;
+SELECT name, tier FROM customers ORDER BY tier, name;
+SELECT name, tier FROM customers ORDER BY tier DESC, name;
+SELECT name, tier FROM customers ORDER BY tier NULLS LAST, name;
+SELECT name, tier FROM customers ORDER BY tier DESC NULLS FIRST, name;
+SELECT name, city FROM customers ORDER BY city, id;
+SELECT name, city FROM customers ORDER BY city DESC, id;
+SELECT name, city FROM customers ORDER BY city COLLATE NOCASE, id;
+SELECT name AS n FROM customers ORDER BY n;
+SELECT name, tier FROM customers ORDER BY 2, 1;
+SELECT name, tier * 10 AS t10 FROM customers ORDER BY t10 DESC, name;
+SELECT id, price FROM products ORDER BY price;
+SELECT id, price FROM products ORDER BY price DESC;
+SELECT id, price, stock FROM products ORDER BY price * coalesce(stock, 0), id;
+SELECT id, qty FROM orders ORDER BY qty DESC, id LIMIT 3;
+SELECT id, qty FROM orders ORDER BY qty DESC, id LIMIT 3 OFFSET 2;
+SELECT id FROM orders ORDER BY id LIMIT 2, 3;
+SELECT id FROM orders ORDER BY id LIMIT 0;
+SELECT id FROM orders ORDER BY id LIMIT -1 OFFSET 8;
+SELECT id FROM orders ORDER BY id LIMIT 100 OFFSET 20;
+SELECT id FROM orders ORDER BY id DESC LIMIT 1 + 1;
+SELECT id, day FROM orders ORDER BY day DESC, id DESC;
+SELECT DISTINCT city FROM customers ORDER BY city;
+SELECT DISTINCT tier FROM customers ORDER BY tier DESC;
+SELECT DISTINCT category, stock > 5 FROM products ORDER BY 1, 2;
+SELECT ALL tier FROM customers ORDER BY tier;
+SELECT id FROM products ORDER BY CASE WHEN category IS NULL THEN 0 ELSE 1 END, category, id;
+SELECT id, name FROM products WHERE stock > 0 ORDER BY stock DESC LIMIT 2;

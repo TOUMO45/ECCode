@@ -1,0 +1,35 @@
+-- use: shop
+-- checks
+SELECT 1;
+SELECT 1 + 2 * 3;
+SELECT (1 + 2) * 3;
+SELECT 10 - 4 - 3;
+SELECT 7 / 2, 7 / 2.0, -7 / 2, 7 % 3, -7 % 3, 7 % -3;
+SELECT 1 / 0, 1 % 0, 1.5 / 0, 0 / 5;
+SELECT 2 * 3.5, 1 + 0.5, 3 - 1.25;
+SELECT -(-5), -(3), +4, - -2;
+SELECT 'a', 'it''s', '';
+SELECT NULL, TRUE, FALSE;
+SELECT 1e3, 2.5E-3, .5, 10.;
+SELECT * FROM customers;
+SELECT name, tier FROM customers WHERE tier = 2;
+SELECT name FROM customers WHERE tier > 1 AND city = 'Lisbon';
+SELECT name FROM customers WHERE tier < 2 OR city = 'Oslo';
+SELECT name FROM customers WHERE NOT tier = 1;
+SELECT id, name FROM products WHERE price >= 19.99;
+SELECT id FROM products WHERE price <> 1.5;
+SELECT id FROM products WHERE price != 1.5;
+SELECT id FROM products WHERE stock == 0;
+SELECT id, qty * 2 AS double_qty FROM orders WHERE qty * 2 > 5;
+SELECT name, price * stock FROM products;
+SELECT id FROM orders WHERE qty BETWEEN 2 AND 4;
+SELECT id FROM orders WHERE qty NOT BETWEEN 2 AND 4;
+SELECT id FROM orders WHERE day BETWEEN '2026-02-01' AND '2026-02-28';
+SELECT id FROM customers WHERE id IN (1, 3, 5, 7);
+SELECT id FROM customers WHERE id NOT IN (1, 3, 5);
+SELECT customers.name FROM customers WHERE customers.id = 4;
+SELECT c.name FROM customers AS c WHERE c.id = 5;
+SELECT c.name FROM customers c WHERE c.id < 3;
+SELECT 1 FROM customers WHERE 0;
+SELECT 2 < 3, 3 < 2, 2 = 2, 2 <> 2, 'a' < 'b', 'B' < 'a';
+SELECT 1 = 1.0, 2 > 1.5, 1 IS 1, 1 IS NOT 2;
