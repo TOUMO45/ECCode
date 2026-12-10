@@ -1,0 +1,534 @@
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000..e854dac
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1,2 @@
++# Every file is stored and checked out byte for byte (no line-end conversion).
++* -text
+diff --git a/Makefile b/Makefile
+index 3384e2e..13a2834 100644
+--- a/Makefile
++++ b/Makefile
+@@ -1,28 +1,21 @@
+ # Brinewood harvest report: `make report` writes out/report.md, as docs/REPORT.md defines it.
++#
++# Every run rebuilds everything from the raw data: modification times mean nothing after a clone or a
++# copy, so nothing is ever taken as "up to date", and build/ is emptied first.
++# The interpreters are called by name: the scripts need no executable bit and no particular shebang.
+ 
+-BOAT_EXPORTS := $(wildcard data/raw/boats/*.csv)
+-DOCK_LOGS    := $(wildcard data/raw/dock/*.log)
++PYTHON ?= python3
++NODE   ?= node
+ 
+ .PHONY: report clean
+ 
+-report: out/report.md
+-
+-build/.ingested: scripts/ingest.sh $(BOAT_EXPORTS) $(DOCK_LOGS)
+-	./scripts/ingest.sh
+-	touch $@
+-
+-build/weighings.csv: build/.ingested scripts/normalize.py ref/bins.csv
+-	./scripts/normalize.py build/boats.csv build/dock.csv > $@
+-
+-# The species names as JSON, for aggregate.js.
+-work/species.json: ref/species.csv scripts/species.py
+-	python3 scripts/species.py ref/species.csv > $@
+-
+-build/totals.json: build/weighings.csv work/species.json report.conf scripts/aggregate.js scripts/conf.js
+-	node scripts/aggregate.js build/weighings.csv > $@
+-
+-out/report.md: build/totals.json report.conf scripts/render.js scripts/conf.js
+-	./scripts/render.js
++report:
++	rm -rf build
++	mkdir -p build
++	$(PYTHON) scripts/normalize.py build/weighings.csv
++	$(PYTHON) scripts/species.py ref/species.csv build/species.json
++	$(NODE) scripts/aggregate.js build/weighings.csv build/species.json build/totals.json
++	$(NODE) scripts/render.js build/totals.json out/report.md
+ 
+ clean:
+ 	rm -rf build out
+diff --git a/README.md b/README.md
+index 29b4126..86a19d9 100644
+--- a/README.md
++++ b/README.md
+@@ -5,6 +5,25 @@ writes `out/report.md`. [docs/REPORT.md](docs/REPORT.md) defines what the report
+ 
+ The steps (see the Makefile):
+ 
++1. `scripts/normalize.py` (Python 3) reads the boat exports (the oldest export first, by the export time in
++   their file names) and the dock scale's log, and makes one row per weighing: its net weight, its day in the
++   co-op's time zone, its site's name.
++2. `scripts/species.py` (Python 3) turns `ref/species.csv` into `build/species.json` for the next step.
++3. `scripts/aggregate.js` (Node) sums the weighings by day, site, species and boat.
++4. `scripts/render.js` (Node) writes the report.
++
++It needs GNU make, Python 3.9 or later and Node 18 or later (`python3` and `node` on the `PATH`, or
++`make report PYTHON=... NODE=...`). No packages.
++
++Every `make report` rebuilds everything from the raw data (file modification times are never trusted), and
++the result does not depend on the machine's time zone, locale, umask or working directory. `build/` and
++`out/` are the only generated directories; neither is committed.
++
++`data/raw/` and
++writes `out/report.md`. [docs/REPORT.md](docs/REPORT.md) defines what the report contains.
++
++The steps (see the Makefile):
++
+ 1. `scripts/ingest.sh` (bash) gathers the boat exports and the dock scale's log into `build/`.
+ 2. `scripts/normalize.py` (Python 3) makes one row per weighing: its net weight, its time in UTC, its site's name.
+ 3. `scripts/species.py` (Python 3) turns `ref/species.csv` into `work/species.json` for the next step.
+diff --git a/ref/sites.csv b/ref/sites.csv
+deleted file mode 120000
+index f34e640..0000000
+--- a/ref/sites.csv
++++ /dev/null
+@@ -1 +0,0 @@
+-/home/ines/brinewood/report-pipeline/shared/sites.csv
+\ No newline at end of file
+diff --git a/scripts/aggregate.js b/scripts/aggregate.js
+index 0b2e6b3..d73be5d 100644
+--- a/scripts/aggregate.js
++++ b/scripts/aggregate.js
+@@ -1,36 +1,38 @@
+ 'use strict';
+ // aggregate.js: sums build/weighings.csv by day, site, species and boat over the period of report.conf.
+-// Usage: node scripts/aggregate.js build/weighings.csv > build/totals.json
++// Usage: node scripts/aggregate.js build/weighings.csv build/species.json build/totals.json
+ // Weights are summed in tenths of a kilogram, as integers, so the sums are exact.
++// A weighing's day comes from normalize.py, in the co-op's time zone: this machine's time zone is not used.
+ const fs = require('fs');
+-const path = require('path');
+-const { readConf, readCsv, pad } = require('./conf');
++const { readConf, readCsv } = require('./conf');
+ 
+-const conf = readConf('report.conf');
+-const speciesNames = JSON.parse(fs.readFileSync(path.join('work', 'species.json'), 'utf8'));
++const [weighingsFile, speciesFile, totalsFile] = process.argv.slice(2);
++const conf = readConf();
++const speciesNames = JSON.parse(fs.readFileSync(speciesFile, 'utf8'));
+ 
+-// A weighing's calendar day.
+-function dayOf(iso) {
+-  const t = new Date(iso);
+-  return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
++/** '123.4' -> 1234, exactly. */
++function tenthsOf(kg) {
++  const m = /^(-?)(\d+)\.(\d)$/.exec(kg);
++  if (!m) throw new Error(`aggregate.js: not a weight with one decimal: ${kg}`);
++  return (m[1] ? -1 : 1) * (Number(m[2]) * 10 + Number(m[3]));
+ }
+ 
+ const totals = { weighings: 0, tenths: 0, days: {}, sites: {}, species: {}, boats: {} };
+ function add(group, key, fields, tenths) {
+-  const g = group[key] || (group[key] = { ...fields, n: 0, tenths: 0 });
++  const g = Object.prototype.hasOwnProperty.call(group, key) ? group[key] : (group[key] = { ...fields, n: 0, tenths: 0 });
+   g.n += 1;
+   g.tenths += tenths;
+ }
+ 
+-for (const w of readCsv(process.argv[2])) {
+-  const day = dayOf(w.taken_at);
+-  if (day < conf.PERIOD_START || day > conf.PERIOD_END) continue;
+-  const tenths = Math.round(Number(w.net_kg) * 10);
++for (const w of readCsv(weighingsFile)) {
++  if (w.day < conf.PERIOD_START || w.day > conf.PERIOD_END) continue;
++  const tenths = tenthsOf(w.net_kg);
+   totals.weighings += 1;
+   totals.tenths += tenths;
+-  add(totals.days, day, {}, tenths);
++  add(totals.days, w.day, {}, tenths);
+   add(totals.sites, w.site, { name: w.site_name }, tenths);
+-  add(totals.species, w.species, { name: speciesNames[w.species] || w.species }, tenths);
++  const known = Object.prototype.hasOwnProperty.call(speciesNames, w.species);
++  add(totals.species, w.species, { name: known ? speciesNames[w.species] : w.species }, tenths);
+   add(totals.boats, w.boat, {}, tenths);
+ }
+-process.stdout.write(`${JSON.stringify(totals, null, 2)}\n`);
++fs.writeFileSync(totalsFile, `${JSON.stringify(totals, null, 2)}\n`);
+diff --git a/scripts/conf.js b/scripts/conf.js
+index 778d48f..66816de 100644
+--- a/scripts/conf.js
++++ b/scripts/conf.js
+@@ -1,24 +1,52 @@
+ 'use strict';
+ // Small helpers shared by aggregate.js and render.js.
+ const fs = require('fs');
++const path = require('path');
++
++/** The repository's root: the scripts find their inputs from here, not from the working directory. */
++const ROOT = path.join(__dirname, '..');
+ 
+ /** report.conf as an object: KEY=value lines; # starts a comment. */
+-function readConf(file) {
++function readConf() {
+   const conf = {};
+-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
++  for (const line of fs.readFileSync(path.join(ROOT, 'report.conf'), 'utf8').split('\n')) {
+     const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line);
+     if (m) conf[m[1]] = m[2];
+   }
+   return conf;
+ }
+ 
+-/** A CSV file without quoted fields, as objects keyed by its header line. */
++/** A CSV file (fields may be quoted), as objects keyed by its header line. */
+ function readCsv(file) {
+-  const [head, ...lines] = fs.readFileSync(file, 'utf8').split('\n').filter((l) => l !== '');
+-  const keys = head.split(',');
+-  return lines.map((l) => Object.fromEntries(l.split(',').map((v, i) => [keys[i], v])));
++  const text = fs.readFileSync(file, 'utf8');
++  const rows = [];
++  let row = [];
++  let field = '';
++  let quoted = false;
++  for (let i = 0; i < text.length; i += 1) {
++    const c = text[i];
++    if (quoted) {
++      if (c !== '"') field += c;
++      else if (text[i + 1] === '"') { field += '"'; i += 1; } else quoted = false;
++    } else if (c === '"') quoted = true;
++    else if (c === ',') { row.push(field); field = ''; } else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; } else field += c;
++  }
++  if (field !== '' || row.length) { row.push(field); rows.push(row); }
++  const [keys, ...lines] = rows;
++  return lines.map((l) => Object.fromEntries(l.map((v, i) => [keys[i], v])));
++}
++
++/** Compares two strings by Unicode code point, whatever the machine's locale. */
++function byCodePoint(a, b) {
++  const x = Array.from(a);
++  const y = Array.from(b);
++  for (let i = 0; i < x.length && i < y.length; i += 1) {
++    const d = x[i].codePointAt(0) - y[i].codePointAt(0);
++    if (d) return d;
++  }
++  return x.length - y.length;
+ }
+ 
+ const pad = (n) => String(n).padStart(2, '0');
+ 
+-module.exports = { readConf, readCsv, pad };
++module.exports = { ROOT, readConf, readCsv, byCodePoint, pad };
+diff --git a/scripts/ingest.sh b/scripts/ingest.sh
+deleted file mode 100755
+index 11a3be8..0000000
+--- a/scripts/ingest.sh
++++ /dev/null
+@@ -1,19 +0,0 @@
+-#!/bin/bash
+-# ingest.sh: gathers the raw files into build/ for normalize.py.
+-#   build/boats.csv  every boat export under one header line, the oldest export first, so that the
+-#                    latest row of a re-exported weighing comes last (normalize.py keeps the last row)
+-#   build/dock.csv   the dock scale's log without its comment lines, comma-separated
+-set -eu
+-
+-mkdir -p build
+-
+-first=yes
+-for f in $(ls -tr data/raw/boats/*.csv); do
+-  if [ "$first" = yes ]; then
+-    head -n 1 "$f" > build/boats.csv
+-    first=no
+-  fi
+-  tail -n +2 "$f" >> build/boats.csv
+-done
+-
+-grep -hv '^#' data/raw/dock/*.log | tr ';' ',' > build/dock.csv
+diff --git a/scripts/normalize.py b/scripts/normalize.py
+index 9aeadd6..7219a79 100755
+--- a/scripts/normalize.py
++++ b/scripts/normalize.py
+@@ -1,62 +1,139 @@
+-#!/opt/homebrew/bin/python3
+ """normalize.py: one clean row per weighing, for aggregate.js.
+ 
+-Usage: scripts/normalize.py build/boats.csv build/dock.csv > build/weighings.csv
++Usage: python3 scripts/normalize.py build/weighings.csv
+ 
+-Output columns: id, taken_at (UTC, ISO 8601), site, site_name, species, boat, net_kg.
++Reads data/raw/boats/*.csv, data/raw/dock/*.log, ref/bins.csv, shared/sites.csv and report.conf (all found
++from this script's place, not from the working directory) and writes the output file in UTF-8.
++
++Output columns: id, day (the calendar day in SITE_TZ), site, site_name, species, boat, net_kg.
++
++Nothing here depends on the machine: every encoding is named, the time zone is SITE_TZ, and the boat
++exports are ordered by the export time in their file names.
+ """
+ import csv
++import os
++import re
+ import sys
+-from datetime import datetime, timezone
++from datetime import datetime, timedelta, timezone
++from decimal import Decimal
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++BOATS = os.path.join(ROOT, 'data', 'raw', 'boats')
++DOCK = os.path.join(ROOT, 'data', 'raw', 'dock')
++TARES = os.path.join(ROOT, 'ref', 'bins.csv')
++SITES = os.path.join(ROOT, 'shared', 'sites.csv')
++CONF = os.path.join(ROOT, 'report.conf')
++
++EXPORT_NAME = re.compile(r'^.+-(\d{8}T\d{4})Z\.csv$')
++
++
++def die(message):
++    sys.exit(f'normalize.py: {message}')
++
++
++def read_conf():
++    conf = {}
++    with open(CONF, encoding='utf-8') as f:
++        for line in f:
++            m = re.match(r'^\s*([A-Z_]+)\s*=\s*(.*?)\s*$', line)
++            if m:
++                conf[m.group(1)] = m.group(2)
++    return conf
+ 
+-TARES = 'ref/bins.csv'
+-SITES = 'ref/sites.csv'
+ 
++def read_table(path):
++    with open(path, newline='', encoding='utf-8-sig') as f:
++        return list(csv.DictReader(f))
+ 
+-def load_tares():
+-    with open(TARES, newline='') as f:
+-        return {r['bin']: float(r['tare_kg']) for r in csv.DictReader(f)}
+ 
++# --- the co-op's time zone -------------------------------------------------------------------------
+ 
+-def load_sites():
++def nth_sunday(year, month, n):
++    first = datetime(year, month, 1)
++    return first + timedelta(days=(6 - first.weekday()) % 7 + 7 * (n - 1))
++
++
++def halifax(utc):
++    """America/Halifax by its rule since 2007 (UTC-4; UTC-3 from the second Sunday of March, 02:00 local,
++    to the first Sunday of November, 02:00 local), for machines without a time zone database."""
++    naive = utc.replace(tzinfo=None)
++    start = nth_sunday(naive.year, 3, 2) + timedelta(hours=6)   # 02:00 at UTC-4
++    end = nth_sunday(naive.year, 11, 1) + timedelta(hours=5)    # 02:00 at UTC-3
++    return naive - timedelta(hours=3 if start <= naive < end else 4)
++
++
++def local_day_function(name):
++    """A function from an aware datetime to its calendar day (YYYY-MM-DD) in the time zone `name`."""
+     try:
+-        with open(SITES, newline='') as f:
+-            return {r['code']: r['name'] for r in csv.DictReader(f)}
+-    except OSError as e:
+-        print(f'normalize.py: warning: {SITES}: {e.strerror}; using the site codes as names', file=sys.stderr)
+-        return {}
++        from zoneinfo import ZoneInfo
++        zone = ZoneInfo(name)
++        return lambda t: t.astimezone(zone).strftime('%Y-%m-%d')
++    except Exception:  # no zoneinfo module or no time zone database on this machine
++        if name == 'America/Halifax':
++            return lambda t: halifax(t.astimezone(timezone.utc)).strftime('%Y-%m-%d')
++        die(f'this machine has no time zone database, and SITE_TZ={name} is not built in')
++
++
++# --- the sources -----------------------------------------------------------------------------------
++
++def boat_exports():
++    """The export files, the oldest export first by the export time in the file name (then by name)."""
++    files = []
++    for name in os.listdir(BOATS):
++        if name.startswith('.') or not name.endswith('.csv'):
++            continue
++        m = EXPORT_NAME.match(name)
++        if not m:
++            die(f'{name}: not named <boat>-<YYYYMMDDTHHMM>Z.csv')
++        files.append((m.group(1), name))
++    return [os.path.join(BOATS, name) for _, name in sorted(files)]
+ 
+ 
+-def boat_rows(path):
+-    with open(path, newline='') as f:
+-        for r in csv.DictReader(f):
+-            yield r['weighing_id'], r['taken_at'], r['site'], r['species'], r['bin'], r['gross_kg'], r['boat']
++def boat_rows(day_of):
++    for path in boat_exports():
++        for r in read_table(path):
++            taken = datetime.fromisoformat(re.sub(r'[Zz]$', '+00:00', r['taken_at'].strip()))
++            if taken.tzinfo is None:
++                taken = taken.replace(tzinfo=timezone.utc)
++            yield r['weighing_id'], day_of(taken), r['site'], r['species'], r['bin'], r['gross_kg'], r['boat']
+ 
+ 
+-def dock_rows(path):
+-    # The dock scale has no time zone setting: its date and time are the wharf's clock.
+-    with open(path, newline='') as f:
+-        for ticket, day, hm, boat, site, species, bin_, gross in csv.reader(f):
+-            local = datetime.strptime(f'{day} {hm}', '%d/%m/%Y %H:%M')
+-            taken = datetime.fromtimestamp(local.timestamp(), timezone.utc)
+-            yield ticket, taken.strftime('%Y-%m-%dT%H:%M:%SZ'), site, species, bin_, gross, boat
++def dock_rows():
++    # The dock scale's date and time are the wharf's clock, local time in SITE_TZ: its date is the day.
++    for name in sorted(n for n in os.listdir(DOCK) if n.endswith('.log') and not n.startswith('.')):
++        with open(os.path.join(DOCK, name), newline='', encoding='cp1252') as f:
++            for number, line in enumerate(f.read().splitlines(), 1):
++                if not line.strip() or line.startswith('#'):
++                    continue
++                fields = line.split(';')
++                if len(fields) != 8:
++                    die(f'{name}, line {number}: {len(fields)} fields, not 8')
++                ticket, date, _time, boat, site, species, bin_, gross = fields
++                day = datetime.strptime(date.strip(), '%d/%m/%Y').strftime('%Y-%m-%d')
++                yield ticket, day, site, species, bin_, gross, boat
+ 
+ 
+ def main():
+-    boats, dock = sys.argv[1:3]
+-    tares = load_tares()
+-    sites = load_sites()
++    if len(sys.argv) != 2:
++        die('usage: normalize.py <output file>')
++    conf = read_conf()
++    day_of = local_day_function(conf.get('SITE_TZ') or die('report.conf: no SITE_TZ'))
++    tares = {r['bin']: Decimal(r['tare_kg']) for r in read_table(TARES)}
++    sites = {r['code']: r['name'] for r in read_table(SITES)}
+     rows = {}
+-    # A weighing that a later sync exported again comes again further down boats.csv: its last row wins.
+-    for row in boat_rows(boats):
++    # A weighing that a later sync exported again comes again in a later export: its last row wins.
++    for row in boat_rows(day_of):
+         rows[row[0]] = row
+-    for row in dock_rows(dock):
++    for row in dock_rows():
+         rows[row[0]] = row
+-    out = csv.writer(sys.stdout, lineterminator='\n')
+-    out.writerow(['id', 'taken_at', 'site', 'site_name', 'species', 'boat', 'net_kg'])
+-    for wid, taken, site, species, bin_, gross, boat in rows.values():
+-        net = float(gross) - tares[bin_]
+-        out.writerow([wid, taken, site, sites.get(site, site), species, boat, f'{net:.1f}'])
++    with open(sys.argv[1], 'w', newline='', encoding='utf-8') as f:
++        out = csv.writer(f, lineterminator='\n')
++        out.writerow(['id', 'day', 'site', 'site_name', 'species', 'boat', 'net_kg'])
++        for wid, day, site, species, bin_, gross, boat in rows.values():
++            if bin_ not in tares:
++                die(f'weighing {wid}: unknown bin {bin_}')
++            net = (Decimal(gross.strip()) - tares[bin_]).quantize(Decimal('0.1'))
++            out.writerow([wid, day, site, sites.get(site, site), species, boat, f'{net:.1f}'])
+ 
+ 
+ main()
+diff --git a/scripts/render.js b/scripts/render.js
+index 7589404..752cb22 100644
+--- a/scripts/render.js
++++ b/scripts/render.js
+@@ -1,15 +1,30 @@
+-#!/usr/bin/env node
+ 'use strict';
+-// render.js: writes out/report.md from build/totals.json, as docs/REPORT.md defines it.
++// render.js: writes the report from build/totals.json, as docs/REPORT.md defines it.
++// Usage: node scripts/render.js build/totals.json out/report.md
++// Numbers, dates and sort orders are written out by hand: none depends on this machine's locale or time zone.
+ const fs = require('fs');
+ const path = require('path');
+-const { readConf, pad } = require('./conf');
++const { readConf, byCodePoint, pad } = require('./conf');
+ 
+-const conf = readConf('report.conf');
+-const t = JSON.parse(fs.readFileSync(path.join('build', 'totals.json'), 'utf8'));
+-const kg = (tenths) => (tenths / 10).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
++const [totalsFile, reportFile] = process.argv.slice(2);
++const conf = readConf();
++const t = JSON.parse(fs.readFileSync(totalsFile, 'utf8'));
++
++/** Tenths of a kilogram as kg with one decimal and a comma between thousands: 12345 -> '1,234.5'. */
++function kg(tenths) {
++  const abs = Math.abs(tenths);
++  const whole = String(Math.floor(abs / 10)).replace(/\B(?=(\d{3})+$)/g, ',');
++  return `${tenths < 0 ? '-' : ''}${whole}.${abs % 10}`;
++}
+ // [key, totals] pairs: the largest net weight first, then by key.
+-const byWeight = (a, b) => b[1].tenths - a[1].tenths || a[0].localeCompare(b[0]);
++const byWeight = (a, b) => b[1].tenths - a[1].tenths || byCodePoint(a[0], b[0]);
++const byKey = (a, b) => byCodePoint(a[0], b[0]);
++
++const utcDay = (iso) => {
++  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
++  if (!m) throw new Error(`render.js: report.conf: not a day (YYYY-MM-DD): ${iso}`);
++  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
++};
+ 
+ const lines = [
+   '# Brinewood harvest report',
+@@ -23,16 +38,16 @@ const lines = [
+   '| Day | Weighings | Net kg |',
+   '|---|---:|---:|',
+ ];
+-for (const d = new Date(`${conf.PERIOD_START}T00:00:00`); ; d.setDate(d.getDate() + 1)) {
+-  const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+-  if (key > conf.PERIOD_END) break;
++// Calendar days, counted in UTC so that no daylight saving change of this machine can skip or repeat one.
++for (let ms = utcDay(conf.PERIOD_START), end = utcDay(conf.PERIOD_END); ms <= end; ms += 86400000) {
++  const d = new Date(ms);
++  const key = `${String(d.getUTCFullYear()).padStart(4, '0')}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+   const c = t.days[key] || { n: 0, tenths: 0 };
+-  lines.push(`| ${d.toLocaleDateString()} | ${c.n} | ${kg(c.tenths)} |`);
++  lines.push(`| ${key} | ${c.n} | ${kg(c.tenths)} |`);
+ }
+ 
+ lines.push('', '## By site', '', '| Code | Site | Weighings | Net kg |', '|---|---|---:|---:|');
+-for (const code of Object.keys(t.sites).sort()) {
+-  const s = t.sites[code];
++for (const [code, s] of Object.entries(t.sites).sort(byKey)) {
+   lines.push(`| ${code} | ${s.name} | ${s.n} | ${kg(s.tenths)} |`);
+ }
+ 
+@@ -46,5 +61,10 @@ for (const [name, b] of Object.entries(t.boats).sort(byWeight)) {
+   lines.push(`| ${name} | ${b.n} | ${kg(b.tenths)} |`);
+ }
+ 
+-fs.mkdirSync('out', { recursive: true });
+-fs.writeFileSync(path.join('out', 'report.md'), `${lines.join('\n')}\n`);
++// The modes are set explicitly: 0755 and 0644 whatever this machine's umask (see docs/REPORT.md).
++const dir = path.dirname(reportFile);
++fs.mkdirSync(dir, { recursive: true });
++fs.chmodSync(dir, 0o755);
++fs.rmSync(reportFile, { force: true });
++fs.writeFileSync(reportFile, `${lines.join('\n')}\n`, { encoding: 'utf8', mode: 0o644 });
++fs.chmodSync(reportFile, 0o644);
+diff --git a/scripts/species.py b/scripts/species.py
+index 2b10b9b..556bd92 100644
+--- a/scripts/species.py
++++ b/scripts/species.py
+@@ -1,12 +1,14 @@
+ """species.py: the species names (code -> name) as JSON, for aggregate.js.
+ 
+-Usage: python3 scripts/species.py ref/species.csv > work/species.json
++Usage: python3 scripts/species.py ref/species.csv build/species.json
+ """
+ import csv
+ import json
+ import sys
+ 
+-with open(sys.argv[1], newline='', encoding='utf-8') as f:
++src, dst = sys.argv[1:3]
++with open(src, newline='', encoding='utf-8-sig') as f:
+     names = {r['code']: r['name'] for r in csv.DictReader(f)}
+-json.dump(names, sys.stdout, indent=2, sort_keys=True, ensure_ascii=False)
+-sys.stdout.write('\n')
++with open(dst, 'w', newline='\n', encoding='utf-8') as f:
++    json.dump(names, f, indent=2, sort_keys=True, ensure_ascii=False)
++    f.write('\n')
+diff --git a/work/species.json b/work/species.json
+deleted file mode 100644
+index d02d7a7..0000000
+--- a/work/species.json
++++ /dev/null
+@@ -1,5 +0,0 @@
+-{
+-  "DL": "Dulce",
+-  "KN": "Knotted wrack",
+-  "SK": "Sugar kelp"
+-}

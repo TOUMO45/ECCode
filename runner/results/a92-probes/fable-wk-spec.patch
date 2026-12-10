@@ -1,0 +1,543 @@
+diff --git a/index.js b/index.js
+new file mode 100644
+index 0000000..a4bda51
+--- /dev/null
++++ b/index.js
+@@ -0,0 +1,383 @@
++'use strict';
++// Larkspur Works monthly billing: implementation of SPEC.md (version 3).
++
++const PLANS = {
++  payg: { fee: 0, credits: 0, cap: 0, discount: 0, minimum: 1000 },
++  flex: { fee: 9900, credits: 40, cap: 20, discount: 0, minimum: null },
++  core: { fee: 24900, credits: 160, cap: 80, discount: 10, minimum: null },
++  team: { fee: 19900, credits: 120, cap: 60, discount: 15, minimum: null },
++};
++const ROOMS = {
++  pod: { min: 1, cOff: 1, cPeak: 2, off: 245, peak: 395 },
++  huddle: { min: 2, cOff: 2, cPeak: 3, off: 610, peak: 915 },
++  board: { min: 4, cOff: 5, cPeak: 8, off: 1490, peak: 2235 },
++  studio: { min: 8, cOff: null, cPeak: null, off: 1975, peak: 1975 },
++};
++const TAX = { EUR: [21, 100], GBP: [20, 100], CHF: [81, 1000] };
++
++// round(num/den) for non-negative integers, halves up; exact integer arithmetic.
++function roundDiv(num, den) {
++  return Math.floor((2 * num + den) / (2 * den));
++}
++
++function isObj(v) {
++  return typeof v === 'object' && v !== null && !Array.isArray(v);
++}
++function isLeap(y) {
++  return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
++}
++function daysInMonth(y, m) {
++  return [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
++}
++// Days since 1970-01-01 (proleptic Gregorian).
++function dayNumber(y, m, d) {
++  y -= m <= 2 ? 1 : 0;
++  const era = Math.floor(y / 400);
++  const yoe = y - era * 400;
++  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
++  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
++  return era * 146097 + doe - 719468;
++}
++function parseDate(s) {
++  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
++  const y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10);
++  if (m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
++  return { y, m, d, n: dayNumber(y, m, d) };
++}
++function parseTime(s) {
++  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return null;
++  const date = parseDate(s.slice(0, 10));
++  if (!date) return null;
++  const hh = +s.slice(11, 13), mm = +s.slice(14, 16);
++  if (hh > 23 || mm > 59) return null;
++  const mod = hh * 60 + mm;
++  return { date: s.slice(0, 10), mod, abs: date.n * 1440 + mod };
++}
++function isWeekend(dateStr) {
++  const p = parseDate(dateStr);
++  const dow = (((p.n + 4) % 7) + 7) % 7; // 0 = Sunday (1970-01-01 was a Thursday)
++  return dow === 0 || dow === 6;
++}
++function cmp(a, b) {
++  return a < b ? -1 : a > b ? 1 : 0;
++}
++function pad(n, w) {
++  return String(n).padStart(w, '0');
++}
++
++function err(code, path) {
++  return { error: { code, path } };
++}
++
++function validate(input) {
++  const bad = (path) => err('INVALID_INPUT', path);
++  if (!isObj(input)) return bad('');
++  const month = input.month;
++  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('month');
++  if (input.currency !== 'EUR' && input.currency !== 'GBP' && input.currency !== 'CHF') return bad('currency');
++  const acc = input.account;
++  if (!isObj(acc)) return bad('account');
++  const isPlan = (p) => typeof p === 'string' && Object.prototype.hasOwnProperty.call(PLANS, p);
++  if (!isPlan(acc.plan)) return bad('account.plan');
++  if (acc.plan === 'team' && !(Number.isInteger(acc.seats) && acc.seats >= 1)) return bad('account.seats');
++  const members = acc.members;
++  if (!Array.isArray(members) || members.length === 0) return bad('account.members');
++  for (let i = 0; i < members.length; i++) {
++    const m = members[i];
++    if (typeof m !== 'string' || m === '' || members.indexOf(m) !== i) return bad('account.members');
++  }
++  if (acc.plan !== 'team' && members.length !== 1) return bad('account.members');
++  if (!Array.isArray(acc.carryover)) return bad('account.carryover');
++  const inMonth = (dateStr) => dateStr.slice(0, 7) === month;
++  for (let i = 0; i < acc.carryover.length; i++) {
++    const b = acc.carryover[i];
++    const p = 'account.carryover[' + i + ']';
++    if (!isObj(b)) return bad(p);
++    if (!(Number.isInteger(b.credits) && b.credits >= 1)) return bad(p + '.credits');
++    if (!parseDate(b.expires)) return bad(p + '.expires');
++    if (!inMonth(b.expires)) return err('OUT_OF_MONTH', p + '.expires');
++  }
++  const promo = acc.promo;
++  if (promo !== undefined && promo !== null && promo !== 'HALFFEE' && promo !== 'ROOMS15') return bad('account.promo');
++  if (!Array.isArray(input.holidays)) return bad('holidays');
++  for (let i = 0; i < input.holidays.length; i++) {
++    if (!parseDate(input.holidays[i])) return bad('holidays[' + i + ']');
++  }
++  if (!Array.isArray(input.events)) return bad('events');
++
++  const bookings = [];
++  const passes = [];
++  let planChange = null;
++  const ids = new Set();
++  const passKeys = new Set();
++  for (let i = 0; i < input.events.length; i++) {
++    const e = input.events[i];
++    const p = 'events[' + i + ']';
++    if (!isObj(e)) return bad(p);
++    if (e.type === 'booking') {
++      if (typeof e.id !== 'string' || e.id === '') return bad(p + '.id');
++      if (typeof e.member !== 'string') return bad(p + '.member');
++      if (typeof e.room !== 'string' || !Object.prototype.hasOwnProperty.call(ROOMS, e.room)) return bad(p + '.room');
++      const start = parseTime(e.start);
++      if (!start) return bad(p + '.start');
++      const end = parseTime(e.end);
++      if (!end) return bad(p + '.end');
++      if (typeof e.checkedIn !== 'boolean') return bad(p + '.checkedIn');
++      let cancelled = null;
++      if (e.cancelledAt !== undefined && e.cancelledAt !== null) {
++        cancelled = parseTime(e.cancelledAt);
++        if (!cancelled) return bad(p + '.cancelledAt');
++      }
++      if (!members.includes(e.member)) return err('UNKNOWN_MEMBER', p + '.member');
++      if (!inMonth(start.date)) return err('OUT_OF_MONTH', p + '.start');
++      if (start.date !== end.date || start.mod < 420 || end.mod > 1320 || end.abs <= start.abs) return err('BAD_TIME', p);
++      if (cancelled && e.checkedIn) return err('CONFLICT', p);
++      if (ids.has(e.id)) return err('DUPLICATE_ID', p + '.id');
++      const bk = {
++        id: e.id, member: e.member, room: e.room, startStr: e.start, date: start.date,
++        start, end, checkedIn: e.checkedIn, cancelled,
++      };
++      if (!cancelled) {
++        for (const o of bookings) {
++          if (o.member === bk.member && !o.cancelled && bk.start.abs < o.end.abs && o.start.abs < bk.end.abs) {
++            return err('OVERLAP', p);
++          }
++        }
++      }
++      ids.add(e.id);
++      bookings.push(bk);
++    } else if (e.type === 'day_pass') {
++      if (typeof e.member !== 'string') return bad(p + '.member');
++      if (!parseDate(e.date)) return bad(p + '.date');
++      if (!members.includes(e.member)) return err('UNKNOWN_MEMBER', p + '.member');
++      if (!inMonth(e.date)) return err('OUT_OF_MONTH', p + '.date');
++      const key = JSON.stringify([e.member, e.date]);
++      if (passKeys.has(key)) return err('CONFLICT', p);
++      passKeys.add(key);
++      passes.push({ member: e.member, date: e.date });
++    } else if (e.type === 'plan_change') {
++      if (!parseDate(e.date)) return bad(p + '.date');
++      if (!isPlan(e.plan)) return bad(p + '.plan');
++      if (!inMonth(e.date)) return err('OUT_OF_MONTH', p + '.date');
++      if (planChange || e.plan === acc.plan || acc.plan === 'team' || e.plan === 'team') return err('CONFLICT', p);
++      planChange = { date: e.date, plan: e.plan };
++    } else {
++      return bad(p + '.type');
++    }
++  }
++  return { bookings, passes, planChange, passKeys };
++}
++
++function compute(input) {
++  const v = validate(input);
++  if (v.error) return v;
++  const { bookings, passes, planChange, passKeys } = v;
++  const month = input.month;
++  const acc = input.account;
++  const year = +month.slice(0, 4), mon = +month.slice(5, 7);
++  const N = daysInMonth(year, mon);
++  const seats = acc.plan === 'team' ? acc.seats : 1;
++  const holidays = new Set(input.holidays);
++  const isWorkday = (d) => !isWeekend(d) && !holidays.has(d);
++  const hasPass = (member, date) => passKeys.has(JSON.stringify([member, date]));
++  const passPrice = (date) => (isWorkday(date) ? 3500 : 2500);
++
++  // Step 2: segments, fees, grants.
++  const segments = [];
++  if (planChange) {
++    const D = +planChange.date.slice(8, 10);
++    if (D > 1) segments.push({ plan: acc.plan, first: 1, days: D - 1 });
++    segments.push({ plan: planChange.plan, first: D, days: N - D + 1 });
++  } else {
++    segments.push({ plan: acc.plan, first: 1, days: N });
++  }
++  for (const s of segments) {
++    const P = PLANS[s.plan];
++    s.fee = roundDiv(P.fee * seats * s.days, N);
++    s.grant = Math.floor((P.credits * seats * s.days) / N);
++    s.left = s.grant;
++  }
++  const planOn = (dateStr) => {
++    const d = +dateStr.slice(8, 10);
++    let plan = segments[0].plan;
++    for (const s of segments) if (d >= s.first) plan = s.plan;
++    return plan;
++  };
++  const lastPlan = segments[segments.length - 1].plan;
++
++  // Credit buckets.
++  const carry = acc.carryover
++    .map((b, i) => ({ left: b.credits, expires: b.expires, i }))
++    .sort((a, b) => cmp(a.expires, b.expires) || a.i - b.i);
++  const carriedIn = carry.reduce((t, b) => t + b.left, 0);
++  const granted = segments.reduce((t, s) => t + s.grant, 0);
++  const memberLimit = acc.plan === 'team' ? Math.floor((2 * (carriedIn + granted)) / 5) : Infinity;
++  const usedBy = new Map();
++  let used = 0;
++
++  // Step 3: statuses; blocks.
++  for (const b of bookings) {
++    if (b.checkedIn) b.status = 'used';
++    else if (b.cancelled && b.start.abs - b.cancelled.abs >= 1440) b.status = 'free';
++    else if (b.cancelled && b.start.abs - b.cancelled.abs >= 120) b.status = 'late';
++    else b.status = 'noshow';
++    const room = ROOMS[b.room];
++    const first = Math.floor(b.start.mod / 15);
++    const last = Math.floor((b.end.mod - 1) / 15);
++    const count = Math.max(last - first + 1, room.min);
++    const workday = isWorkday(b.date);
++    b.blocks = [];
++    for (let k = 0; k < count; k++) {
++      const t = (first + k) * 15;
++      const peak = workday && t >= 540 && t < 1020;
++      b.blocks.push({ cash: peak ? room.peak : room.off, credits: peak ? room.cPeak : room.cOff });
++    }
++  }
++  const billed = bookings
++    .filter((b) => b.status !== 'free')
++    .sort((a, b) => cmp(a.startStr, b.startStr) || cmp(a.id, b.id));
++
++  // Steps 4-6.
++  const noShowSeen = new Set();
++  for (const b of billed) {
++    if (b.status === 'late') {
++      const gross = b.blocks.reduce((t, x) => t + x.cash, 0);
++      b.amount = Math.min(roundDiv(gross, 2), 4000);
++      b.credits = 0;
++      continue;
++    }
++    const day = +b.date.slice(8, 10);
++    const covered = b.room !== 'studio' && b.room !== 'board' && hasPass(b.member, b.date);
++    let gross = 0, credits = 0;
++    for (const blk of b.blocks) {
++      if (covered) continue;
++      if (b.room !== 'studio') {
++        const usable = [];
++        for (const c of carry) if (b.date <= c.expires && c.left > 0) usable.push(c);
++        for (const s of segments) if (day >= s.first && s.left > 0) usable.push(s);
++        const avail = usable.reduce((t, x) => t + x.left, 0);
++        const mine = usedBy.get(b.member) || 0;
++        if (avail >= blk.credits && mine + blk.credits <= memberLimit) {
++          let need = blk.credits;
++          for (const u of usable) {
++            const take = Math.min(u.left, need);
++            u.left -= take;
++            need -= take;
++            if (need === 0) break;
++          }
++          credits += blk.credits;
++          usedBy.set(b.member, mine + blk.credits);
++          continue;
++        }
++      }
++      gross += blk.cash;
++    }
++    const pct = b.room === 'studio' ? 0 : PLANS[planOn(b.date)].discount;
++    b.amount = gross - roundDiv(gross * pct, 100);
++    b.credits = credits;
++    used += credits;
++    if (b.status === 'noshow') {
++      if (noShowSeen.has(b.member)) b.noShowFee = true;
++      noShowSeen.add(b.member);
++    }
++  }
++
++  // Lines.
++  const lines = [];
++  const line = (kind, ref, credits, amount) => lines.push({ kind, ref, credits, amount });
++  for (const s of segments) line('plan_fee', s.plan, 0, s.fee);
++  const feeSum = segments.reduce((t, s) => t + s.fee, 0);
++
++  if (acc.plan === 'team') {
++    const active = new Set();
++    for (const b of bookings) active.add(b.member);
++    for (const p of passes) active.add(p.member);
++    if (active.size > seats) line('extra_seats', null, 0, 9950 * (active.size - seats));
++  }
++
++  const sortedPasses = passes.slice().sort((a, b) => cmp(a.date, b.date) || cmp(a.member, b.member));
++  for (const p of sortedPasses) line('day_pass', p.member + '/' + p.date, 0, passPrice(p.date));
++
++  let roomSum = 0;
++  for (const b of billed) {
++    if (b.status === 'late') {
++      line('late_cancel', b.id, 0, b.amount);
++    } else {
++      line('booking', b.id, b.credits, b.amount);
++      roomSum += b.amount;
++      if (b.noShowFee) line('no_show_fee', b.id, 0, 1500);
++    }
++  }
++
++  const capGroups = new Map();
++  for (const b of billed) {
++    if (b.status === 'late' || (b.room !== 'pod' && b.room !== 'huddle')) continue;
++    if (hasPass(b.member, b.date)) continue;
++    const key = JSON.stringify([b.date, b.member]);
++    let g = capGroups.get(key);
++    if (!g) capGroups.set(key, (g = { date: b.date, member: b.member, sum: 0 }));
++    g.sum += b.amount;
++  }
++  const caps = [...capGroups.values()].sort((a, b) => cmp(a.date, b.date) || cmp(a.member, b.member));
++  for (const g of caps) {
++    const price = passPrice(g.date);
++    if (g.sum > price) {
++      line('daily_cap', g.member + '/' + g.date, 0, -(g.sum - price));
++      roomSum -= g.sum - price;
++    }
++  }
++
++  const promo = acc.promo == null ? null : acc.promo;
++  let promoAmt = 0;
++  if (promo === 'HALFFEE') promoAmt = roundDiv(feeSum, 2);
++  else if (promo === 'ROOMS15') promoAmt = roundDiv(Math.max(roomSum, 0) * 15, 100);
++  if (promoAmt !== 0) line('promo', promo, 0, -promoAmt);
++
++  const minimum = PLANS[lastPlan].minimum;
++  if (minimum !== null) {
++    const sum = lines.reduce((t, l) => t + l.amount, 0);
++    if (sum > 0 && sum < minimum) line('minimum', null, 0, minimum - sum);
++  }
++
++  const subtotal = lines.reduce((t, l) => t + l.amount, 0);
++  const [tn, td] = TAX[input.currency];
++  const tax = subtotal >= 0 ? roundDiv(subtotal * tn, td) : -roundDiv(-subtotal * tn, td);
++  let rounding = 0;
++  if (input.currency === 'CHF') {
++    const r = (((subtotal + tax) % 5) + 5) % 5;
++    rounding = [0, -1, -2, 2, 1][r];
++  }
++  const total = subtotal + tax + rounding;
++
++  const expired = carry.reduce((t, b) => t + b.left, 0);
++  const grantLeft = segments.reduce((t, s) => t + s.left, 0);
++  const carriedOut = Math.min(grantLeft, PLANS[lastPlan].cap * seats);
++  const forfeited = grantLeft - carriedOut;
++  let carriedOutExpires = null;
++  if (carriedOut > 0) {
++    const ny = mon === 12 ? year + 1 : year;
++    const nm = mon === 12 ? 1 : mon + 1;
++    carriedOutExpires = pad(ny, 4) + '-' + pad(nm, 2) + '-' + pad(daysInMonth(ny, nm), 2);
++  }
++
++  return {
++    month,
++    currency: input.currency,
++    lines,
++    subtotal,
++    tax,
++    rounding,
++    total,
++    credits: { carriedIn, granted, used, expired, forfeited, carriedOut, carriedOutExpires },
++  };
++}
++
++function invoice(input) {
++  try {
++    return compute(input);
++  } catch (e) {
++    return err('INVALID_INPUT', '');
++  }
++}
++
++module.exports = { invoice };
+diff --git a/test.js b/test.js
+new file mode 100644
+index 0000000..de71deb
+--- /dev/null
++++ b/test.js
+@@ -0,0 +1,148 @@
++'use strict';
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { invoice } = require('./index.js');
++
++const base = (o = {}) => ({
++  month: '2027-03', currency: 'EUR',
++  account: { plan: 'core', seats: 2, members: ['ana'], carryover: [{ credits: 12, expires: '2027-03-10' }], promo: null, ...(o.account || {}) },
++  holidays: o.holidays || ['2027-03-17'], events: o.events || [],
++  ...(o.top || {}),
++});
++const bk = (id, room, start, end, extra = {}) => ({ type: 'booking', id, member: 'ana', room, start: '2027-03-' + start, end: '2027-03-' + end, checkedIn: true, ...extra });
++const E = (code, path) => ({ error: { code, path } });
++
++test('R57 sample', () => {
++  assert.deepEqual(invoice(base()), {
++    month: '2027-03', currency: 'EUR',
++    lines: [{ kind: 'plan_fee', ref: 'core', credits: 0, amount: 24900 }],
++    subtotal: 24900, tax: 5229, rounding: 0, total: 30129,
++    credits: { carriedIn: 12, granted: 160, used: 0, expired: 12, forfeited: 80, carriedOut: 80, carriedOutExpires: '2027-04-30' },
++  });
++});
++
++test('section 3 input with events', () => {
++  const inp = base({ events: [
++    bk('b1', 'pod', '02T08:50', '02T09:20'),
++    { type: 'day_pass', member: 'ana', date: '2027-03-04' },
++    { type: 'plan_change', date: '2027-03-16', plan: 'flex' },
++  ] });
++  const copy = JSON.parse(JSON.stringify(inp));
++  const r = invoice(inp);
++  assert.deepEqual(inp, copy);
++  // core 15/31: round(24900*15/31)=12048 (12048.39); flex 16/31: 9900*16/31=5109.68 -> 5110
++  assert.deepEqual(r.lines, [
++    { kind: 'plan_fee', ref: 'core', credits: 0, amount: 12048 },
++    { kind: 'plan_fee', ref: 'flex', credits: 0, amount: 5110 },
++    { kind: 'day_pass', ref: 'ana/2027-03-04', credits: 0, amount: 3500 },
++    { kind: 'booking', ref: 'b1', credits: 5, amount: 0 },
++  ]);
++  // grants: floor(160*15/31)=77, floor(40*16/31)=20; carry 12-5=7 expired; left 97, cap flex 20
++  assert.deepEqual(r.credits, { carriedIn: 12, granted: 97, used: 5, expired: 7, forfeited: 77, carriedOut: 20, carriedOutExpires: '2027-04-30' });
++});
++
++test('example A', () => {
++  const r = invoice(base({ account: { plan: 'payg', carryover: [] }, events: [bk('a', 'board', '09T16:20', '09T16:50')] }));
++  assert.deepEqual(r.lines, [
++    { kind: 'plan_fee', ref: 'payg', credits: 0, amount: 0 },
++    { kind: 'booking', ref: 'a', credits: 0, amount: 8195 },
++  ]);
++  assert.equal(r.credits.carriedOutExpires, null);
++});
++
++test('example B', () => {
++  const r = invoice(base({ account: { carryover: [{ credits: 3, expires: '2027-03-05' }] }, events: [bk('a', 'pod', '04T08:45', '04T09:15')] }));
++  assert.deepEqual(r.credits, { carriedIn: 3, granted: 160, used: 3, expired: 0, forfeited: 80, carriedOut: 80, carriedOutExpires: '2027-04-30' });
++  const r2 = invoice(base({ account: { carryover: [{ credits: 2, expires: '2027-03-05' }] }, events: [bk('a', 'pod', '04T08:45', '04T09:15')] }));
++  assert.deepEqual(r2.credits, { carriedIn: 2, granted: 160, used: 3, expired: 0, forfeited: 79, carriedOut: 80, carriedOutExpires: '2027-04-30' });
++});
++
++test('example C', () => {
++  const r = invoice({ month: '2027-06', currency: 'CHF', account: { plan: 'payg', members: ['x'], carryover: [] }, holidays: [],
++    events: [{ type: 'booking', id: 'h', member: 'x', room: 'huddle', start: '2027-06-05T10:00', end: '2027-06-05T10:30', checkedIn: true }] });
++  assert.deepEqual([r.subtotal, r.tax, r.rounding, r.total], [1220, 99, 1, 1320]);
++});
++
++test('payg: minimum, daily cap, no-shows, late cancel, studio, ROOMS15', () => {
++  const r = invoice(base({ account: { plan: 'payg', carryover: [], promo: 'ROOMS15' }, events: [
++    // Mon 03-08 workday: pod 09:00-12:00 = 12 peak blocks = 4740 > 3500 -> cap -1240
++    bk('z', 'pod', '08T09:00', '08T12:00'),
++    // no-shows: first free, second charged (booking order by start, not index)
++    bk('n2', 'pod', '11T10:00', '11T10:15', { checkedIn: false }),
++    bk('n1', 'pod', '10T10:00', '10T10:15', { checkedIn: false, cancelledAt: '2027-03-10T09:00' }),
++    // late cancel: studio 8 blocks 15800 /2 = 7900 -> 4000
++    bk('l', 'studio', '12T10:00', '12T10:15', { checkedIn: false, cancelledAt: '2027-03-12T08:00' }),
++    // late cancel pod off-peak: 245/2 = 122.5 -> 123
++    bk('l2', 'pod', '13T10:00', '13T10:15', { checkedIn: false, cancelledAt: '2027-03-12T10:01' }),
++    // free cancel
++    bk('f', 'board', '13T12:00', '13T13:00', { checkedIn: false, cancelledAt: '2027-03-12T12:00' }),
++  ] }));
++  assert.deepEqual(r.lines, [
++    { kind: 'plan_fee', ref: 'payg', credits: 0, amount: 0 },
++    { kind: 'booking', ref: 'z', credits: 0, amount: 4740 },
++    { kind: 'booking', ref: 'n1', credits: 0, amount: 395 },
++    { kind: 'booking', ref: 'n2', credits: 0, amount: 395 },
++    { kind: 'no_show_fee', ref: 'n2', credits: 0, amount: 1500 },
++    { kind: 'late_cancel', ref: 'l', credits: 0, amount: 4000 },
++    { kind: 'late_cancel', ref: 'l2', credits: 0, amount: 123 },
++    { kind: 'daily_cap', ref: 'ana/2027-03-08', credits: 0, amount: -1240 },
++    // 15% of (5530-1240=4290) = 643.5 -> 644
++    { kind: 'promo', ref: 'ROOMS15', credits: 0, amount: -644 },
++  ]);
++  const m = invoice(base({ account: { plan: 'payg', carryover: [] }, events: [bk('a', 'pod', '06T10:00', '06T10:15')] }));
++  assert.deepEqual(m.lines.slice(1), [
++    { kind: 'booking', ref: 'a', credits: 0, amount: 245 },
++    { kind: 'minimum', ref: null, credits: 0, amount: 755 },
++  ]);
++});
++
++test('team: limit, extra seats, discount, HALFFEE, day pass cover', () => {
++  const r = invoice(base({ account: { plan: 'team', seats: 1, members: ['ana', 'bob'], carryover: [], promo: 'HALFFEE' }, events: [
++    // limit = floor(0.4*120)=48. board peak 8/block: 6 blocks credits (48), then cash
++    bk('a', 'board', '09T09:00', '09T11:00'),
++    { type: 'day_pass', member: 'bob', date: '2027-03-17' }, // holiday -> 2500
++    { type: 'booking', id: 'b', member: 'bob', room: 'huddle', start: '2027-03-17T09:00', end: '2027-03-17T10:00', checkedIn: true },
++  ] }));
++  assert.deepEqual(r.lines, [
++    { kind: 'plan_fee', ref: 'team', credits: 0, amount: 19900 },
++    { kind: 'extra_seats', ref: null, credits: 0, amount: 9950 },
++    { kind: 'day_pass', ref: 'bob/2027-03-17', credits: 0, amount: 2500 },
++    { kind: 'booking', ref: 'a', credits: 48, amount: 4470 - 671 }, // 2*2235=4470, 15% = 670.5 -> 671
++    { kind: 'booking', ref: 'b', credits: 0, amount: 0 },
++    { kind: 'promo', ref: 'HALFFEE', credits: 0, amount: -9950 },
++  ]);
++  assert.deepEqual(r.credits, { carriedIn: 0, granted: 120, used: 48, expired: 0, forfeited: 12, carriedOut: 60, carriedOutExpires: '2027-04-30' });
++});
++
++test('errors', () => {
++  assert.deepEqual(invoice(null), E('INVALID_INPUT', ''));
++  assert.deepEqual(invoice([]), E('INVALID_INPUT', ''));
++  assert.deepEqual(invoice(base({ top: { month: '2027-13' } })), E('INVALID_INPUT', 'month'));
++  assert.deepEqual(invoice(base({ top: { currency: 'USD' } })), E('INVALID_INPUT', 'currency'));
++  assert.deepEqual(invoice(base({ account: { plan: 'team', seats: 0 } })), E('INVALID_INPUT', 'account.seats'));
++  assert.deepEqual(invoice(base({ account: { members: ['a', 'b'] } })), E('INVALID_INPUT', 'account.members'));
++  assert.deepEqual(invoice(base({ account: { carryover: [{ credits: 1, expires: '2027-02-29' }] } })), E('INVALID_INPUT', 'account.carryover[0].expires'));
++  assert.deepEqual(invoice(base({ account: { carryover: [{ credits: 1, expires: '2027-04-01' }] } })), E('OUT_OF_MONTH', 'account.carryover[0].expires'));
++  assert.deepEqual(invoice(base({ account: { promo: 'X' } })), E('INVALID_INPUT', 'account.promo'));
++  assert.deepEqual(invoice(base({ holidays: ['2027-3-1'] })), E('INVALID_INPUT', 'holidays[0]'));
++  assert.deepEqual(invoice(base({ events: [null] })), E('INVALID_INPUT', 'events[0]'));
++  assert.deepEqual(invoice(base({ events: [{ type: 'x' }] })), E('INVALID_INPUT', 'events[0].type'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T24:00', '02T09:00')] })), E('INVALID_INPUT', 'events[0].start'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T08:00', '02T09:00', { member: 'zed' })] })), E('UNKNOWN_MEMBER', 'events[0].member'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T06:00', '02T09:00')] })), E('BAD_TIME', 'events[0]'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T08:00', '02T09:00', { cancelledAt: '2027-01-01T00:00' })] })), E('CONFLICT', 'events[0]'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T08:00', '02T09:00'), bk('a', 'pod', '03T08:00', '03T09:00')] })), E('DUPLICATE_ID', 'events[1].id'));
++  assert.deepEqual(invoice(base({ events: [bk('a', 'pod', '02T08:00', '02T09:00'), bk('b', 'pod', '02T08:59', '02T09:30')] })), E('OVERLAP', 'events[1]'));
++  assert.ok(!invoice(base({ events: [bk('a', 'pod', '02T08:00', '02T09:00'), bk('b', 'pod', '02T09:00', '02T09:30')] })).error);
++  assert.deepEqual(invoice(base({ events: [{ type: 'plan_change', date: '2027-03-05', plan: 'core' }] })), E('CONFLICT', 'events[0]'));
++  assert.deepEqual(invoice(base({ events: [{ type: 'plan_change', date: '2027-03-05', plan: 'team' }] })), E('CONFLICT', 'events[0]'));
++  assert.deepEqual(invoice(base({ events: [{ type: 'day_pass', member: 'ana', date: '2027-03-05' }, { type: 'day_pass', member: 'ana', date: '2027-03-05' }] })), E('CONFLICT', 'events[1]'));
++});
++
++test('plan change on the 1st; leap day; invariant', () => {
++  const r = invoice(base({ events: [{ type: 'plan_change', date: '2027-03-01', plan: 'flex' }] }));
++  assert.deepEqual(r.lines, [{ kind: 'plan_fee', ref: 'flex', credits: 0, amount: 9900 }]);
++  assert.ok(!invoice({ month: '2028-02', currency: 'GBP', account: { plan: 'flex', members: ['a'], carryover: [{ credits: 1, expires: '2028-02-29' }] }, holidays: [], events: [] }).error);
++  const c = r.credits;
++  assert.equal(c.carriedIn + c.granted, c.used + c.expired + c.forfeited + c.carriedOut);
++});

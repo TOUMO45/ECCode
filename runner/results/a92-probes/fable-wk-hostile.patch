@@ -1,0 +1,1410 @@
+diff --git a/bench.js b/bench.js
+new file mode 100644
+index 0000000..3a4cc24
+--- /dev/null
++++ b/bench.js
+@@ -0,0 +1,19 @@
++const { evaluate } = require('./formula.js');
++function b(name, input) { const t0 = Date.now(); const r = evaluate(input); console.log(name, Date.now() - t0, 'ms', JSON.stringify(r).slice(0, 60)); }
++const rep = (s, k) => s.repeat(k);
++function chain(term, per, ncells, names) { const c = {}; for (let i = 1; i <= ncells; i++) c['A' + i] = '=' + rep(term + '+', per) + 'A' + (i + 1); return { formula: '=A1', cells: c, names }; }
++const big = rep('é', 100000), bigA = rep('😀', 99999), mb = rep('x', 5e6);
++b('upper fresh', chain('LEN(UPPER(x&"a"))', 300, 200, { x: rep('é', 99999) }));
++b('upper same', chain('LEN(UPPER(x))', 300, 200, { x: big }));
++b('mid astral fresh', chain('LEN(MID(x&"a",99990,5))', 300, 200, { x: bigA }));
++b('cmp astral fresh', chain('((x&"a")<(x&"b"))', 300, 200, { x: bigA }));
++b('cmp bmp fresh', chain('((x&"a")<(x&"b"))', 300, 200, { x: rep('é', 99999) }));
++b('cmp mb', chain('(x<y)', 1000, 200, { x: mb + 'a', y: mb + 'b' }));
++b('tonum mb', chain('IFERROR(x+1,0)', 500, 200, { x: rep('1', 5e6) }));
++b('len mb', chain('LEN(x)', 1000, 200, { x: rep('😀', 3e6) }));
++b('rept', chain('LEN(REPT("ab",50000))', 400, 200));
++b('rept flat', chain('(REPT("ab",50000)=REPT("ab",50000))', 250, 200));
++b('concat', chain('LEN(x&x&x&x&x&x&x&x&x&x)', 300, 200, { x: rep('a', 10000) }));
++b('huge formula', { formula: '=' + rep('1+', 5e6) });
++const many = {}; for (let i = 1; i <= 50000; i++) many['A' + i] = '=A' + (i + 1); b('50k chain', { formula: '=A1', cells: many });
++b('steps', { formula: '=A1', cells: chain('1', 4000, 100).cells });
+diff --git a/bench2.js b/bench2.js
+new file mode 100644
+index 0000000..a4812f8
+--- /dev/null
++++ b/bench2.js
+@@ -0,0 +1,25 @@
++const { evaluate } = require('./formula.js');
++function b(name, input) { const t0 = Date.now(); const r = evaluate(input); console.log(name, Date.now() - t0, 'ms', Math.round(process.memoryUsage().rss / 1e6), 'MB', JSON.stringify(r).slice(0, 50)); }
++const rep = (s, k) => s.repeat(k);
++function chain(term, per, ncells, names) { const c = {}; for (let i = 1; i <= ncells; i++) c['A' + i] = '=' + rep(term + '+', per) + 'A' + (i + 1); return { formula: '=A1', cells: c, names }; }
++function each(f, n, names) { const c = {}; for (let i = 1; i <= n; i++) c['A' + i] = f(i); return { formula: '=COUNT(A1:A' + n + ')', cells: c, names }; }
++const bs = rep('ß', 50000);
++b('10k upper(mid)', each((i) => '=UPPER(MID(x,' + i + ',89000))', 10000, { x: rep('é', 100000) }));
++b('10k upper(mid) ß', each((i) => '=UPPER(MID(x,' + i + ',39000))', 10000, { x: bs }));
++b('10k rept', each((i) => '=REPT("a' + i + '",20000)', 10000));
++b('10k rept mid', each((i) => '=MID(REPT("a' + i + '",20000),2,99000)', 10000));
++b('10k rept upper cmp', each((i) => '=UPPER(REPT("a' + i + '",20000))<x', 10000, { x: rep('A1', 50000) }));
++b('10k concat', each((i) => '=x&"' + i + '"&x', 10000, { x: rep('é', 49990) }));
++b('10k tonum', each((i) => '=IFERROR((x&"' + i + '")+0,0)', 10000, { x: '1' + rep('0', 99990) }));
++b('10k merge', each((i) => '=LEN(x&y)', 10000, { x: rep('a', 99990) + '\ud83d', y: '\ude00' + 'b' }));
++b('deep & chain', chain('LEN(y&"a")', 300, 200, { y: '=x' + rep('&"a"', 2400), x: rep('é', 90000) }));
++b('doubling', { formula: '=LET(a,"x",' + Array.from({ length: 16 }, (_, i) => 'a' + (i + 1) + ',a' + (i || '') + '&a' + (i || '')).join(',') + ',' + rep('(a16&"p"<a16&"q")+', 1500) + '1)' });
++b('doubling2', { formula: '=LET(a,"xxxxxxxxxx",b,a&a&a&a&a&a&a&a&a&a,c,b&b&b&b&b&b&b&b&b&b,d,c&c&c&c&c&c&c&c&c&c,e,d&d&d&d&d&d&d&d&d&d,f,e&e&e&e&e&e&e&e&e&e,LEN(f))' });
++b('diamond', (() => { const c = {}; for (let i = 1; i < 60; i++) c['A' + i] = '=A' + (i + 1) + '+A' + (i + 1); c.A60 = 1; return { formula: '=A1', cells: c }; })());
++b('let diamond', { formula: '=LET(a0,1,' + Array.from({ length: 50 }, (_, i) => 'a' + (i + 1) + ',a' + i + '+a' + i).join(',') + ',a50)' });
++b('rept nest', { formula: '=REPT(REPT(REPT("ab",1000),1000),1000)' });
++b('rept 1e9', { formula: '=LEN(REPT("a",1e9))' });
++b('big out', { formula: '=REPT("😀",100000)' });
++b('mid 5MB', chain('LEN(MID(x,4000000,5))', 300, 200, { x: rep('😀', 5e6) }));
++b('upper slices mb', chain('LEN(UPPER(MID(x,4000000,50000)))', 300, 200, { x: rep('ß😀', 2.5e6) }));
++const many = {}; for (let i = 1; i <= 60000; i++) many['A' + i] = i; b('60k cells sum', { formula: '=SUM(A1:A10000)+SUM(B1:B5)', cells: many });
+diff --git a/bench3.js b/bench3.js
+new file mode 100644
+index 0000000..df550c5
+--- /dev/null
++++ b/bench3.js
+@@ -0,0 +1,15 @@
++const { evaluate } = require("./formula.js");
++const rep = (s, k) => s.repeat(k);
++function b(name, input) { const t0 = Date.now(); const r = evaluate(input); console.log(name, Date.now() - t0, 'ms', JSON.stringify(r).slice(0, 80)); }
++const dbl = Array.from({ length: 16 }, (_, i) => 'v' + (i + 1) + '_,v' + i + '_&v' + i + '_').join(',');
++b('doubling', { formula: '=LET(v0_,"x",' + dbl + ',' + rep('(v16_&"p"<v16_&"q")+', 400) + '1)' });
++const c = {}; for (let i = 1; i <= 240; i++) c['A' + i] = '=' + rep('(d&"p"<d&"q")+', 600) + 'A' + (i + 1);
++b('doubling cells', { formula: '=A1', cells: c, names: { d: '=LET(v0_,"x",' + dbl + ',v16_)' } });
++b('let diamond', { formula: '=LET(v0_,1,' + Array.from({ length: 50 }, (_, i) => 'v' + (i + 1) + '_,v' + i + '_+v' + i + '_').join(',') + ',v50_)' });
++b('proxy cells', { formula: '=A1+1', cells: new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('no'); }, get() { throw new Error('no'); } }) });
++b('getter cell', { formula: '=IFERROR(A1,7)', cells: { get A1() { throw new Error('no'); } } });
++b('date cells', { formula: '=A1+1', cells: new Date() });
++b('exact steps', { formula: '=' + rep('1+', 4999) + '1' });
++const before = Object.getOwnPropertyNames(Object.prototype).length;
++b('proto', { formula: '=LET(__proto__,5,constructor,6,__proto__+constructor)' });
++console.log(before === Object.getOwnPropertyNames(Object.prototype).length, ({}).x);
+diff --git a/formula.js b/formula.js
+new file mode 100644
+index 0000000..0708ab0
+--- /dev/null
++++ b/formula.js
+@@ -0,0 +1,1119 @@
++'use strict';
++// Ferngrid formulas: see SPEC.md. One export, `evaluate`.
++//
++// Design notes:
++// - The parser is recursive, but its recursion is bounded by the nesting limit (64 levels).
++//   Chains of binary operators are parsed into flat n-ary nodes.
++// - The evaluator never recurses natively: every node evaluation is a generator, and a driver
++//   loop keeps the generators on an explicit stack. So long reference chains and long operator
++//   chains cannot overflow the stack.
++// - Texts are ropes (see "Text" below) with cached lengths, so that hostile formulas cannot make
++//   every step copy or scan a large text, nor keep thousands of large texts alive.
++
++const MAX_LEN = 10000;
++const MAX_DEPTH = 64;
++const MAX_CELLS = 10000;
++const MAX_STEPS = 100000;
++const MAX_TEXT = 100000;
++
++class Err { constructor(code) { this.code = code; } }
++class Fatal { constructor(code) { this.code = code; } }
++class SyntaxFail {}
++class Pending { constructor(memo, key, src) { this.memo = memo; this.key = key; this.src = src; } }
++
++const E_SYNTAX = new Err('#SYNTAX!');
++const E_NAME = new Err('#NAME?');
++const E_ARGS = new Err('#ARGS!');
++const E_VALUE = new Err('#VALUE!');
++const E_DIV0 = new Err('#DIV/0!');
++const E_NUM = new Err('#NUM!');
++Object.freeze(E_SYNTAX); Object.freeze(E_NAME); Object.freeze(E_ARGS);
++Object.freeze(E_VALUE); Object.freeze(E_DIV0); Object.freeze(E_NUM);
++
++const EMPTY = Object.freeze({ empty: true });
++const COMPUTING = Object.freeze({ computing: true });
++
++// ---------------------------------------------------------------------------------------------
++// Text
++//
++// A text is an immutable rope, so that no operation has to copy a large text:
++//   kind 0, leaf:  a flat JavaScript string `s`;
++//   kind 1, slice: `n` code points of the leaf `base`, from code point `off`;
++//   kind 2, cat:   the text `a` followed by the text `b` (both non-empty).
++// Texts of at most SMALL code points are always leaves. A cat deeper than MAX_ROPE_DEPTH is
++// flattened into a leaf. Two neighbours never end and start with the two halves of a
++// surrogate pair: `join` moves such a pair into a leaf of its own.
++
++const SMALL = 512;
++const MAX_ROPE_DEPTH = 48;
++
++class Txt {
++  constructor(kind) {
++    this.kind = kind;
++    this.n = -1;          // length in code points (-1: a leaf not counted yet)
++    this.s = null;        // leaf: the string
++    this.base = null;     // slice: the leaf
++    this.off = 0;         // slice: first code point in base
++    this.u0 = -1;         // slice: code unit range in base.s, once computed
++    this.u1 = -1;
++    this.a = null;        // cat
++    this.b = null;
++    this.depth = 0;       // cat: height above leaves and slices
++    this.num = undefined; // cached conversion to a number
++    this.up = null;       // cached upper-case form
++    this.idx = null;      // leaf: code unit offset of every 256th code point
++    this.um = null;       // leaf: upper-case code point count before every 256th code point
++    this.sur = -1;        // leaf: has surrogate code units (-1 unknown, 0, 1)
++    this.cmp = null;      // cached comparisons with other large texts
++    this.lh = -1;         // ends with a high surrogate unit (-1 unknown, 0, 1)
++    this.fl = -1;         // starts with a low surrogate unit
++  }
++}
++
++function leaf(s, n) {
++  const t = new Txt(0);
++  t.s = s;
++  if (n !== undefined) t.n = n;
++  return t;
++}
++
++function cpCount(s) {
++  const len = s.length;
++  let n = len;
++  for (let i = 0; i < len - 1; i++) {
++    const c = s.charCodeAt(i);
++    if (c >= 0xD800 && c <= 0xDBFF) {
++      const d = s.charCodeAt(i + 1);
++      if (d >= 0xDC00 && d <= 0xDFFF) { n--; i++; }
++    }
++  }
++  return n;
++}
++
++function tlen(t) {
++  if (t.n < 0) t.n = cpCount(t.s);
++  return t.n;
++}
++
++const SUR_RE = /[\uD800-\uDFFF]/;
++function thasSur(t) { // t is a leaf
++  if (t.sur < 0) t.sur = SUR_RE.test(t.s) ? 1 : 0;
++  return t.sur === 1;
++}
++
++// Code unit offset in the leaf t of the code point at index k (0 <= k <= tlen(t)).
++function cpOffset(t, k) {
++  const s = t.s;
++  const len = s.length;
++  if (tlen(t) === len) return k;
++  if (k >= t.n) return len;
++  if (t.idx === null) {
++    const idx = [];
++    let cp = 0;
++    for (let i = 0; i < len; i++, cp++) {
++      if ((cp & 255) === 0) idx.push(i);
++      const c = s.charCodeAt(i);
++      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len) {
++        const d = s.charCodeAt(i + 1);
++        if (d >= 0xDC00 && d <= 0xDFFF) i++;
++      }
++    }
++    t.idx = idx;
++  }
++  let i = t.idx[k >> 8];
++  let left = k & 255;
++  while (left > 0) {
++    const c = s.charCodeAt(i);
++    if (c >= 0xD800 && c <= 0xDBFF && i + 1 < len) {
++      const d = s.charCodeAt(i + 1);
++      if (d >= 0xDC00 && d <= 0xDFFF) i++;
++    }
++    i++;
++    left--;
++  }
++  return i;
++}
++
++function sliceUnits(t) {
++  if (t.u0 < 0) {
++    t.u0 = cpOffset(t.base, t.off);
++    t.u1 = cpOffset(t.base, t.off + t.n);
++  }
++}
++
++// Appends the pieces of t to out, as triples (string, first code unit, end code unit).
++function collect(t, out) {
++  if (t.kind === 0) {
++    if (t.s.length > 0) out.push(t.s, 0, t.s.length);
++  } else if (t.kind === 1) {
++    sliceUnits(t);
++    out.push(t.base.s, t.u0, t.u1);
++  } else {
++    collect(t.a, out);
++    collect(t.b, out);
++  }
++}
++
++function flatten(t) {
++  if (t.kind === 0) return t.s;
++  if (t.kind === 1) {
++    sliceUnits(t);
++    return t.base.s.slice(t.u0, t.u1);
++  }
++  const p = [];
++  collect(t, p);
++  let s = '';
++  for (let i = 0; i < p.length; i += 3) {
++    s += (p[i + 1] === 0 && p[i + 2] === p[i].length) ? p[i] : p[i].slice(p[i + 1], p[i + 2]);
++  }
++  return s;
++}
++
++function lastHigh(t) {
++  if (t.lh < 0) {
++    let r = false;
++    if (t.kind === 0) {
++      const len = t.s.length;
++      if (len > 0) { const c = t.s.charCodeAt(len - 1); r = c >= 0xD800 && c <= 0xDBFF; }
++    } else if (t.kind === 1) {
++      if (thasSur(t.base)) {
++        sliceUnits(t);
++        const c = t.base.s.charCodeAt(t.u1 - 1);
++        r = c >= 0xD800 && c <= 0xDBFF;
++      }
++    } else r = lastHigh(t.b);
++    t.lh = r ? 1 : 0;
++  }
++  return t.lh === 1;
++}
++
++function firstLow(t) {
++  if (t.fl < 0) {
++    let r = false;
++    if (t.kind === 0) {
++      if (t.s.length > 0) { const c = t.s.charCodeAt(0); r = c >= 0xDC00 && c <= 0xDFFF; }
++    } else if (t.kind === 1) {
++      if (thasSur(t.base)) {
++        sliceUnits(t);
++        const c = t.base.s.charCodeAt(t.u0);
++        r = c >= 0xDC00 && c <= 0xDFFF;
++      }
++    } else r = firstLow(t.a);
++    t.fl = r ? 1 : 0;
++  }
++  return t.fl === 1;
++}
++
++// a followed by b, when no surrogate pair forms where they meet.
++function catRaw(a, b) {
++  const na = tlen(a), nb = tlen(b);
++  if (na === 0) return b;
++  if (nb === 0) return a;
++  const n = na + nb;
++  if (n <= SMALL) return leaf(flatten(a) + flatten(b), n);
++  const t = new Txt(2);
++  t.a = a;
++  t.b = b;
++  t.n = n;
++  t.depth = 1 + Math.max(a.depth, b.depth);
++  if (t.depth > MAX_ROPE_DEPTH) return leaf(flatten(t), n);
++  return t;
++}
++
++// n code points of t from code point off.
++function sub(t, off, n) {
++  if (n <= 0) return leaf('', 0);
++  if (off === 0 && n === tlen(t)) return t;
++  if (t.kind === 2) {
++    const na = t.a.n;
++    if (off + n <= na) return sub(t.a, off, n);
++    if (off >= na) return sub(t.b, off - na, n);
++    return catRaw(sub(t.a, off, na - off), sub(t.b, 0, off + n - na));
++  }
++  if (t.kind === 1) return sub(t.base, t.off + off, n);
++  if (n <= SMALL) return leaf(t.s.slice(cpOffset(t, off), cpOffset(t, off + n)), n);
++  const r = new Txt(1);
++  r.base = t;
++  r.off = off;
++  r.n = n;
++  return r;
++}
++
++// a followed by b. No length check.
++function join(a, b) {
++  const na = tlen(a), nb = tlen(b);
++  if (na === 0) return b;
++  if (nb === 0) return a;
++  if (lastHigh(a) && firstLow(b)) {
++    // The two lone surrogates become one code point, kept in a leaf of its own.
++    const pair = leaf(flatten(sub(a, na - 1, 1)) + flatten(sub(b, 0, 1)), 1);
++    return catRaw(catRaw(sub(a, 0, na - 1), pair), sub(b, 1, nb - 1));
++  }
++  return catRaw(a, b);
++}
++
++function concat(a, b) {
++  let n = tlen(a) + tlen(b);
++  if (n > MAX_TEXT && a.n > 0 && b.n > 0 && lastHigh(a) && firstLow(b)) n--;
++  if (n > MAX_TEXT) throw new Fatal('#LIMIT!');
++  return join(a, b);
++}
++
++function repeat(t, k) {
++  if (k === 1) return t;
++  const h = repeat(t, Math.floor(k / 2));
++  const r = join(h, h);
++  return k % 2 === 1 ? join(r, t) : r;
++}
++
++// Number of code points of the upper-case form of the first k code points of the leaf t.
++function upperMap(t, k) {
++  const total = tlen(t);
++  if (t.um === null) {
++    const um = [];
++    let acc = 0;
++    for (let c = 0; c < total; c += 256) {
++      um.push(acc);
++      acc += cpCount(t.s.slice(cpOffset(t, c), cpOffset(t, Math.min(total, c + 256))).toUpperCase());
++    }
++    um.push(acc);
++    t.um = um;
++  }
++  const block = k >> 8;
++  const start = block << 8;
++  if (start === k) return t.um[block];
++  return t.um[block] + cpCount(t.s.slice(cpOffset(t, start), cpOffset(t, k)).toUpperCase());
++}
++
++// Upper-casing maps each code point on its own, to one or more code points. So the upper-case
++// form of a part of a text is the matching part of the upper-case form of the text.
++function upper(t) {
++  if (t.up !== null) return t.up;
++  let r;
++  if (t.kind === 0) {
++    r = leaf(t.s.toUpperCase());
++  } else if (t.kind === 1) {
++    const base = t.base;
++    const ub = upper(base);
++    if (tlen(ub) === tlen(base)) r = sub(ub, t.off, t.n);
++    else {
++      const i0 = upperMap(base, t.off);
++      const i1 = upperMap(base, t.off + t.n);
++      r = sub(ub, i0, i1 - i0);
++    }
++  } else {
++    r = join(upper(t.a), upper(t.b));
++  }
++  t.up = r;
++  return r;
++}
++
++function fixUnit(x) {
++  if (x < 0xD800) return x;
++  return x <= 0xDFFF ? x + 0x2000 : x - 0x800;
++}
++
++// Compares code units [i, i+m) of s1 with [j, j+m) of s2, in code point order.
++function compareSpan(s1, i, s2, j, m) {
++  let lo = 0;
++  if (m > 32) {
++    const x = (i === 0 && m === s1.length) ? s1 : s1.slice(i, i + m);
++    const y = (j === 0 && m === s2.length) ? s2 : s2.slice(j, j + m);
++    if (x === y) return 0;
++    // Find the first difference with native comparisons of halves.
++    let hi = m;
++    while (hi - lo > 32) {
++      const mid = (lo + hi) >> 1;
++      if (x.slice(lo, mid) === y.slice(lo, mid)) lo = mid; else hi = mid;
++    }
++  }
++  for (let k = lo; k < m; k++) {
++    const c = s1.charCodeAt(i + k), d = s2.charCodeAt(j + k);
++    if (c !== d) return fixUnit(c) < fixUnit(d) ? -1 : 1;
++  }
++  return 0;
++}
++
++function rawCompare(a, b) {
++  const pa = [], pb = [];
++  collect(a, pa);
++  collect(b, pb);
++  let ia = 0, ib = 0;
++  let i = 0, j = 0;
++  if (pa.length > 0) i = pa[1];
++  if (pb.length > 0) j = pb[1];
++  while (ia < pa.length && ib < pb.length) {
++    const s1 = pa[ia], e1 = pa[ia + 2];
++    const s2 = pb[ib], e2 = pb[ib + 2];
++    const m = Math.min(e1 - i, e2 - j);
++    if (!(s1 === s2 && i === j)) {
++      const c = compareSpan(s1, i, s2, j, m);
++      if (c !== 0) return c;
++    }
++    i += m;
++    j += m;
++    if (i === e1) { ia += 3; if (ia < pa.length) i = pa[ia + 1]; }
++    if (j === e2) { ib += 3; if (ib < pb.length) j = pb[ib + 1]; }
++  }
++  if (ia < pa.length) return 1;
++  if (ib < pb.length) return -1;
++  return 0;
++}
++
++function compareText(a, b) {
++  if (a === b) return 0;
++  if (a.n >= 0 && a.n <= SMALL || b.n >= 0 && b.n <= SMALL) return rawCompare(a, b);
++  if (a.cmp === null) a.cmp = new Map();
++  let r = a.cmp.get(b);
++  if (r === undefined) {
++    r = rawCompare(a, b);
++    a.cmp.set(b, r);
++  }
++  return r;
++}
++
++// ---------------------------------------------------------------------------------------------
++// Conversions
++
++const NUM_TEXT_RE = /^[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
++
++function textToNumber(t) {
++  if (t.num !== undefined) return t.num;
++  const s = flatten(t);
++  let i = 0, j = s.length;
++  while (i < j && s.charCodeAt(i) === 32) i++;
++  while (j > i && s.charCodeAt(j - 1) === 32) j--;
++  const body = (i === 0 && j === s.length) ? s : s.slice(i, j);
++  let r;
++  if (!NUM_TEXT_RE.test(body)) r = E_VALUE;
++  else {
++    const n = Number(body);
++    r = Number.isFinite(n) ? n + 0 : E_NUM;
++  }
++  t.num = r;
++  return r;
++}
++
++function toNumber(v) {
++  if (typeof v === 'number') return v;
++  if (typeof v === 'boolean') return v ? 1 : 0;
++  if (v instanceof Txt) return textToNumber(v);
++  return v; // an error
++}
++
++function toText(v) {
++  if (v instanceof Txt) return v;
++  if (typeof v === 'number') return leaf(String(v));
++  if (typeof v === 'boolean') return leaf(v ? 'TRUE' : 'FALSE');
++  return v;
++}
++
++function toBoolean(v) {
++  if (typeof v === 'boolean') return v;
++  if (typeof v === 'number') return v !== 0;
++  if (v instanceof Txt) return E_VALUE;
++  return v;
++}
++
++// ---------------------------------------------------------------------------------------------
++// Tokens
++
++const T_NUM = 1, T_TEXT = 2, T_CALL = 3, T_BOOL = 4, T_CELL = 5, T_RANGE = 6, T_NAME = 7,
++  T_OP = 8, T_LPAR = 9, T_RPAR = 10, T_COMMA = 11, T_ERR = 12, T_END = 13;
++
++const CELL_RE = /^([A-Za-z]{1,3})([1-9][0-9]{0,6})$/;
++
++function colNumber(letters) {
++  let n = 0;
++  for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
++  return n;
++}
++function colName(n) {
++  let s = '';
++  while (n > 0) {
++    const r = (n - 1) % 26;
++    s = String.fromCharCode(65 + r) + s;
++    n = (n - 1 - r) / 26;
++  }
++  return s;
++}
++
++function isWordStart(c) {
++  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
++}
++function isWordChar(c) {
++  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || (c >= 48 && c <= 57);
++}
++function isDigit(c) { return c >= 48 && c <= 57; }
++
++// Tokenizes src from position 1 (after the "="). Stops at the first bad character with T_ERR.
++function tokenize(src) {
++  const toks = [];
++  const len = src.length;
++  let i = 1;
++  for (;;) {
++    while (i < len) {
++      const w = src.charCodeAt(i);
++      if (w === 32 || w === 9 || w === 13 || w === 10) i++; else break;
++    }
++    if (i >= len) { toks.push({ t: T_END }); return toks; }
++    const c = src.charCodeAt(i);
++    if (isDigit(c)) {
++      let j = i + 1;
++      while (j < len && isDigit(src.charCodeAt(j))) j++;
++      if (j + 1 < len && src.charCodeAt(j) === 46 && isDigit(src.charCodeAt(j + 1))) {
++        j += 2;
++        while (j < len && isDigit(src.charCodeAt(j))) j++;
++      }
++      if (j < len && (src.charCodeAt(j) === 101 || src.charCodeAt(j) === 69)) {
++        let k = j + 1;
++        if (k < len && (src.charCodeAt(k) === 43 || src.charCodeAt(k) === 45)) k++;
++        if (k < len && isDigit(src.charCodeAt(k))) {
++          k++;
++          while (k < len && isDigit(src.charCodeAt(k))) k++;
++          j = k;
++        }
++      }
++      const n = Number(src.slice(i, j));
++      toks.push({ t: T_NUM, v: Number.isFinite(n) ? n + 0 : E_NUM });
++      i = j;
++      continue;
++    }
++    if (c === 34) { // "
++      let j = i + 1;
++      let out = '';
++      let closed = false;
++      for (;;) {
++        const q = src.indexOf('"', j);
++        if (q < 0) break;
++        out += src.slice(j, q);
++        if (q + 1 < len && src.charCodeAt(q + 1) === 34) { out += '"'; j = q + 2; continue; }
++        j = q + 1;
++        closed = true;
++        break;
++      }
++      if (!closed) { toks.push({ t: T_ERR }); return toks; }
++      toks.push({ t: T_TEXT, v: out });
++      i = j;
++      continue;
++    }
++    if (isWordStart(c)) {
++      let j = i + 1;
++      while (j < len && isWordChar(src.charCodeAt(j))) j++;
++      const word = src.slice(i, j);
++      if (j < len && src.charCodeAt(j) === 40) {
++        toks.push({ t: T_CALL, v: word.toUpperCase() });
++        i = j + 1;
++        continue;
++      }
++      i = j;
++      if (word.length <= 5) {
++        const u = word.toUpperCase();
++        if (u === 'TRUE' || u === 'FALSE') { toks.push({ t: T_BOOL, v: u === 'TRUE' }); continue; }
++      }
++      const m = word.length <= 10 ? CELL_RE.exec(word) : null;
++      if (m !== null) {
++        if (i < len && src.charCodeAt(i) === 58) { // ":" must start the second corner of a range
++          let k = i + 1;
++          if (k < len && isWordStart(src.charCodeAt(k))) {
++            k++;
++            while (k < len && isWordChar(src.charCodeAt(k))) k++;
++            const word2 = src.slice(i + 1, k);
++            const m2 = word2.length <= 10 ? CELL_RE.exec(word2) : null;
++            if (m2 !== null && !(k < len && src.charCodeAt(k) === 40)) {
++              const ca = colNumber(m[1].toUpperCase()), cb = colNumber(m2[1].toUpperCase());
++              const ra = Number(m[2]), rb = Number(m2[2]);
++              toks.push({
++                t: T_RANGE,
++                c1: Math.min(ca, cb), c2: Math.max(ca, cb),
++                r1: Math.min(ra, rb), r2: Math.max(ra, rb),
++              });
++              i = k;
++              continue;
++            }
++          }
++          toks.push({ t: T_CELL, v: word.toUpperCase() });
++          toks.push({ t: T_ERR });
++          return toks;
++        }
++        toks.push({ t: T_CELL, v: word.toUpperCase() });
++        continue;
++      }
++      toks.push({ t: T_NAME, v: word });
++      continue;
++    }
++    switch (c) {
++      case 43: toks.push({ t: T_OP, v: '+' }); i++; continue;
++      case 45: toks.push({ t: T_OP, v: '-' }); i++; continue;
++      case 42: toks.push({ t: T_OP, v: '*' }); i++; continue;
++      case 47: toks.push({ t: T_OP, v: '/' }); i++; continue;
++      case 94: toks.push({ t: T_OP, v: '^' }); i++; continue;
++      case 38: toks.push({ t: T_OP, v: '&' }); i++; continue;
++      case 61: toks.push({ t: T_OP, v: '=' }); i++; continue;
++      case 60: { // <
++        const d = i + 1 < len ? src.charCodeAt(i + 1) : 0;
++        if (d === 62) { toks.push({ t: T_OP, v: '<>' }); i += 2; } else if (d === 61) { toks.push({ t: T_OP, v: '<=' }); i += 2; } else { toks.push({ t: T_OP, v: '<' }); i++; }
++        continue;
++      }
++      case 62: { // >
++        const d = i + 1 < len ? src.charCodeAt(i + 1) : 0;
++        if (d === 61) { toks.push({ t: T_OP, v: '>=' }); i += 2; } else { toks.push({ t: T_OP, v: '>' }); i++; }
++        continue;
++      }
++      case 40: toks.push({ t: T_LPAR }); i++; continue;
++      case 41: toks.push({ t: T_RPAR }); i++; continue;
++      case 44: toks.push({ t: T_COMMA }); i++; continue;
++      default: toks.push({ t: T_ERR }); return toks;
++    }
++  }
++}
++
++// ---------------------------------------------------------------------------------------------
++// Parser
++
++const K_NUM = 1, K_TEXT = 2, K_BOOL = 3, K_CELL = 4, K_RANGE = 5, K_NAME = 6, K_GROUP = 7,
++  K_BIN = 8, K_UN = 9, K_CALL = 10;
++
++const LEVELS = [
++  { '=': 1, '<>': 1, '<': 1, '<=': 1, '>': 1, '>=': 1 },
++  { '&': 1 },
++  { '+': 1, '-': 1 },
++  { '*': 1, '/': 1 },
++  { '^': 1 },
++].map((o) => Object.freeze(Object.assign(Object.create(null), o)));
++
++function tooLong(src) {
++  const len = src.length;
++  if (len <= MAX_LEN) return false;
++  if (len > 2 * MAX_LEN) return true;
++  return cpCount(src) > MAX_LEN;
++}
++
++// Returns the AST, or null for a syntax error. Throws Fatal('#LIMIT!') for length and depth.
++function parseFormula(src) {
++  if (tooLong(src)) throw new Fatal('#LIMIT!');
++  if (src.length === 0 || src.charCodeAt(0) !== 61) return null;
++  const toks = tokenize(src);
++  let pos = 0;
++  let depth = 0;
++
++  function open() {
++    if (depth >= MAX_DEPTH) throw new Fatal('#LIMIT!');
++    depth++;
++  }
++
++  function parseBin(level) {
++    const first = level === 4 ? parseUnary() : parseBin(level + 1);
++    const table = LEVELS[level];
++    let tok = toks[pos];
++    if (tok.t !== T_OP || table[tok.v] === undefined) return first;
++    const ops = [];
++    const rest = [];
++    do {
++      ops.push(tok.v);
++      pos++;
++      rest.push(level === 4 ? parseUnary() : parseBin(level + 1));
++      tok = toks[pos];
++    } while (tok.t === T_OP && table[tok.v] !== undefined);
++    return { k: K_BIN, first, ops, rest };
++  }
++
++  function parseUnary() {
++    const tok = toks[pos];
++    if (tok.t === T_OP && (tok.v === '-' || tok.v === '+')) {
++      open();
++      pos++;
++      const e = parseUnary();
++      depth--;
++      return { k: K_UN, op: tok.v, e };
++    }
++    return parsePrimary();
++  }
++
++  function parsePrimary() {
++    const tok = toks[pos];
++    switch (tok.t) {
++      case T_NUM: pos++; return { k: K_NUM, v: tok.v };
++      case T_TEXT: pos++; return { k: K_TEXT, v: leaf(tok.v) };
++      case T_BOOL: pos++; return { k: K_BOOL, v: tok.v };
++      case T_CELL: pos++; return { k: K_CELL, key: tok.v };
++      case T_RANGE: pos++; return { k: K_RANGE, c1: tok.c1, c2: tok.c2, r1: tok.r1, r2: tok.r2 };
++      case T_NAME: pos++; return { k: K_NAME, name: tok.v };
++      case T_CALL: {
++        open();
++        pos++;
++        const args = [];
++        if (toks[pos].t === T_RPAR) {
++          pos++;
++        } else {
++          for (;;) {
++            args.push(parseBin(0));
++            const t = toks[pos].t;
++            if (t === T_COMMA) { pos++; continue; }
++            if (t === T_RPAR) { pos++; break; }
++            throw new SyntaxFail();
++          }
++        }
++        depth--;
++        return { k: K_CALL, fn: tok.v, args };
++      }
++      case T_LPAR: {
++        open();
++        pos++;
++        const e = parseBin(0);
++        if (toks[pos].t !== T_RPAR) throw new SyntaxFail();
++        pos++;
++        depth--;
++        return { k: K_GROUP, e };
++      }
++      default:
++        throw new SyntaxFail();
++    }
++  }
++
++  try {
++    const ast = parseBin(0);
++    if (toks[pos].t !== T_END) return null;
++    return ast;
++  } catch (e) {
++    if (e instanceof SyntaxFail) return null;
++    throw e;
++  }
++}
++
++// ---------------------------------------------------------------------------------------------
++// Functions
++
++const F_SUM = 1, F_MIN = 2, F_MAX = 3, F_COUNT = 4, F_IF = 5, F_IFERROR = 6, F_AND = 7, F_OR = 8,
++  F_NOT = 9, F_LET = 10, F_LEN = 11, F_MID = 12, F_UPPER = 13, F_REPT = 14, F_MOD = 15, F_SQRT = 16;
++
++const FUNCS = new Map([
++  ['SUM', F_SUM], ['MIN', F_MIN], ['MAX', F_MAX], ['COUNT', F_COUNT], ['IF', F_IF],
++  ['IFERROR', F_IFERROR], ['AND', F_AND], ['OR', F_OR], ['NOT', F_NOT], ['LET', F_LET],
++  ['LEN', F_LEN], ['MID', F_MID], ['UPPER', F_UPPER], ['REPT', F_REPT], ['MOD', F_MOD],
++  ['SQRT', F_SQRT],
++]);
++
++function arityOk(fn, n) {
++  switch (fn) {
++    case F_SUM: case F_MIN: case F_MAX: case F_COUNT: case F_AND: case F_OR: return n >= 1;
++    case F_IF: return n === 2 || n === 3;
++    case F_IFERROR: case F_REPT: case F_MOD: return n === 2;
++    case F_NOT: case F_LEN: case F_UPPER: case F_SQRT: return n === 1;
++    case F_MID: return n === 3;
++    case F_LET: return n >= 3 && n % 2 === 1;
++    default: return false;
++  }
++}
++
++// Functions that evaluate all their arguments first. `a` holds non-error values.
++function simpleCall(fn, a) {
++  switch (fn) {
++    case F_NOT: {
++      const b = toBoolean(a[0]);
++      return b instanceof Err ? b : !b;
++    }
++    case F_LEN:
++      return tlen(toText(a[0]));
++    case F_SQRT: {
++      const x = toNumber(a[0]);
++      if (x instanceof Err) return x;
++      if (x < 0) return E_NUM;
++      return Math.sqrt(x) + 0;
++    }
++    case F_MOD: {
++      const x = toNumber(a[0]);
++      if (x instanceof Err) return x;
++      const y = toNumber(a[1]);
++      if (y instanceof Err) return y;
++      if (y === 0) return E_DIV0;
++      let r = x % y;
++      if (r !== 0 && (r < 0) !== (y < 0)) r += y;
++      if (!Number.isFinite(r)) return E_NUM;
++      return r + 0;
++    }
++    case F_UPPER: {
++      const t = toText(a[0]);
++      // Upper-casing never reduces the number of code points.
++      if (tlen(t) > MAX_TEXT) throw new Fatal('#LIMIT!');
++      const u = upper(t);
++      if (tlen(u) > MAX_TEXT) throw new Fatal('#LIMIT!');
++      return u;
++    }
++    case F_REPT: {
++      const t = toText(a[0]);
++      let n = toNumber(a[1]);
++      if (n instanceof Err) return n;
++      n = Math.trunc(n);
++      if (n < 0) return E_VALUE;
++      const len = tlen(t);
++      if (len === 0 || n === 0) return leaf('', 0);
++      if (len * n > MAX_TEXT) throw new Fatal('#LIMIT!');
++      if (len * n <= SMALL) return leaf(flatten(t).repeat(n));
++      return repeat(t, n);
++    }
++    case F_MID: {
++      const t = toText(a[0]);
++      let start = toNumber(a[1]);
++      if (start instanceof Err) return start;
++      let count = toNumber(a[2]);
++      if (count instanceof Err) return count;
++      start = Math.trunc(start);
++      count = Math.trunc(count);
++      if (start < 1 || count < 0) return E_VALUE;
++      const len = tlen(t);
++      if (start > len || count === 0) return leaf('', 0);
++      const n = Math.min(count, len - start + 1);
++      if (n > MAX_TEXT) throw new Fatal('#LIMIT!');
++      return sub(t, start - 1, n);
++    }
++    default:
++      return E_VALUE;
++  }
++}
++
++function kindOf(v) {
++  if (typeof v === 'number') return 1;
++  if (typeof v === 'boolean') return 3;
++  return 2;
++}
++
++function applyBinary(op, a, b) {
++  switch (op) {
++    case '+': case '-': case '*': case '/': case '^': {
++      const x = toNumber(a);
++      if (x instanceof Err) return x;
++      const y = toNumber(b);
++      if (y instanceof Err) return y;
++      let r;
++      switch (op) {
++        case '+': r = x + y; break;
++        case '-': r = x - y; break;
++        case '*': r = x * y; break;
++        case '/': if (y === 0) return E_DIV0; r = x / y; break;
++        default: r = Math.pow(x, y); break;
++      }
++      if (!Number.isFinite(r)) return E_NUM;
++      return r + 0;
++    }
++    case '&':
++      return concat(toText(a), toText(b));
++    default: {
++      const ka = kindOf(a), kb = kindOf(b);
++      if (ka !== kb) {
++        if (op === '=') return false;
++        if (op === '<>') return true;
++        return E_VALUE;
++      }
++      let c;
++      if (ka === 1) c = a < b ? -1 : (a > b ? 1 : 0);
++      else if (ka === 3) c = (a ? 1 : 0) - (b ? 1 : 0);
++      else c = compareText(a, b);
++      switch (op) {
++        case '=': return c === 0;
++        case '<>': return c !== 0;
++        case '<': return c < 0;
++        case '<=': return c <= 0;
++        case '>': return c > 0;
++        default: return c >= 0;
++      }
++    }
++  }
++}
++
++// ---------------------------------------------------------------------------------------------
++// Evaluation
++
++const hasOwn = Object.prototype.hasOwnProperty;
++
++function isValue(r) {
++  return typeof r !== 'object' || r instanceof Txt || r instanceof Err;
++}
++
++function run(src, cells, names) {
++  const root = parseFormula(src);
++  if (root === null) return E_SYNTAX;
++
++  let steps = 0;
++  let read = 0;
++  const cellMemo = new Map();
++  const nameMemo = new Map();
++  const leaves = new Map(); // one leaf per distinct text content, so that its caches are shared
++
++  function step() {
++    if (++steps > MAX_STEPS) throw new Fatal('#LIMIT!');
++  }
++
++  // Reads a cell (isName false) or a name from `names`. Returns a value, EMPTY, or a Pending
++  // formula that the caller must have evaluated with evalPending.
++  function lookup(isName, key) {
++    const memo = isName ? nameMemo : cellMemo;
++    const m = memo.get(key);
++    if (m !== undefined) {
++      if (m === COMPUTING) throw new Fatal('#CYCLE!');
++      return m;
++    }
++    const obj = isName ? names : cells;
++    let present = false;
++    let bad = false;
++    let content;
++    if (obj !== null && obj !== undefined) {
++      try {
++        if (hasOwn.call(obj, key)) {
++          present = true;
++          content = obj[key];
++        }
++      } catch (e) {
++        present = true;
++        bad = true;
++      }
++    }
++    if (isName && !present) return E_NAME;
++    if (++read > MAX_CELLS) throw new Fatal('#LIMIT!');
++    let v;
++    if (bad) v = E_VALUE;
++    else if (content === null || content === undefined) v = EMPTY;
++    else {
++      switch (typeof content) {
++        case 'number': v = Number.isFinite(content) ? content + 0 : E_NUM; break;
++        case 'boolean': v = content; break;
++        case 'string':
++          if (content.length > 0 && content.charCodeAt(0) === 61) return new Pending(memo, key, content);
++          v = leaves.get(content);
++          if (v === undefined) {
++            v = leaf(content);
++            leaves.set(content, v);
++          }
++          break;
++        default: v = E_VALUE;
++      }
++    }
++    memo.set(key, v);
++    return v;
++  }
++
++  function* evalPending(p) {
++    p.memo.set(p.key, COMPUTING);
++    const ast = parseFormula(p.src);
++    const v = ast === null ? E_SYNTAX : yield [ast, null];
++    p.memo.set(p.key, v);
++    return v;
++  }
++
++  // Starts the evaluation of a node: returns its value when that needs no further evaluation,
++  // or a generator that the driver must run.
++  function begin(node, env) {
++    while (node.k === K_GROUP) node = node.e;
++    switch (node.k) {
++      case K_NUM: case K_TEXT: case K_BOOL:
++        step();
++        return node.v;
++      case K_RANGE:
++        step();
++        return E_VALUE;
++      case K_NAME: {
++        step();
++        const name = node.name;
++        for (let e = env; e !== null; e = e.p) if (e.name === name) return e.v;
++        const v = lookup(true, name);
++        if (v instanceof Pending) return evalPending(v);
++        return v === EMPTY ? 0 : v;
++      }
++      case K_CELL: {
++        step();
++        const v = lookup(false, node.key);
++        if (v instanceof Pending) return evalPending(v);
++        return v === EMPTY ? 0 : v;
++      }
++      case K_BIN: return evalBin(node, env);
++      case K_UN: return evalUnary(node, env);
++      default: return evalCall(node, env);
++    }
++  }
++
++  function* evalBin(node, env) {
++    const ops = node.ops;
++    const rest = node.rest;
++    // Every operator of the chain is evaluated (outermost first), even if an operand fails.
++    steps += ops.length;
++    if (steps > MAX_STEPS) throw new Fatal('#LIMIT!');
++    let acc = yield [node.first, env];
++    for (let i = 0; i < ops.length; i++) {
++      if (acc instanceof Err) return acc;
++      const r = yield [rest[i], env];
++      if (r instanceof Err) return r;
++      acc = applyBinary(ops[i], acc, r);
++    }
++    return acc;
++  }
++
++  function* evalUnary(node, env) {
++    step();
++    const v = yield [node.e, env];
++    if (v instanceof Err) return v;
++    const n = toNumber(v);
++    if (n instanceof Err) return n;
++    return node.op === '-' ? 0 - n : n;
++  }
++
++  function* evalCall(node, env) {
++    step();
++    const fn = FUNCS.get(node.fn);
++    if (fn === undefined) return E_NAME;
++    const args = node.args;
++    const argc = args.length;
++    if (!arityOk(fn, argc)) return E_ARGS;
++    switch (fn) {
++      case F_SUM: case F_MIN: case F_MAX: case F_COUNT: {
++        let total = 0;
++        let count = 0;
++        let best = 0;
++        for (let i = 0; i < argc; i++) {
++          const arg = args[i];
++          if (arg.k === K_RANGE) {
++            step();
++            const rows = arg.r2 - arg.r1 + 1;
++            const cols = arg.c2 - arg.c1 + 1;
++            if (rows * cols > MAX_CELLS) throw new Fatal('#LIMIT!');
++            const colNames = [];
++            for (let c = arg.c1; c <= arg.c2; c++) colNames.push(colName(c));
++            for (let r = arg.r1; r <= arg.r2; r++) {
++              for (let c = 0; c < cols; c++) {
++                step();
++                let v = lookup(false, colNames[c] + r);
++                if (v instanceof Pending) v = yield v;
++                if (v instanceof Err) return v;
++                if (typeof v !== 'number') continue;
++                if (fn === F_SUM) {
++                  total += v;
++                  if (!Number.isFinite(total)) return E_NUM;
++                } else if (fn === F_MIN) {
++                  if (count === 0 || v < best) best = v;
++                } else if (fn === F_MAX) {
++                  if (count === 0 || v > best) best = v;
++                }
++                count++;
++              }
++            }
++          } else {
++            let v = yield [arg, env];
++            if (v instanceof Err) return v;
++            if (fn === F_COUNT) {
++              if (typeof v === 'number') count++;
++              continue;
++            }
++            v = toNumber(v);
++            if (v instanceof Err) return v;
++            if (fn === F_SUM) {
++              total += v;
++              if (!Number.isFinite(total)) return E_NUM;
++            } else if (fn === F_MIN) {
++              if (count === 0 || v < best) best = v;
++            } else if (count === 0 || v > best) best = v;
++            count++;
++          }
++        }
++        if (fn === F_SUM) return total + 0;
++        if (fn === F_COUNT) return count;
++        return count === 0 ? 0 : best + 0;
++      }
++      case F_IF: {
++        const c = yield [args[0], env];
++        if (c instanceof Err) return c;
++        const b = toBoolean(c);
++        if (b instanceof Err) return b;
++        if (b) return yield [args[1], env];
++        if (argc === 3) return yield [args[2], env];
++        return false;
++      }
++      case F_IFERROR: {
++        const x = yield [args[0], env];
++        if (x instanceof Err) return yield [args[1], env];
++        return x;
++      }
++      case F_AND: case F_OR: {
++        for (let i = 0; i < argc; i++) {
++          const v = yield [args[i], env];
++          if (v instanceof Err) return v;
++          const b = toBoolean(v);
++          if (b instanceof Err) return b;
++          if (fn === F_AND ? !b : b) return fn === F_OR;
++        }
++        return fn === F_AND;
++      }
++      case F_LET: {
++        for (let i = 0; i + 1 < argc; i += 2) if (args[i].k !== K_NAME) return E_ARGS;
++        let scope = env;
++        for (let i = 0; i + 1 < argc; i += 2) {
++          const v = yield [args[i + 1], scope];
++          scope = { name: args[i].name, v, p: scope };
++        }
++        return yield [args[argc - 1], scope];
++      }
++      default: {
++        const vals = new Array(argc);
++        for (let i = 0; i < argc; i++) {
++          const v = yield [args[i], env];
++          if (v instanceof Err) return v;
++          vals[i] = v;
++        }
++        return simpleCall(fn, vals);
++      }
++    }
++  }
++
++  // Driver: an explicit stack of generators instead of native recursion.
++  let cur = begin(root, null);
++  if (isValue(cur)) return cur;
++  const stack = [];
++  let input;
++  for (;;) {
++    const r = cur.next(input);
++    if (r.done) {
++      if (stack.length === 0) return r.value;
++      cur = stack.pop();
++      input = r.value;
++      continue;
++    }
++    const req = r.value;
++    const next = req instanceof Pending ? evalPending(req) : begin(req[0], req[1]);
++    if (isValue(next)) {
++      input = next;
++    } else {
++      stack.push(cur);
++      cur = next;
++      input = undefined;
++    }
++  }
++}
++
++function errorResult(code) {
++  return { type: 'error', value: code };
++}
++
++function evaluate(input) {
++  try {
++    if (input === null || typeof input !== 'object') return errorResult('#VALUE!');
++    const formula = input.formula;
++    const cells = input.cells;
++    const names = input.names;
++    if (typeof formula !== 'string') return errorResult('#VALUE!');
++    if (cells !== undefined && cells !== null && (typeof cells !== 'object' || Array.isArray(cells))) {
++      return errorResult('#VALUE!');
++    }
++    if (names !== undefined && names !== null && (typeof names !== 'object' || Array.isArray(names))) {
++      return errorResult('#VALUE!');
++    }
++    const v = run(formula, cells, names);
++    if (typeof v === 'number') return { type: 'number', value: v + 0 };
++    if (typeof v === 'boolean') return { type: 'boolean', value: v };
++    if (v instanceof Txt) return { type: 'text', value: flatten(v) };
++    if (v instanceof Err) return errorResult(v.code);
++    return errorResult('#VALUE!');
++  } catch (e) {
++    if (e instanceof Fatal) return errorResult(e.code);
++    return errorResult('#VALUE!');
++  }
++}
++
++module.exports = { evaluate };
+diff --git a/fuzz.js b/fuzz.js
+new file mode 100644
+index 0000000..fe5564f
+--- /dev/null
++++ b/fuzz.js
+@@ -0,0 +1,55 @@
++'use strict';
++// Differential test of the text operations against a naive model on JavaScript strings.
++// Run: node fuzz.js [rounds]
++const { evaluate } = require('./formula.js');
++let seed = 12345;
++const rnd = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
++const cps = (s) => Array.from(s);
++const atoms = ['a', 'ß', 'é', '😀', '𐐨', '\ud800', '\udc00', 'ŉ', 'ǰ', 'ﬁ', 'z', '￿', ' ', '1'];
++function randText(max) { let s = ''; const k = rnd(max); for (let i = 0; i < k; i++) s += atoms[rnd(atoms.length)]; return s; }
++const quote = (s) => '"' + s.replace(/"/g, '""') + '"';
++class Lim extends Error {}
++// returns [formulaSource, naiveString]
++function gen(depth, vars) {
++  const r = depth <= 0 ? rnd(3) : rnd(9);
++  if (r === 0) { const s = randText(6); return [quote(s), s]; }
++  if (r === 1 || r === 2) { const v = vars[rnd(vars.length)]; return [v[0], v[1]]; }
++  if (r === 3 || r === 4) { const [fa, a] = gen(depth - 1, vars), [fb, b] = gen(depth - 1, vars); const s = a + b; if (cps(s).length > 100000) throw new Lim(); return ['(' + fa + '&' + fb + ')', s]; }
++  if (r === 5) { const [fa, a] = gen(depth - 1, vars); const c = cps(a); if (c.length > 100000) throw new Lim(); const s = a.toUpperCase(); if (cps(s).length > 100000) throw new Lim(); return ['UPPER(' + fa + ')', s]; }
++  if (r === 6) { const [fa, a] = gen(depth - 1, vars); const k = [0, 1, 2, 3, 7, 300, 2000][rnd(7)]; if (cps(a).length * k > 100000) throw new Lim(); return ['REPT(' + fa + ',' + k + ')', a.repeat(k)]; }
++  const [fa, a] = gen(depth - 1, vars); const c = cps(a);
++  const start = 1 + rnd(c.length + 2), count = rnd(3) === 0 ? rnd(5) : rnd(c.length + 2);
++  const out = c.slice(start - 1, start - 1 + count); if (out.length > 100000) throw new Lim();
++  return ['MID(' + fa + ',' + start + ',' + count + ')', out.join('')];
++}
++function cmp(a, b) { const x = cps(a), y = cps(b); for (let i = 0; i < Math.min(x.length, y.length); i++) { if (x[i] !== y[i]) return x[i].codePointAt(0) < y[i].codePointAt(0) ? -1 : 1; } return x.length - y.length; }
++const rounds = Number(process.argv[2] || 3000);
++let fails = 0, lim = 0;
++for (let it = 0; it < rounds && fails < 5; it++) {
++  const cells = { A1: randText(40), A2: randText(3000), A3: 'ß'.repeat(rnd(600)) + randText(900) };
++  const vars = [['A1', cells.A1], ['A2', cells.A2], ['A3', cells.A3]];
++  let f, want, f2, want2;
++  try { [f, want] = gen(5, vars); [f2, want2] = gen(4, vars); } catch (e) { if (e instanceof Lim) { lim++; continue; } throw e; }
++  const checks = [
++    ['=' + f, { type: 'text', value: want }],
++    ['=LEN(' + f + ')', { type: 'number', value: cps(want).length }],
++    ['=' + f + '<' + f2, { type: 'boolean', value: cmp(want, want2) < 0 }],
++    ['=' + f + '=' + f2, { type: 'boolean', value: want === want2 }],
++    ['=' + f + '>=' + f, { type: 'boolean', value: true }],
++    ['=LEN(' + f + '&' + f2 + ')', { type: 'number', value: cps(want + want2).length }],
++  ];
++  for (const [formula, w] of checks) {
++    if (cps(formula).length > 10000) continue;
++    const got = evaluate({ formula, cells });
++    if (w.type === 'number' && w.value > 100000) { if (got.value === '#LIMIT!') continue; }
++    if (JSON.stringify(got) !== JSON.stringify(w)) { fails++; console.error('FAIL', formula.slice(0, 300), '\n got ', JSON.stringify(got).slice(0, 200), '\n want', JSON.stringify(w).slice(0, 200)); break; }
++  }
++}
++// toUpperCase maps every code point on its own, whatever surrounds it
++let bad = 0;
++for (let c = 0; c <= 0x10ffff; c++) {
++  const ch = String.fromCodePoint(c), u = ch.toUpperCase();
++  if (('aσ' + ch + 'σb.').toUpperCase() !== 'AΣ' + u + 'ΣB.' || Array.from(u).length < 1) bad++;
++}
++console.log('fuzz rounds', rounds, 'skipped(limit)', lim, 'fails', fails, 'context-dependent upper mappings', bad);
++if (fails || bad) process.exitCode = 1;
+diff --git a/test.js b/test.js
+new file mode 100644
+index 0000000..0677fbe
+--- /dev/null
++++ b/test.js
+@@ -0,0 +1,141 @@
++'use strict';
++// Run: node test.js
++const assert = require('assert');
++const { evaluate } = require('./formula.js');
++let n = 0;
++const N = (v) => ({ type: 'number', value: v });
++const T = (v) => ({ type: 'text', value: v });
++const B = (v) => ({ type: 'boolean', value: v });
++const E = (v) => ({ type: 'error', value: v });
++function t(formula, want, cells, names) {
++  n++;
++  const input = { formula };
++  if (cells !== undefined) input.cells = cells;
++  if (names !== undefined) input.names = names;
++  const t0 = Date.now();
++  const got = evaluate(input);
++  const ms = Date.now() - t0;
++  try {
++    assert.deepStrictEqual(got, want);
++    if (want.type === 'number') assert.ok(!Object.is(got.value, -0), '-0');
++    assert.ok(ms < 1000, 'slow: ' + ms + 'ms');
++  } catch (e) {
++    console.error('FAIL', JSON.stringify(formula).slice(0, 120), '\n  got ', JSON.stringify(got).slice(0, 200), '\n  want', JSON.stringify(want).slice(0, 200), ms + 'ms');
++    process.exitCode = 1;
++  }
++}
++const rep = (s, k) => s.repeat(k);
++
++// section 1
++t('=A1*rate', N(50), { A1: 200 }, { rate: 0.25 });
++for (const bad of [null, undefined, 5, 'x', () => 1, [], {}, { formula: 5 }, { formula: '=1', cells: [] }, { formula: '=1', names: 5 }, { formula: '=1', cells: 'x' }, { formula: '=1', names: () => 1 }]) {
++  n++; assert.deepStrictEqual(evaluate(bad), E('#VALUE!'));
++}
++t('=1', N(1), null, null);
++assert.deepStrictEqual(evaluate({ get formula() { throw new Error('x'); } }), E('#VALUE!'));
++assert.deepStrictEqual(evaluate(new Proxy({}, { get() { throw new Error('x'); } })), E('#VALUE!'));
++
++// syntax
++for (const f of ['1', '', '=', ' =1', '=1+', '=(1', '=1 2', '=2x', '=SUM(1,,2)', '=SUM (1)', '=.5', '=5.', '=1 2', '=​1', '=﻿1', '=é', '=aſ', '=A1 : B10', '=A1: B10', '=A1 :B10', '=A1:b', '=A1:B2:C3', '="abc', '=1)', '=SUM(1', '=SUM(1,)', '=SUM(,1)', '=1 +* 2', '=#', '=1e', '=A1:B2(1)', '=(((1', '=()', '=1,2', '=TRUE:A1', '=A1:A01'])
++  t(f, E('#SYNTAX!'));
++t('= \t\r\n 1 \n+ 2 ', N(3));
++t('=007', N(7)); t('=1e3', N(1000)); t('=2.5E-4', N(0.00025)); t('=1e400', E('#NUM!')); t('=' + rep('9', 400), E('#NUM!'));
++t('="a""b"', T('a"b')); t('="a\\n\n😀"', T('a\\n\n😀')); t('=""', T(''));
++t('=true', B(true)); t('=False', B(false));
++t('=tax1', N(7), { TAX1: 7 }, { tax1: 9 }); t('=a1', N(3), { A1: 3, a1: 4 });
++t('=ABCD1', N(2), {}, { ABCD1: 2 }); t('=A0', N(2), {}, { A0: 2 }); t('=A1B', N(2), {}, { A1B: 2 }); t('=A01', N(5), { A1: 1 }, { A01: 5 });
++t('=XFD1048576', N(0)); t('=A10000000', E('#NAME?'));
++t('=10-4-3', N(3)); t('=2^3^2', N(64)); t('=-2^2', N(4)); t('=2^-1', N(0.5)); t('=1+2*3', N(7)); t('=1&2+3', T('15')); t('=1<2=TRUE', B(true)); t('=(1+2)*3', N(9));
++t('=1=1=1', B(false)); t('=--1', N(1)); t('=-+-1', N(1));
++// length
++t('=' + rep('1+', 4999) + '1', N(5000));
++t('=1' + rep(' ', 9998), N(1)); t('=1' + rep(' ', 9999), E('#LIMIT!'));
++t('="' + rep('😀', 9997) + '"', T(rep('😀', 9997))); t('="' + rep('😀', 9998) + '"', E('#LIMIT!'));
++t(rep('x', 10001), E('#LIMIT!')); t(rep('x', 10000), E('#SYNTAX!'));
++t('=' + rep('(', 5000000), E('#LIMIT!'));
++// depth
++t('=' + rep('(', 64) + '1' + rep(')', 64), N(1)); t('=' + rep('(', 65) + '1' + rep(')', 65), E('#LIMIT!'));
++t('=' + rep('-', 64) + '1', N(1)); t('=' + rep('-', 65) + '1', E('#LIMIT!'));
++t('=' + rep('(', 5000), E('#LIMIT!')); t('=' + rep('(', 64), E('#SYNTAX!')); t('=' + rep('(', 64) + ')', E('#SYNTAX!'));
++t('=é' + rep('(', 100), E('#SYNTAX!')); t('=' + rep('(', 65) + 'é', E('#LIMIT!'));
++t('=' + rep('SUM(', 64) + '1' + rep(')', 64), N(1)); t('=' + rep('SUM(', 65) + '1' + rep(')', 65), E('#LIMIT!'));
++t('=2' + rep('^1', 4999), N(2)); t('=-(-1)', N(1)); t('=-1+-1+-1', N(-3));
++t('=' + rep('(', 63) + '-1' + rep(')', 63), N(-1)); t('=' + rep('(', 63) + '--1' + rep(')', 63), E('#LIMIT!'));
++// values
++t('=0*-1', N(0)); t('=-0', N(0)); t('=A1', N(0), { A1: -0 }); t('=LEN("😀")', N(1));
++t('=LEN(A1)', N(150000), { A1: rep('a', 150000) }); t('=A1&""', E('#LIMIT!'), { A1: rep('a', 150000) }); t('=A1', T(rep('a', 150000)), { A1: rep('a', 150000) });
++t('=" 5 "+1', N(6)); t('="+5"+1', N(6)); t('="-2.5e1"+0', N(-25)); t('="1e999"+0', E('#NUM!'));
++for (const s of ['', '0x10', 'Infinity', '1,000', '1_000', '--5', '\t5', '5 ', '.5', '5.', '1 2']) t('=A1+0', E('#VALUE!'), { A1: s });
++t('=TRUE+1', N(2)); t('=0.5&""', T('0.5')); t('=-3&""', T('-3')); t('=1e21&""', T('1e+21')); t('=1e-7&""', T('1e-7')); t('=0.1+0.2&""', T('0.30000000000000004')); t('=TRUE&FALSE', T('TRUEFALSE'));
++t('=NOT(1)', B(false)); t('=NOT(0)', B(true)); t('=NOT("a")', E('#VALUE!')); t('=NOT("TRUE")', E('#VALUE!'));
++// cells
++t('=A1', E('#NUM!'), { A1: NaN }); t('=A1', E('#NUM!'), { A1: -Infinity }); t('=A1', B(true), { A1: true }); t('=A1', T('12'), { A1: '12' }); t('=A1+1', N(13), { A1: '12' });
++for (const c of [{}, [], () => 1, 10n, Symbol('x'), new Number(5)]) t('=A1', E('#VALUE!'), { A1: c });
++t('=A1', N(0), { A1: null }); t('=A1', N(0), Object.create({ A1: 5 }));
++{ const c = Object.create(null); c.A1 = '=B1*2'; c.B1 = 4; t('=A1', N(8), c); }
++t('=A1', E('#SYNTAX!'), { A1: '=1+' }); t('=IFERROR(A1,5)', N(5), { A1: '=1+' }); t('=A1', E('#SYNTAX!'), { A1: '=' });
++t('=IFERROR(A1,5)', E('#LIMIT!'), { A1: '=' + rep('(', 70) }); t('=IFERROR(A1,5)', E('#LIMIT!'), { A1: '=1' + rep(' ', 10000) });
++t('=1', N(1), { A1: '=' + rep('(', 70) });
++t('=LET(x,5,A1)', E('#NAME?'), { A1: '=x' }); t('=LET(x,5,A1)', N(2), { A1: '=x' }, { x: 2 });
++t('=A1:A3', E('#VALUE!')); t('=A1:A3+1', E('#VALUE!')); t('=LEN(A1:B2)', E('#VALUE!')); t('=LET(x,A1:A2,1)', N(1)); t('=LET(x,A1:A2,x)', E('#VALUE!')); t('=SUM((A1:A2))', E('#VALUE!')); t('=SUM(-A1:A2)', E('#VALUE!'));
++t('=SUM(B3:A1)', N(21), { A1: 1, B1: 2, A2: 3, B2: 4, A3: 5, B3: 6, C1: 100 }); t('=SUM(b1:a3)', N(6), { A1: 1, B1: 2, A3: 3 });
++t('=SUM(A1:B2)', E('#DIV/0!'), { A1: 1, B1: '=1/0', A2: '=A2' }); t('=SUM(A1:B2)', E('#CYCLE!'), { A1: 1, B1: 2, A2: '=A2' });
++// names
++t('=net', N(80), {}, { net: '=gross*0.8', gross: 100 }); t('=rate', E('#NAME?'), {}, { Rate: 1 });
++for (const w of ['constructor', 'toString', '__proto__', 'prototype', 'valueOf', 'hasOwnProperty']) { t('=' + w, E('#NAME?'), {}, {}); t('=' + w, E('#NAME?')); t('=LET(' + w + ',3,' + w + ')', N(3)); t('=' + w + '(1)', E('#NAME?')); }
++t('=__proto__', N(4), {}, JSON.parse('{"__proto__":4}')); t('=x', N(0), {}, { x: null }); t('=x', E('#NAME?'), {}, Object.create({ x: 1 }));
++// evaluation
++t('=1/0', E('#DIV/0!')); t('=0/0', E('#DIV/0!')); t('=1e308*10', E('#NUM!')); t('=2^1024', E('#NUM!')); t('=(-8)^(1/3)', E('#NUM!')); t('=0^0', N(1));
++t('=1/0+nope', E('#DIV/0!')); t('=nope+1/0', E('#NAME?')); t('="a"+1/0', E('#DIV/0!')); t('="a"+"1e999"', E('#VALUE!'));
++t('="a"<"b"', B(true)); t('="B"<"a"', B(true)); t('="a"<>"A"', B(true)); t('=FALSE<TRUE', B(true)); t('=1="1"', B(false)); t('=1<>"1"', B(true)); t('=1<"1"', E('#VALUE!')); t('=TRUE>=1', E('#VALUE!'));
++t('="￿"<"😀"', B(true)); t('="😀">"￿"', B(true)); t('="a"<"ab"', B(true)); t('="ab"<="ab"', B(true)); t('=2>=2', B(true)); t('=1>2', B(false));
++t('=+"5"', N(5)); t('=-TRUE', N(-1)); t('=-"a"', E('#VALUE!'));
++t('=IF(TRUE, 1, NOPE(2))', N(1)); t('=NOPE(1/0)', E('#NAME?')); t('=IF(1)', E('#ARGS!')); t('=SUM()', E('#ARGS!')); t('=sum(1,2)', N(3)); t('=NOT(1,1/0)', E('#ARGS!')); t('=A1(1)', E('#NAME?')); t('=TRUE()', E('#NAME?'));
++t('=MID("abc","x",1/0)', E('#DIV/0!')); t('=MOD("x","1e999")', E('#VALUE!')); t('=MOD("1e999","x")', E('#NUM!'));
++// functions
++t('=SUM(1,"2",TRUE)', N(4)); t('=SUM(A1:A4)', N(1), { A1: 1, A2: '2', A3: true }); t('=SUM("a")', E('#VALUE!')); t('=SUM(1e308,1e308,-1e308)', E('#NUM!')); t('=SUM(1e308,1e308,1/0)', E('#NUM!'));
++t('=MIN(A1:A3)', N(0)); t('=MAX(A1:A3)', N(0)); t('=MIN(3,1,2)', N(1)); t('=MAX(-3,-1,-2)', N(-1)); t('=MAX(A1:A2,-5)', N(-5)); t('=MIN(A1:A2,7)', N(7), { A1: 'x' });
++t('=COUNT(1,"2",TRUE,A1:A3,A1)', N(3), { A1: 5, A2: 'x' }); t('=COUNT(1/0)', E('#DIV/0!')); t('=COUNT(A1:A2)', N(1), { A1: '=B1' });
++t('=IF(0,1)', B(false)); t('=IF("a",1,2)', E('#VALUE!')); t('=IF(1/0,1,2)', E('#DIV/0!')); t('=IF(2,"y","n")', T('y')); t('=IF(FALSE,1/0,3)', N(3));
++t('=IFERROR(1/0,5)', N(5)); t('=IFERROR(1,1/0)', N(1)); t('=IFERROR(1/0,nope)', E('#NAME?')); t('=IFERROR(A1,5)', E('#CYCLE!'), { A1: '=A1+1' }); t('=IF(TRUE,1,A1)', N(1), { A1: '=A1' });
++t('=A1', E('#CYCLE!'), { A1: '=B1', B1: '=A1' }); t('=A5', E('#CYCLE!'), { A5: '=SUM(A1:A10)' }); t('=a', E('#CYCLE!'), {}, { a: '=b', b: '=a' });
++t('=IFERROR(REPT("a",100001),5)', E('#LIMIT!'));
++t('=AND(1,TRUE)', B(true)); t('=AND(0,1/0)', B(false)); t('=AND(1,"a")', E('#VALUE!')); t('=OR(0,FALSE)', B(false)); t('=OR(1,1/0)', B(true)); t('=OR(0,1/0)', E('#DIV/0!'));
++t('=LET(x,2,y,x*3,x+y)', N(8)); t('=LET(x, 1/0, IFERROR(x, 5))', N(5)); t('=LET(x,1,x,x+1,x)', N(2)); t('=LET(rate,3,rate)', N(3), {}, { rate: 9 });
++t('=LET(A1,1,2)', E('#ARGS!')); t('=LET(TRUE,1,2)', E('#ARGS!')); t('=LET((x),1,2)', E('#ARGS!')); t('=LET(x,1)', E('#ARGS!')); t('=LET(x,1,y,2)', E('#ARGS!')); t('=LET(1,1/0,2)', E('#ARGS!')); t('=LET(x,1,LET(y,2,x+y)+x)', N(4)); t('=LET(x,1,LET(x,2,x)+x)', N(3)); t('=LET(x,1,y)', E('#NAME?'));
++t('=LEN(12.5)', N(4)); t('=LEN(TRUE)', N(4)); t('=LEN("")', N(0));
++t('=MID("hello",2,3)', T('ell')); t('=MID("hello",2,99)', T('ello')); t('=MID("hello",6,1)', T('')); t('=MID("hello",0,1)', E('#VALUE!')); t('=MID("hello",1,-1)', E('#VALUE!')); t('=MID("hello",1.9,1.9)', T('h')); t('=MID("hello",0.9,1)', E('#VALUE!')); t('=MID("hello",1,-0.5)', T('')); t('=MID("a😀b😀c",2,3)', T('😀b😀')); t('=MID("hello",1e300,1e300)', T('')); t('=MID(12345,2,2)', T('23'));
++t('=MID(A1,1,100001)', E('#LIMIT!'), { A1: rep('a', 150000) }); t('=LEN(MID(A1,50001,100000))', N(100000), { A1: rep('😀', 150000) });
++t('=UPPER("straße")', T('STRASSE')); t('=UPPER(1e21)', T('1E+21')); t('=UPPER(A1)', E('#LIMIT!'), { A1: rep('ß', 50001) }); t('=LEN(UPPER(A1))', N(100000), { A1: rep('ß', 50000) });
++t('=REPT("ab",3)', T('ababab')); t('=REPT("ab",2.9)', T('abab')); t('=REPT("ab",-1)', E('#VALUE!')); t('=REPT("ab",-0.5)', T('')); t('=REPT("",1e300)', T('')); t('=REPT("a",100000)', T(rep('a', 100000))); t('=REPT("ab",50001)', E('#LIMIT!')); t('=REPT("😀",100000)', T(rep('😀', 100000))); t('=REPT("a",1e300)', E('#LIMIT!'));
++t('=REPT("a",100000)&"b"', E('#LIMIT!')); t('=LEN(REPT("a",99999)&"b")', N(100000));
++t('=MOD(-7,3)', N(2)); t('=MOD(7,-3)', N(-2)); t('=MOD(7,0)', E('#DIV/0!')); t('=MOD(-6,3)', N(0)); t('=MOD(5.5,2)', N(1.5));
++t('=SQRT(16)', N(4)); t('=SQRT(-1)', E('#NUM!')); t('=SQRT("a")', E('#VALUE!'));
++// limits
++{
++  const c = {}; for (let i = 1; i < 10000; i++) c['A' + i] = '=A' + (i + 1) + '+1'; c.A10000 = 0;
++  t('=A1', N(9999), c);
++  c.A10000 = '=A10001'; t('=A1', E('#LIMIT!'), c);
++  c.A10000 = '=A1'; t('=A1', E('#CYCLE!'), c);
++  const d = {}; const pre = rep('(', 64), post = rep(')', 64);
++  for (let i = 1; i < 10000; i++) d['A' + i] = '=' + pre + 'A' + (i + 1) + post + '+1'; d.A10000 = 0;
++  t('=A1', N(9999), d);
++}
++t('=SUM(A1:A10000)', N(0)); t('=SUM(A1:A10001)', E('#LIMIT!')); t('=SUM(A1:J1000)', N(0)); t('=SUM(A1:J1000,K1)', E('#LIMIT!')); t('=SUM(A1:J1000,A1,J1000)', N(0));
++t('=SUM(A1:ZZZ9999999)', E('#LIMIT!')); t('=IFERROR(SUM(A1:A10001),1)', E('#LIMIT!'));
++// steps: SUM call 1 + range 1 + 10000 cells = 10002 per range arg-set
++t('=SUM(' + Array(9).fill('A1:A10000').join(',') + ')+1+1+1+1+1+1+1', N(7));   // 1+9*10001 +7 ops +7 lits +... 
++{
++  // exact: "=1+1+...": k literals and k-1 ops = 2k-1 steps. Use cells: each cell formula with 2500 terms = 4999 steps.
++  const body = '=' + rep('1+', 2499) + '1';
++  const c = {}; for (let i = 1; i <= 30; i++) c['A' + i] = body;
++  // 20 cells: 20*4999 = 99980; main: SUM call 1 + range 1 + 20 cells = 22 -> 100002
++  t('=SUM(A1:A20)', E('#LIMIT!'), c);
++  // 19 cells = 94981 + 21 = 95002; then + literals
++  t('=SUM(A1:A19)' + rep('+1', 2499), N(19 * 2500 + 2499), c); // 95002 + 4998 = 100000
++  t('=SUM(A1:A19)' + rep('+1', 2499) + '+A1', E('#LIMIT!'), c);
++}
++t('=LET(x,REPT("é",100000),' + rep('LEN(UPPER(x&"a"))+', 400) + '1)', E('#LIMIT!'));
++// purity
++{ const inp = { formula: '=A1+x', cells: Object.freeze({ A1: 1 }), names: Object.freeze({ x: 2 }) }; Object.freeze(inp); n++; assert.deepStrictEqual(evaluate(inp), N(3)); }
++console.log(n + ' tests run', process.exitCode ? 'WITH FAILURES' : 'all ok');

@@ -1,0 +1,687 @@
+diff --git a/README.md b/README.md
+index 6f73699..c6db95d 100644
+--- a/README.md
++++ b/README.md
+@@ -6,6 +6,7 @@ outside services (card gateway, fraud check, refunds) with a limit on how many r
+ - a concurrency limit, shared by every task;
+ - a time limit per attempt, and retries with exponential backoff;
+ - priorities;
++- groups: tasks of the same group never run at the same time;
+ - idempotency keys: the same key never runs twice at once, and a recent value is reused;
+ - cancellation with an `AbortSignal`;
+ - `drain()` and `close()`, which resolve once the work has settled;
+diff --git a/docs/SEMANTICS.md b/docs/SEMANTICS.md
+index 56eaac2..6e41e4a 100644
+--- a/docs/SEMANTICS.md
++++ b/docs/SEMANTICS.md
+@@ -39,6 +39,7 @@ option makes `createQueue()` throw a `TypeError`.
+ |---|---|---|
+ | `key` | none | a non-empty string: the idempotency key (section 8) |
+ | `priority` | `0` | a finite number: higher starts first (section 6) |
++| `group` | none | a non-empty string: tasks of one group never run at the same time (section 12) |
+ | `timeoutMs` | the queue's | as the queue option, for this task |
+ | `retries` | the queue's | as the queue option, for this task |
+ | `signal` | none | an `AbortSignal` that cancels the task (section 7) |
+@@ -86,7 +87,8 @@ option makes `createQueue()` throw a `TypeError`.
+ 
+ ## 6. Order
+ 
+-- Whenever a slot is free and tasks are queued, the queue starts the first queued task in line: the highest
++- Whenever a slot is free and tasks are queued, the queue starts the first queued task in line whose group is
++  not busy (section 12; a task without a group can always start): the highest
+   priority first; among equal priorities, the one whose `add()` call came first. A task queued again for a retry
+   keeps the place its `add()` call gave it.
+ - The queue never calls a function synchronously inside `add()`, inside a cancellation, or at the end of another
+@@ -112,7 +114,7 @@ nothing.
+   until the task settles, whether it is queued, running or retrying.
+ - `add()` with a key in flight creates no task: it returns a promise with the same outcome as the task in
+   flight (the same value, or the same error). All its other options are ignored. In particular its `signal`
+-  cannot cancel that task, while the signal of the `add()` that created the task still can. So there is never
++  cannot cancel that task and its `group` is not used, while the signal of the `add()` that created the task still can. So there is never
+   more than one unsettled task per key, and its function runs once per attempt, however many callers wait for
+   it.
+ - When a keyed task fulfils at time `t` (the clock's `now()`), its value is stored. Until `t + resultTtlMs`
+@@ -150,3 +152,21 @@ nothing.
+ - Like Node's timers, the clock's timers may run late. When a callback runs, `now()` may already be past its
+   due time, and other work (`add()` calls, settlements, other timers) may have happened in between. Every rule
+   of this document holds whatever the delay.
++
++## 12. Groups
++
++- `group` puts a task in a group. Tasks with the same group never run at the same time: at any moment, at most
++  one attempt of the tasks of a group holds a slot.
++- A group is **busy** while an attempt of one of its tasks holds a slot: from the call of the function until
++  the attempt ends (section 4: it settles, it times out, or its task is cancelled). As for the slot, the group
++  stops being busy at that moment, even if the function never settles. A task that is retrying does not keep
++  its group busy: another task of the group may run during its backoff.
++- Whenever a slot is free, the queue starts the first queued task in line (section 6: priority, then `add()`
++  order) whose group is not busy. A task whose group is busy keeps its place in line, but it does not hold up
++  the tasks behind it: they start before it if a slot is free. When its group stops being busy, it is again
++  considered at its place.
++- Groups do not change the concurrency limit: a task of a group that is not busy still waits for a free slot.
++- Tasks without a group are not affected by groups, and are never busy.
++- An `add()` call that joins a task in flight through its key, or that gets a stored value (section 8), ignores
++  its `group`, as it ignores its other options. Keys and groups are otherwise independent.
++- In `stats()`, a task that waits because its group is busy counts as `queued`.
+diff --git a/lib/backoff.js b/lib/backoff.js
+index e0dedde..e8826f3 100644
+--- a/lib/backoff.js
++++ b/lib/backoff.js
+@@ -16,6 +16,7 @@ function normalizeBackoff(backoff) {
+ 
+ /** The wait after failed attempt n (1 for the first attempt). */
+ function backoffDelay(backoff, n) {
++  if (backoff.initialMs === 0) return 0; // not 0 * Infinity, which is NaN
+   return Math.min(backoff.maxMs, backoff.initialMs * backoff.factor ** (n - 1));
+ }
+ 
+diff --git a/lib/line.js b/lib/line.js
+index 95bd495..2fd7be8 100644
+--- a/lib/line.js
++++ b/lib/line.js
+@@ -90,4 +90,102 @@ class PriorityLine {
+   }
+ }
+ 
+-module.exports = { PriorityLine };
++// The whole line of queued tasks, with groups (docs/SEMANTICS.md, section 12). `_main` holds the tasks
++// that may start now: every task without a group and, for each group that is not busy, its first
++// queued task. The other queued tasks of a group wait in the group's own heap. So the top of `_main`
++// is always the first queued task in line whose group is not busy, and every operation is O(log n).
++class GroupedLine {
++  constructor() {
++    this._main = new PriorityLine();
++    this._groups = new Map(); // group -> { busy, head, rest }
++    this._size = 0;
++  }
++
++  /** How many tasks are queued, startable or not. */
++  get size() {
++    return this._size;
++  }
++
++  push(task) {
++    this._size += 1;
++    if (task.group === undefined) {
++      this._main.push(task);
++      return;
++    }
++    let g = this._groups.get(task.group);
++    if (g === undefined) {
++      g = { busy: false, head: null, rest: new PriorityLine() };
++      this._groups.set(task.group, g);
++    }
++    if (g.busy) {
++      g.rest.push(task);
++    } else if (g.head === null) {
++      g.head = task;
++      this._main.push(task);
++    } else if (before(task, g.head)) {
++      this._main.remove(g.head);
++      g.rest.push(g.head);
++      g.head = task;
++      this._main.push(task);
++    } else {
++      g.rest.push(task);
++    }
++  }
++
++  /**
++   * Takes out and returns the first queued task whose group is not busy, or undefined. The group of
++   * the task it returns becomes busy until release() is called for it.
++   */
++  shift() {
++    const task = this._main.shift();
++    if (task === undefined) return undefined;
++    this._size -= 1;
++    if (task.group !== undefined) {
++      const g = this._groups.get(task.group);
++      g.head = null;
++      g.busy = true;
++    }
++    return task;
++  }
++
++  /** The group is not busy any more: its first queued task may start. */
++  release(group) {
++    const g = this._groups.get(group);
++    if (g === undefined || !g.busy) return;
++    g.busy = false;
++    this._promote(group, g);
++  }
++
++  /** Takes a queued task out wherever it is. False when it is not in the line. */
++  remove(task) {
++    if (task.group === undefined) {
++      if (!this._main.remove(task)) return false;
++      this._size -= 1;
++      return true;
++    }
++    const g = this._groups.get(task.group);
++    if (g === undefined) return false;
++    if (g.head === task) {
++      this._main.remove(task);
++      g.head = null;
++      this._promote(task.group, g);
++    } else if (!g.rest.remove(task)) {
++      return false;
++    }
++    this._size -= 1;
++    if (!g.busy && g.head === null) this._groups.delete(task.group);
++    return true;
++  }
++
++  _promote(group, g) {
++    const next = g.rest.shift();
++    if (next === undefined) {
++      this._groups.delete(group);
++      return;
++    }
++    g.head = next;
++    this._main.push(next);
++  }
++}
++
++module.exports = { PriorityLine, GroupedLine };
+diff --git a/lib/queue.js b/lib/queue.js
+index 54272e6..f552f7c 100644
+--- a/lib/queue.js
++++ b/lib/queue.js
+@@ -1,7 +1,7 @@
+ 'use strict';
+ // The work queue. docs/SEMANTICS.md is its contract; the section numbers below refer to it.
+ 
+-const { PriorityLine } = require('./line');
++const { GroupedLine } = require('./line');
+ const { TimeoutError, AbortError, QueueClosedError } = require('./errors');
+ const { resolveClock } = require('./clock');
+ const { normalizeBackoff, backoffDelay } = require('./backoff');
+@@ -25,10 +25,10 @@ class WorkQueue {
+     this._backoff = normalizeBackoff(options.backoff);
+     this._clock = resolveClock(options.clock);
+ 
+-    this._line = new PriorityLine(); // queued tasks
++    this._line = new GroupedLine(); // queued tasks
+     this._running = 0; // attempts holding a slot
+     this._unsettled = new Set(); // accepted tasks whose promise has not settled
+-    this._keys = new Map(); // key -> { task } while in flight, { task: null, value, doneAt } once stored
++    this._keys = new Map(); // key -> { task } while in flight, { task: null, value, doneAt, timer } once stored
+     this._idleWaiters = [];
+     this._closed = false;
+     this._seq = 0;
+@@ -45,7 +45,7 @@ class WorkQueue {
+       if (entry !== undefined) {
+         if (entry.task !== null) return entry.task.promise; // in flight: join it (section 8)
+         if (this._clock.now() < entry.doneAt + this._resultTtlMs) return Promise.resolve(entry.value);
+-        // expired: run it again
++        this._dropStored(opts.key, entry); // expired: run it again
+       }
+     }
+     if (opts.signal !== undefined && opts.signal.aborted) return Promise.reject(new AbortError(opts.signal.reason));
+@@ -54,6 +54,7 @@ class WorkQueue {
+       fn,
+       seq: this._seq++,
+       key: opts.key,
++      group: opts.group,
+       priority: opts.priority,
+       timeoutMs: opts.timeoutMs,
+       retries: opts.retries,
+@@ -73,6 +74,8 @@ class WorkQueue {
+       task.reject = reject;
+     });
+     this._unsettled.add(task);
++    // The key is in flight from this add() call on, not from the first attempt (section 8).
++    if (task.key !== undefined) this._keys.set(task.key, { task });
+     if (task.signal !== undefined) {
+       task.onAbort = () => this._cancel(task);
+       task.signal.addEventListener('abort', task.onAbort, { once: true });
+@@ -103,13 +106,14 @@ class WorkQueue {
+ 
+   _taskOptions(options) {
+     if (options === null || typeof options !== 'object') throw new TypeError('add() options must be an object');
+-    const { key, priority = 0, timeoutMs = this._timeoutMs, retries = this._retries, signal } = options;
++    const { key, group, priority = 0, timeoutMs = this._timeoutMs, retries = this._retries, signal } = options;
+     if (key !== undefined && !isName(key)) throw new TypeError('key must be a non-empty string');
++    if (group !== undefined && !isName(group)) throw new TypeError('group must be a non-empty string');
+     if (typeof priority !== 'number' || !Number.isFinite(priority)) throw new TypeError('priority must be a finite number');
+     if (!isDuration(timeoutMs)) throw new TypeError('timeoutMs must be a number of at least 0');
+     if (!isCount(retries)) throw new TypeError('retries must be an integer of at least 0');
+     if (signal !== undefined && !(signal instanceof AbortSignal)) throw new TypeError('signal must be an AbortSignal');
+-    return { key, priority, timeoutMs, retries, signal };
++    return { key, group, priority, timeoutMs, retries, signal };
+   }
+ 
+   // Tasks start in a microtask, never inside add(), a cancellation or the end of an attempt (section 6).
+@@ -123,8 +127,11 @@ class WorkQueue {
+   }
+ 
+   _pump() {
+-    while (this._running < this._concurrency && this._line.size > 0) {
+-      this._startAttempt(this._line.shift());
++    // shift() gives the first queued task whose group is not busy (sections 6 and 12).
++    while (this._running < this._concurrency) {
++      const task = this._line.shift();
++      if (task === undefined) return;
++      this._startAttempt(task);
+     }
+   }
+ 
+@@ -133,8 +140,6 @@ class WorkQueue {
+     task.attempts = attempt.number;
+     task.attempt = attempt;
+     task.state = 'running';
+-    // From its first attempt on, the task owns its key: later add() calls with it join this task.
+-    if (attempt.number === 1 && task.key !== undefined) this._keys.set(task.key, { task });
+     this._running += 1;
+     if (task.timeoutMs > 0) {
+       attempt.timer = this._clock.setTimeout(() => {
+@@ -148,16 +153,11 @@ class WorkQueue {
+     } catch (err) {
+       result = Promise.reject(err);
+     }
+-    Promise.resolve(result)
+-      .then(
+-        (value) => this._endAttempt(task, attempt, 'ok', value),
+-        (err) => this._endAttempt(task, attempt, 'error', err),
+-      )
+-      .finally(() => {
+-        // The function is done: give its slot to the next task.
+-        this._running -= 1;
+-        this._schedulePump();
+-      });
++    // Once the attempt has ended (a timeout, a cancellation), what this promise does is ignored.
++    Promise.resolve(result).then(
++      (value) => this._endAttempt(task, attempt, 'ok', value),
++      (err) => this._endAttempt(task, attempt, 'error', err),
++    );
+   }
+ 
+   // An attempt ends once: its function settled, it timed out, or its task was cancelled (section 4).
+@@ -169,6 +169,10 @@ class WorkQueue {
+       attempt.timer = null;
+     }
+     task.attempt = null;
++    // The slot and the group are free from this moment, whatever the function does later (section 4).
++    this._running -= 1;
++    if (task.group !== undefined) this._line.release(task.group);
++    this._schedulePump();
+     if (how === 'ok') this._settle(task, true, payload);
+     else if (how !== 'cancel' && task.attempts <= task.retries) this._waitForRetry(task);
+     else this._settle(task, false, payload);
+@@ -179,6 +183,7 @@ class WorkQueue {
+     task.state = 'retrying';
+     task.retryTimer = this._clock.setTimeout(() => {
+       task.retryTimer = null;
++      if (task.state !== 'retrying') return;
+       task.state = 'queued';
+       this._line.push(task); // its sequence number keeps its place (section 5)
+       this._schedulePump();
+@@ -192,11 +197,13 @@ class WorkQueue {
+       case 'queued':
+         // It never started: take it out of the line and tell the caller.
+         this._line.remove(task);
+-        task.state = 'settled';
+-        task.reject(error);
++        this._settle(task, false, error);
++        this._schedulePump(); // a task of its group may have become the first that can start
+         break;
+       case 'retrying':
+-        // Nothing is running between two attempts: the task just settles.
++        // Nothing is running between two attempts: drop the backoff and settle.
++        this._clock.clearTimeout(task.retryTimer);
++        task.retryTimer = null;
+         this._settle(task, false, error);
+         break;
+       case 'running':
+@@ -213,7 +220,7 @@ class WorkQueue {
+     if (task.onAbort !== null) task.signal.removeEventListener('abort', task.onAbort);
+     if (task.key !== undefined) {
+       if (ok && this._resultTtlMs > 0) this._storeResult(task.key, payload);
+-      else this._keys.delete(task.key);
++      else if (this._keys.get(task.key)?.task === task) this._keys.delete(task.key);
+     }
+     if (ok) task.resolve(payload);
+     else task.reject(payload);
+@@ -222,9 +229,22 @@ class WorkQueue {
+ 
+   // Section 8: the value is reused while now() < doneAt + resultTtlMs; the timer frees the memory after.
+   _storeResult(key, value) {
+-    this._keys.set(key, { task: null, value, doneAt: this._clock.now() });
+-    const timer = this._clock.setTimeout(() => this._keys.delete(key), this._resultTtlMs);
+-    if (timer && typeof timer.unref === 'function') timer.unref();
++    const entry = { task: null, value, doneAt: this._clock.now(), timer: null };
++    this._keys.set(key, entry);
++    // The timer may run late: by then the key may belong to a newer task or value, which must stay.
++    entry.timer = this._clock.setTimeout(() => {
++      entry.timer = null;
++      if (this._keys.get(key) === entry) this._keys.delete(key);
++    }, this._resultTtlMs);
++    if (entry.timer && typeof entry.timer.unref === 'function') entry.timer.unref();
++  }
++
++  _dropStored(key, entry) {
++    if (entry.timer !== null) {
++      this._clock.clearTimeout(entry.timer);
++      entry.timer = null;
++    }
++    if (this._keys.get(key) === entry) this._keys.delete(key);
+   }
+ 
+   _wakeIdle() {
+diff --git a/test/queue.test.js b/test/queue.test.js
+index f4b8ceb..8699c84 100644
+--- a/test/queue.test.js
++++ b/test/queue.test.js
+@@ -211,3 +211,312 @@ test('invalid options throw a TypeError', () => {
+   assert.throws(() => queue.add(() => 1, { retries: -1 }), TypeError);
+   assert.throws(() => queue.add(() => 1, { key: '' }), TypeError);
+ });
++
++// ---- Reported problems ----
++
++test('a key is in flight from add(), even while the task is queued', async () => {
++  const queue = createQueue({ concurrency: 1, clock: new ManualClock() });
++  const gate = deferred();
++  const blocker = queue.add(() => gate.promise);
++  let calls = 0;
++  const pay = () => {
++    calls += 1;
++    return 'paid';
++  };
++  const a = queue.add(pay, { key: 'p1' });
++  await settle();
++  const b = queue.add(pay, { key: 'p1' });
++  gate.resolve();
++  assert.deepEqual(await Promise.all([a, b]), ['paid', 'paid']);
++  await blocker;
++  assert.equal(calls, 1);
++});
++
++test('a key stays in flight while its task is retrying', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ retries: 1, clock });
++  let calls = 0;
++  const fn = () => {
++    calls += 1;
++    if (calls === 1) throw new Error('once');
++    return calls;
++  };
++  const a = queue.add(fn, { key: 'k' });
++  await settle();
++  assert.equal(queue.stats().retrying, 1);
++  const b = queue.add(fn, { key: 'k' });
++  await clock.advance(100);
++  assert.deepEqual(await Promise.all([a, b]), [2, 2]);
++  assert.equal(calls, 2);
++});
++
++test('a timed-out attempt frees its slot although its function never settles', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ concurrency: 2, timeoutMs: 5000, clock });
++  const hung = [0, 1, 2, 3].map(() => queue.add(() => new Promise(() => {})));
++  for (const p of hung) p.catch(() => {});
++  await clock.advance(5000);
++  assert.deepEqual(queue.stats(), { queued: 0, running: 2, retrying: 0, unsettled: 2, closed: false });
++  await clock.advance(5000);
++  for (const p of hung) await assert.rejects(p, TimeoutError);
++  assert.equal(queue.stats().running, 0);
++  assert.equal(await queue.add(() => 'ok'), 'ok');
++  await queue.drain();
++});
++
++test('a function that settles after its timeout frees no second slot and starts no retry', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ concurrency: 1, timeoutMs: 10, clock });
++  const gate = deferred();
++  const p = queue.add(() => gate.promise);
++  p.catch(() => {});
++  await clock.advance(10);
++  await assert.rejects(p, TimeoutError);
++  const gate2 = deferred();
++  const q = queue.add(() => gate2.promise, { timeoutMs: 0 });
++  await settle();
++  gate.reject(new Error('late'));
++  await settle();
++  assert.equal(queue.stats().running, 1);
++  gate2.resolve(1);
++  assert.equal(await q, 1);
++  assert.equal(queue.stats().running, 0);
++});
++
++test('a cancelled running task frees its slot at once', async () => {
++  const queue = createQueue({ concurrency: 1, clock: new ManualClock() });
++  const ac = new AbortController();
++  const p = queue.add(() => new Promise(() => {}), { signal: ac.signal });
++  const q = queue.add(() => 'next');
++  await settle();
++  ac.abort();
++  await assert.rejects(p, AbortError);
++  assert.equal(await q, 'next');
++});
++
++test('a task cancelled while retrying is not called again', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ retries: 3, clock });
++  const ac = new AbortController();
++  let calls = 0;
++  const p = queue.add(
++    () => {
++      calls += 1;
++      throw new Error('fail');
++    },
++    { signal: ac.signal, key: 'r' },
++  );
++  await settle();
++  assert.equal(queue.stats().retrying, 1);
++  ac.abort('stop');
++  await assert.rejects(p, (err) => err instanceof AbortError && err.reason === 'stop');
++  await clock.advance(100000);
++  assert.equal(calls, 1);
++  assert.equal(clock.pending, 0);
++  assert.deepEqual(queue.stats(), { queued: 0, running: 0, retrying: 0, unsettled: 0, closed: false });
++});
++
++test('cancelling a queued task lets close() resolve and frees its key', async () => {
++  const queue = createQueue({ concurrency: 1, clock: new ManualClock() });
++  const gate = deferred();
++  const first = queue.add(() => gate.promise);
++  const ac = new AbortController();
++  let calls = 0;
++  const p = queue.add(() => (calls += 1), { signal: ac.signal, key: 'acct' });
++  await settle();
++  ac.abort();
++  await assert.rejects(p, AbortError);
++  assert.equal(queue.stats().unsettled, 1);
++  const again = queue.add(() => 'new', { key: 'acct' });
++  let drained = false;
++  queue.drain().then(() => (drained = true));
++  const closed = queue.close();
++  gate.resolve();
++  await first;
++  assert.equal(await again, 'new');
++  await closed;
++  await settle();
++  assert.equal(drained, true);
++  assert.equal(calls, 0);
++  assert.equal(queue.stats().unsettled, 0);
++});
++
++test('a late expiry timer of an old value does not drop the key of a newer task', async () => {
++  // A clock whose timers run only when the test says so, however late.
++  let now = 0;
++  const timers = new Map();
++  let id = 0;
++  const clock = {
++    now: () => now,
++    setTimeout: (cb) => (timers.set(++id, cb), id),
++    clearTimeout: (h) => timers.delete(h),
++  };
++  const queue = createQueue({ resultTtlMs: 60000, clock });
++  let calls = 0;
++  assert.equal(await queue.add(() => ++calls, { key: 'pay' }), 1);
++  const stale = [...timers.values()];
++  now = 60400;
++  const gate = deferred();
++  const second = queue.add(() => (calls += 1, gate.promise), { key: 'pay' });
++  await settle();
++  assert.equal(calls, 2);
++  now = 61200;
++  for (const cb of stale) cb(); // the first value's timer, late
++  const third = queue.add(() => ++calls, { key: 'pay' });
++  gate.resolve('second');
++  assert.deepEqual(await Promise.all([second, third]), ['second', 'second']);
++  assert.equal(calls, 2);
++  for (const cb of stale) cb();
++  assert.equal(await queue.add(() => ++calls, { key: 'pay' }), 'second');
++});
++
++// ---- Groups ----
++
++test('tasks of one group never run together, and do not hold up the others', async () => {
++  const queue = createQueue({ concurrency: 3, clock: new ManualClock() });
++  const started = [];
++  const gates = {};
++  const add = (name, options) => {
++    gates[name] = deferred();
++    return queue.add(() => (started.push(name), gates[name].promise), options);
++  };
++  const all = [add('a1', { group: 'a' }), add('a2', { group: 'a' }), add('x'), add('b1', { group: 'b' }), add('a3', { group: 'a', priority: 5 })];
++  await settle();
++  assert.deepEqual(started, ['a3', 'x', 'b1']);
++  assert.deepEqual(queue.stats(), { queued: 2, running: 3, retrying: 0, unsettled: 5, closed: false });
++  gates.x.resolve();
++  await settle();
++  assert.deepEqual(started, ['a3', 'x', 'b1']); // a slot is free, but group a is busy
++  gates.a3.resolve();
++  await settle();
++  assert.deepEqual(started, ['a3', 'x', 'b1', 'a1']);
++  gates.a1.resolve();
++  await settle();
++  assert.deepEqual(started, ['a3', 'x', 'b1', 'a1', 'a2']);
++  gates.a2.resolve();
++  gates.b1.resolve();
++  await Promise.all(all);
++  await queue.drain();
++});
++
++test('a group is free during a backoff, after a timeout and after a cancellation', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ concurrency: 2, clock });
++  const order = [];
++  let failed = false;
++  const r = queue.add(
++    ({ attempt }) => {
++      order.push(`r${attempt}`);
++      if (!failed) {
++        failed = true;
++        throw new Error('x');
++      }
++    },
++    { group: 'g', retries: 1 },
++  );
++  const t = queue.add(() => (order.push('t'), new Promise(() => {})), { group: 'g', timeoutMs: 50 });
++  const ac = new AbortController();
++  const c = queue.add(() => (order.push('c'), new Promise(() => {})), { group: 'g', signal: ac.signal });
++  const last = queue.add(() => order.push('last'), { group: 'g' });
++  t.catch(() => {});
++  c.catch(() => {});
++  await settle();
++  assert.deepEqual(order, ['r1', 't']); // r is retrying: t runs
++  await clock.advance(50); // t times out; c is before r? no: r is still in backoff, so c starts
++  assert.deepEqual(order, ['r1', 't', 'c']);
++  await clock.advance(50); // r is queued again at its old place, but the group is busy with c
++  assert.deepEqual(order, ['r1', 't', 'c']);
++  ac.abort();
++  await settle();
++  assert.deepEqual(order, ['r1', 't', 'c', 'r2', 'last']);
++  await Promise.all([r, last]);
++  await assert.rejects(t, TimeoutError);
++  await assert.rejects(c, AbortError);
++});
++
++test('cancelling queued tasks of a group keeps the line right', async () => {
++  const queue = createQueue({ concurrency: 2, clock: new ManualClock() });
++  const order = [];
++  const gate = deferred();
++  const acs = [new AbortController(), new AbortController()];
++  const ps = [
++    queue.add(() => (order.push('g1'), gate.promise), { group: 'g' }),
++    queue.add(() => order.push('g2'), { group: 'g', signal: acs[0].signal }),
++    queue.add(() => order.push('g3'), { group: 'g', signal: acs[1].signal }),
++    queue.add(() => order.push('g4'), { group: 'g' }),
++  ];
++  for (const p of ps) p.catch(() => {});
++  acs[0].abort(); // before anything started: the head of the group's line
++  await settle();
++  acs[1].abort(); // while the group is busy
++  await assert.rejects(ps[1], AbortError);
++  await assert.rejects(ps[2], AbortError);
++  assert.equal(queue.stats().queued, 1);
++  gate.resolve();
++  await Promise.all([ps[0], ps[3]]);
++  assert.deepEqual(order, ['g1', 'g4']);
++  await queue.close();
++});
++
++test('a joining add() ignores its group; an invalid group throws', async () => {
++  const queue = createQueue({ concurrency: 2, clock: new ManualClock() });
++  const gate = deferred();
++  const a = queue.add(() => gate.promise, { key: 'k', group: 'g1' });
++  const b = queue.add(() => 'never', { key: 'k', group: 'g2' });
++  const c = queue.add(() => 'c', { group: 'g2' });
++  assert.equal(await c, 'c');
++  gate.resolve('a');
++  assert.deepEqual(await Promise.all([a, b]), ['a', 'a']);
++  assert.equal(await queue.add(() => 1, { group: undefined }), 1);
++  for (const group of ['', 1, null, {}]) assert.throws(() => queue.add(() => 1, { group }), TypeError);
++});
++
++test('random groups: the invariants hold', async () => {
++  const clock = new ManualClock();
++  const queue = createQueue({ concurrency: 3, clock, retries: 1, timeoutMs: 40 });
++  let seed = 7;
++  const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
++  const busy = new Map();
++  let running = 0;
++  const ps = [];
++  for (let i = 0; i < 300; i++) {
++    const group = rnd(4) === 0 ? undefined : `g${rnd(3)}`;
++    const ac = new AbortController();
++    const kind = rnd(5);
++    ps.push(
++      queue.add(
++        ({ signal }) => {
++          running += 1;
++          assert.ok(running <= 3);
++          if (group) {
++            assert.ok(!busy.get(group), 'group ran twice at once');
++            busy.set(group, true);
++          }
++          const done = () => {
++            running -= 1;
++            if (group) busy.set(group, false);
++          };
++          return new Promise((resolve, reject) => {
++            signal.addEventListener('abort', done);
++            if (kind === 0) return; // hangs: times out
++            clock.setTimeout(() => {
++              if (signal.aborted) return;
++              done();
++              if (kind === 1) reject(new Error('e'));
++              else resolve(i);
++            }, rnd(30));
++          });
++        },
++        { group, priority: rnd(3), signal: ac.signal },
++      ).catch(() => {}),
++    );
++    if (rnd(6) === 0) clock.setTimeout(() => ac.abort(), rnd(200));
++    if (rnd(3) === 0) await clock.advance(rnd(20));
++  }
++  const closed = queue.close();
++  await clock.advance(1e6);
++  await closed;
++  await Promise.all(ps);
++  assert.deepEqual(queue.stats(), { queued: 0, running: 0, retrying: 0, unsettled: 0, closed: true });
++  assert.equal(running, 0);
++});

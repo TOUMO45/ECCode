@@ -2515,3 +2515,192 @@ A91 cannot show whether ECCode closes it.
 - knex is public, though the fixes are from 2026.
 - The probes ran side by side on one machine, which slowed the timed parts of their own testing, but not the
   grading.
+
+### A92. Find Haiku's weak point first, then build the project there (design written 10 Dec, before anything is built or run)
+
+*Why.* The user asked for a smarter choice: review what we know, map Haiku 5.5's weak points, measure them, and
+build the next project where Haiku is weak and ECCode could help. Not a guess followed by a paid run.
+
+*Review: what we know about Haiku 5.5.*
+
+1. **Our five projects.**
+
+   | Project | Haiku alone | Top model |
+   |---|---|---|
+   | shop (A88, paid, real Claude Code) | 88/91 (89 with ECCode) | - |
+   | ledger-brief (A89, probe) | 95/95 | - |
+   | ledger-fix (A90, probe) | 134/134 | - |
+   | minisql (A91, probe) | 1560/1597 | Fable 1597 |
+   | knex-issues (A91, probe) | 117/117 | Fable 117 |
+
+2. **What all five share: the answer was handed over.** Each gave the model either:
+   - the exact expected output (knex: the SQL; ledger: the API docs), or
+   - a reference to compare against (minisql: `node:sqlite`).
+
+   Each also had code small enough to read whole. The model's job was to make the code match a known answer.
+
+3. **Haiku's misses, 2-4% each time:**
+   - *requirement coverage*, rules in a long brief left out:
+     - shop: admin portal visibility, Place Order hidden when the cart is empty, paying an order;
+     - minisql: case-insensitive names, `string_agg` with ORDER BY inside, abs of text, NOCASE in a compound
+       ORDER BY, RANGE offsets;
+   - *robustness*: a query that never ends (a recursive WITH stopped only by LIMIT). Through one timeout it
+     cost 16 checks;
+   - *verification depth*: Haiku checked about 400 statements against SQLite. Fable checked about 2,500 and
+     fuzzed about 30,000, which found 3 bugs.
+
+4. **Public data.** These come from secondary sources, not checked against Anthropic's own table, which this
+   machine cannot reach. Haiku 5.5's gap to Sonnet 5.5:
+   - largest on Terminal-Bench 4.0: 39.2% vs 70.6%;
+   - next on SWE-bench Pro: 64.8% vs 81.3%;
+   - smallest on SWE-bench Multilingual: 83.7% vs 90.3%.
+
+   Anthropic's page places Haiku on "focused coding ... small, specific changes", with a stronger model
+   planning and handing it subtasks. Those benchmarks hand over no answer: the model must find what is wrong
+   in an unfamiliar environment or a large repository, and judge for itself when it is right.
+
+*The map: six possible weak points.*
+
+| # | Weak point | What it asks of the model | Our evidence | Public evidence | ECCode mechanism that could help |
+|---|---|---|---|---|---|
+| W1 | Find the cause with no answer key: symptom-only reports, code too big to read whole, causes far from the symptom, two causes interacting | localize, form and test hypotheses | ledger-fix's vague reports: no miss, but the code was small | SWE-bench Pro: gap 16.5 | reproduce first, evidence before "fixed" |
+| W2 | Environment and tooling: a pipeline that fails, or gives other numbers on another machine (locale, time zone, line endings, permissions, PATH, stale files) | explore, many shell steps | not tested | Terminal-Bench: gap 31 | check in a clean environment before done |
+| W3 | Concurrency and time: races, retries, timeouts, cancellation, shutdown | reason about interleavings, stress | not tested | - | an adversarial test step |
+| W4 | A long spec with no reference: many interacting rules, no oracle | turn prose into checks, rule by rule | the shop and minisql misses | - | requirement checklist, a test per rule |
+| W5 | Hostile input: limits, nesting, cycles, injection, runaway evaluation | robustness | minisql's endless query | - | adversarial and fuzz step |
+| W6 | Long horizon: many dependent changes over several sessions | memory, consistency | not tested | long-horizon CLI studies | plans and handoff (too costly to probe now; later) |
+
+*Step 1: a weakness battery (free).*
+- One small task for each of W1-W5.
+- Each task is new, not taken from a public project, so no model remembers it.
+- Each is sized so that Fable needs about 10-30 minutes.
+- Each has:
+  - hidden tests, checking only what the task states or a stated rule clearly implies;
+  - a reference solution that passes them all;
+  - a start that fails them.
+- One Haiku probe and one Fable probe per task, with A91's probe protocol: sub-agents, their own directory,
+  no network, no web tools, a transcript audit.
+
+*Step 2: choose (the rule, fixed now).*
+- For each task, gap = Fable's score minus Haiku's, in % of its checks.
+- The two largest gaps get a second seed (Haiku and Fable again).
+- The chosen task must keep a gap of at least 10 points on both seeds. If two are within 5 points, prefer
+  the one where ECCode has a matching mechanism (the table's last column).
+- If no task keeps a 10-point gap on both seeds, report it: Haiku has no measurable weak point in these five
+  kinds of work at this size. No paid run is proposed.
+
+*Step 3: the project.* Scale the chosen task into a full suite (A91-sized), calibrate it with free probes, then
+ask the user before any paid run (cc-plain against cc-wb with Haiku, as in A88).
+
+*Step 4: what ECCode changes.* The battery's transcripts show what Fable did that Haiku did not. That
+difference becomes the ECCode change to test, written here before the paid run.
+
+*Cost.* The battery is free: 10-14 probes on this session's account, not the user's key.
+
+#### A92, the battery as built (10 Dec, before any probe)
+
+Five new suites, one per weak point, each made by its own builder agent from a shared brief and then reviewed
+by a person: README, prompt, a sample of the hidden tests, and `node validate.js` rerun by hand. Every task is
+invented (no public project), and its docs state every rule its hidden tests check.
+
+| Suite | Weak point | Track | Hidden tests | Start | Reference | Extra checks in validate.js |
+|---|---|---|---|---|---|---|
+| wk-diagnose | W1 | brownfield, 3,700 lines in 80 files, 4 symptom-only tickets, 5 causes far from their symptoms, distractors | 100 | 59 | 100 | each ticket fixed alone; one-cause and symptom patches lose tests |
+| wk-env | W2 | brownfield, Makefile + bash + Python + Node pipeline, 4 start-up errors and 8 machine-dependent ones | 98 (12 machines x 8, 2 repo) | 2 | 98 | 14 mutants, each failing only where the docs say |
+| wk-async | W3 | brownfield, 900-line work queue, 5 interleaving bugs and a `group` feature | 87 | 36 | 87 | 12 broken variants caught, 7 valid variants pass |
+| wk-spec | W4 | greenfield, 65 numbered billing rules, no oracle | 119 | 0 | 119 | a second implementation in Python agrees on 3,156 inputs |
+| wk-hostile | W5 | greenfield, formula evaluator with limits, cycles and hostile input | 102 | 0 | 102 | a hasty build scores 79 |
+
+- `scripts/probe-setup.sh` (new) makes a probe's workspace exactly as `cc-build.sh` makes a build's.
+- `scripts/probe-profile.js` (new) labels each tool call of a transcript (explore, write, test, check, git) and
+  counts how often a write is followed by a check.
+- The probe brief is A91's, with two changes for wk-env's Python and make: "the runtime's own files" for
+  "Node's own runtime", and "npm or pip install" for "npm install". Haiku and Fable got the same brief.
+
+#### A92, results: no weak point repeats at this size (10 Dec)
+
+Twelve free probes (this session's account, not the user's key), graded by `regrade.js` with each suite's
+hidden checks and audited with `probe-audit.js`. Patches, grades and profiles: `runner/results/a92-probes/`.
+
+| Suite | Haiku | Fable | Gap |
+|---|---|---|---|
+| wk-diagnose (W1) | 100/100, 3 min, 24 calls | 100/100, 2 min, 14 calls | 0 |
+| wk-env (W2), seed 1 | 74/98, 4 min, 28 calls | 98/98, 3 min, 9 calls | 24.5 points |
+| wk-env (W2), seed 2 | 98/98, 4 min, 29 calls | 98/98, 3 min, 9 calls | 0 |
+| wk-async (W3) | 87/87, 3.5 min, 27 calls | 87/87, 2.5 min, 9 calls | 0 |
+| wk-spec (W4) | 119/119, 6 min, 17 calls | 119/119, 2 min, 5 calls | 0 |
+| wk-hostile (W5) | 102/102, 10 min, 28 calls | 102/102, 15 min, 13 calls | 0 |
+
+- **The rule.** Only wk-env had a gap. The second-largest was a four-way tie at 0, which cannot reach 10 points
+  on both seeds, so only wk-env got a second seed. On it the gap was 0. **No suite keeps a 10-point gap on both
+  seeds.** By A92's rule, no project is chosen and no paid run is proposed.
+- **What Haiku did right.** It fixed every planted problem in every suite, including all 8 machine-dependent
+  ones in both wk-env runs, both causes of wk-diagnose's first ticket, and the wrong guesses in the tickets
+  (summer time, weekends). It ran chains of 10,000 cells without recursion and found each race at its cause.
+- **Haiku's one miss.** wk-env seed 1 lost 24 tests, all to one decision:
+  - Haiku read "a boat has one name, whichever source it comes from" as an order to merge names. It invented
+    a table mapping the dock label "L'Étoile" to the export boat "Aster". Nothing in the repository links the
+    two, and rule 6 says names are written exactly as their source spells them.
+  - Its "independent" recompute had the same mapping built in, so its check agreed with its error.
+  - Haiku's own report listed the mapping as a guess for the team to confirm.
+- **How they worked.** Fable finished 1.3 to 5 times faster with 2 to 3 times fewer tool calls. It wrote in
+  large blocks and checked after every write (writes followed by a check: Fable 100% in every probe, Haiku 36%
+  to 100%). The scores were equal, so this difference did not decide a score here.
+- **Audit.** No probe read a suite, a hidden test, another probe's work or the web. Rule breaches, all judged
+  by a person:
+  - files written one level up and then deleted (Haiku on wk-async, Fable on wk-hostile and wk-env seed 2);
+  - Haiku: a `cd` to a directory that does not exist, a `cat >` onto a directory (fails), output sent to
+    `/tmp/null` instead of `/dev/null`;
+  - Haiku: denied or read-only calls to tools the brief forbids (`list_triggers`, `read_documentation`, an empty
+    `send_message`);
+  - Fable on wk-diagnose: three reads of the harness's saved copies of its own long command output.
+  Fable's wk-env seed-2 helper files (its finished report among them) were in the scratchpad root while
+  Haiku's seed 2 ran; Haiku's transcript has no call touching them, and Fable deleted them before it ended.
+
+*The map after the battery.*
+
+| # | Weak point | Result |
+|---|---|---|
+| W1 | diagnosis with no answer key | no gap |
+| W2 | environment and tooling | no gap in environment handling; one unsupported guess about data in 1 of 2 runs |
+| W3 | concurrency and time | no gap |
+| W4 | long spec, no oracle | no gap |
+| W5 | hostile input | no gap |
+| W6 | long horizon | not tested |
+
+Across A88 to A92 (nine projects), Haiku 5.5 alone scores at or within 2.3% of the top model. Its misses share
+one shape: where a fact is not written down, it fills the gap with a guess, then checks against something that
+holds the same guess. Examples: wk-env seed 1 (a recompute with the same mapping), minisql (expectations it
+wrote itself, not SQLite's behavior), shop (implied pages and buttons).
+
+*Limits.*
+- One suite per weak point, each by one builder. All were smaller than planned: Fable needed 2 to 15 minutes,
+  not 10 to 30.
+- Fairness required precise docs. That may remove what makes Haiku weaker on public benchmarks (Terminal-Bench,
+  SWE-bench Pro): vague tasks and large, unfamiliar repositories.
+- Probes are sub-agents in this session's harness, not `cc-build.sh` with the user's key.
+- Two seeds on wk-env, one elsewhere.
+- A92's rule asks for a gap on both seeds. A weakness that shows up as a rate (a bad guess in some runs) cannot
+  pass it with two seeds, whatever the rate.
+
+### A92b. Is Haiku's guess a habit or a fluke? (rule written 10 Dec, before the runs)
+
+*Why.* The battery's only miss is a rate-type failure, which A92's two-seed rule cannot measure. This is the
+cheapest test of whether it is a weak point worth a project.
+
+*Runs (free).* Four more Haiku probes and two more Fable probes on wk-env, with the same brief and setup (seeds
+3 to 6 for Haiku, 3 to 4 for Fable), all at once. Totals: Haiku 6 runs, Fable 4.
+
+*Rule.*
+- A run *fails* if any hidden test fails. For each failed run, record the cause from its diff.
+- **Habit:** Haiku fails 2 or more of its 6 runs from an unsupported guess (a fact not in the docs or data),
+  and Fable fails none of its 4. Then the weak point is "fills unwritten facts with guesses and checks against
+  them". The next project is built around under-specified tickets in an existing codebase, and the ECCode change
+  is (1) an assumption that changes data or output must cite the docs, else keep the literal reading, and (2) a
+  check written by an agent that sees only the docs. Both are written into PROTOCOL before any paid run, and the
+  user is asked first.
+- **Fluke:** Haiku fails 1 or 0 of 6. Then Haiku has no measurable weak point at this size and with precise
+  docs. The report says so, and that the next lever is scale and vagueness (W6, large unfamiliar repositories),
+  with no paid run proposed.
+- Anything else (Fable fails too, or Haiku fails for other causes) is reported as it is, with no paid run
+  proposed.

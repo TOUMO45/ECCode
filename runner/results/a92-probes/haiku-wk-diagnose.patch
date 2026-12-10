@@ -1,0 +1,219 @@
+diff --git a/src/calendar/days.js b/src/calendar/days.js
+index 3248105..61ef4c5 100644
+--- a/src/calendar/days.js
++++ b/src/calendar/days.js
+@@ -18,8 +18,8 @@ function isLeapYear(year) {
+ /** Days in month `month` (1-12) of `year`. */
+ function daysInMonth(year, month) {
+   if (month === 2) return isLeapYear(year) ? 29 : 28;
+-  // The knuckle rule: 31 days for Jan, Mar, May, Jul, Aug, Oct, Dec; 30 for the others.
+-  return 31 - (((month - 1) % 2) % 7);
++  // 30 days for April, June, September and November; 31 for the others.
++  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+ }
+ 
+ /** The day number of year-month-day. No validation: dayFromParts(2026, 2, 30) is 2 March. */
+diff --git a/src/calendar/holidays.js b/src/calendar/holidays.js
+index 7ecbcba..520c6fc 100644
+--- a/src/calendar/holidays.js
++++ b/src/calendar/holidays.js
+@@ -27,14 +27,14 @@ function holidaySets(table, depots) {
+   for (const code of Object.keys(local)) {
+     if (!depots.some((d) => d.code === code)) fail('INVALID_CATALOG', `holidays.local names unknown depot ${code}`);
+   }
+-  // Parse each country's list once.
++  // Parse each country's list once; each depot gets its own copy, so a local holiday stays at its depot.
+   const byCountry = new Map();
+   const sets = new Map();
+   for (const depot of depots) {
+     if (!byCountry.has(depot.country)) {
+-      byCountry.set(depot.country, new Set(dateList(national[depot.country], `national.${depot.country}`)));
++      byCountry.set(depot.country, dateList(national[depot.country], `national.${depot.country}`));
+     }
+-    const days = byCountry.get(depot.country);
++    const days = new Set(byCountry.get(depot.country));
+     for (const day of dateList(local[depot.code], `local.${depot.code}`)) days.add(day);
+     sets.set(depot.code, days);
+   }
+diff --git a/src/catalog/depots.js b/src/catalog/depots.js
+index c00a7f6..0c93e45 100644
+--- a/src/catalog/depots.js
++++ b/src/catalog/depots.js
+@@ -4,7 +4,7 @@ const check = require('./check');
+ const { parseClock } = require('../calendar/clock');
+ const { VAT_RATES } = require('../pricing/vat');
+ 
+-const DEPOT_FIELDS = ['code', 'name', 'country', 'cutOff'];
++const DEPOT_FIELDS = ['code', 'name', 'country', 'cutoff'];
+ 
+ function normalizeDepot(raw, defaults, where) {
+   check.object(raw, where);
+diff --git a/src/catalog/lanes.js b/src/catalog/lanes.js
+index 7f99d72..31854a9 100644
+--- a/src/catalog/lanes.js
++++ b/src/catalog/lanes.js
+@@ -44,11 +44,11 @@ function normalizeLane(raw, where, depotsByCode, vehicleTypes) {
+     from: from.code,
+     to: to.code,
+     km: check.int(raw.km, `${where}.km`, { min: 1 }),
+-    transitDays: check.int(raw.transitDays, `${where}.transitDays`, { min: 1, max: 30 }),
++    transitDays: check.int(raw.transitDays, `${where}.transitDays`, { min: 1 }),
+     departs: Object.freeze([...new Set(departs)]),
+     departWeekdays: new Set(departs.map(weekdayNumber)),
+     vehicle,
+-    vehicles: check.int(raw.vehicles, `${where}.vehicles`, { min: 1, max: 20 }),
++    vehicles: check.int(raw.vehicles, `${where}.vehicles`, { min: 1 }),
+     cutoff,
+     cutoffMinutes: parseClock(cutoff),
+   });
+diff --git a/src/dg/table.js b/src/dg/table.js
+index 3e548a5..bfe3ba6 100644
+--- a/src/dg/table.js
++++ b/src/dg/table.js
+@@ -17,8 +17,8 @@ function symmetric(rows) {
+   const out = new Map(Object.entries(rows).map(([a, list]) => [a, new Set(list)]));
+   for (const [a, list] of Object.entries(rows)) {
+     for (const b of list) {
+-      const back = out.get(b);
+-      if (back) back.add(a);
++      if (!out.has(b)) out.set(b, new Set());
++      out.get(b).add(a);
+     }
+   }
+   return out;
+diff --git a/src/money/arith.js b/src/money/arith.js
+index 8777a83..99062af 100644
+--- a/src/money/arith.js
++++ b/src/money/arith.js
+@@ -18,9 +18,13 @@ function mulDivRound(a, b, d) {
+   assertCents(b, 'b');
+   if (!Number.isSafeInteger(d) || d <= 0) throw new TypeError(`divisor must be a positive integer, got ${d}`);
+   const n = a * b;
+-  const q = Math.floor(n / d);
+-  const r = n - q * d; // 0 <= r < d, for negative n too
+-  return 2 * r >= d ? q + 1 : q;
++  // Round the magnitude and restore the sign, so that -2.5 gives -3 and not -2.
++  const negative = n < 0;
++  const m = Math.abs(n);
++  const q = Math.floor(m / d);
++  const r = m - q * d; // 0 <= r < d
++  const v = 2 * r >= d ? q + 1 : q;
++  return negative && v !== 0 ? -v : v;
+ }
+ 
+ /** `cents` times a rate in basis points, rounded. percentOf(12345, 1000) is 10% of 123.45 = 1235 (12.35). */
+diff --git a/test/reported-problems.test.js b/test/reported-problems.test.js
+new file mode 100644
+index 0000000..899fe66
+--- /dev/null
++++ b/test/reported-problems.test.js
+@@ -0,0 +1,109 @@
++'use strict';
++// Regression tests for the four reported problems (finance credit, depot cutoff, dangerous goods
++// segregation, invoice month ends), and the rules behind them.
++const test = require('node:test');
++const assert = require('node:assert');
++const { tidelane, catalog, request, throwsCode } = require('./helpers');
++const { percentOf, mulDivRound } = require('../src/money/arith');
++const { daysInMonth, monthRange, formatDay, parseDate } = require('../src/calendar/days');
++
++test('late credit: a holiday of another depot in the same country does not count at Madrid', () => {
++  // RT-2207: promised Thu 10 Sep, delivered Tue 15 Sep. Fri 11 Sep is a Barcelona holiday only, so at
++  // Madrid three working days are late: 30% of 474.05 = 142.215, rounded away from zero to 142.22.
++  const record = {
++    id: 'RT-2207', customer: 'RIBEIRA', from: 'LIS', to: 'MAD', ready: '2026-09-08T10:00',
++    pieces: [{ count: 5, dims: '120x80x110', weight: 300 }],
++    legs: [{ lane: 'LIS-MAD', depart: '2026-09-08' }], promised: '2026-09-10', delivered: '2026-09-15',
++  };
++  const inv = tidelane.invoice(catalog(), { customer: 'RIBEIRA', month: '2026-09', shipments: [record] });
++  assert.deepStrictEqual(inv.lines.map((l) => [l.kind, l.amount]), [['freight', 47405], ['fuel', 6281], ['credit', -14222]]);
++  assert.strictEqual(inv.lines[2].description, 'Late delivery credit (3 working days, 30%)');
++  assert.strictEqual(tidelane.depotCalendar(catalog(), 'MAD').isWorkingDay('2026-09-11'), true);
++  assert.strictEqual(tidelane.depotCalendar(catalog(), 'BCN').isWorkingDay('2026-09-11'), false);
++});
++
++test('amounts that are halves round away from zero when negative too', () => {
++  assert.strictEqual(percentOf(-12345, 1000), -1235); // -12.345 -> -12.35
++  assert.strictEqual(mulDivRound(-5, 5000, 10000), -3); // -2.5 -> -3
++  assert.strictEqual(mulDivRound(5, 5000, 10000), 3); // 2.5 -> 3
++  assert.strictEqual(mulDivRound(-1, 1000, 10000), 0); // -0.1 -> 0, not -0
++  assert.ok(Object.is(mulDivRound(-1, 1000, 10000), 0));
++});
++
++test('depot cutoffs of depots.json are used: Porto ready 16:20 still makes Wednesday', () => {
++  const c = catalog();
++  assert.strictEqual(c.depot('OPO').cutoff, '17:00');
++  assert.strictEqual(c.depot('BCN').cutoff, '15:30');
++  assert.strictEqual(c.lane('OPO-MAD').cutoff, '17:00');
++  assert.strictEqual(c.lane('LIS-OPO').cutoff, '18:30'); // a lane's own cutoff still wins
++  const shipment = {
++    id: 'PF-5531', customer: 'RIBEIRA', from: 'OPO', to: 'MAD', ready: '2026-05-20T16:20',
++    pieces: [{ count: 4, dims: '120x80x130', weight: 350 }],
++  };
++  const r = tidelane.route(c, shipment);
++  assert.deepStrictEqual(r.legs[0], { lane: 'OPO-MAD', from: 'OPO', to: 'MAD', depart: '2026-05-20', arrive: '2026-05-22' });
++  assert.strictEqual(tidelane.route(c, { ...shipment, ready: '2026-05-20T17:01' }).legs[0].depart, '2026-05-22');
++});
++
++test('a shipment from Porto to Sevilla ready at 16:20 leaves on the same day', () => {
++  const r = tidelane.route(catalog(), {
++    id: 'PF-5531', customer: 'RIBEIRA', from: 'OPO', to: 'SEV', ready: '2026-05-20T16:20',
++    pieces: [{ count: 4, dims: '120x80x130', weight: 350 }],
++  });
++  assert.strictEqual(r.eta, '2026-05-25');
++  assert.strictEqual(r.legs[0].depart, '2026-05-20');
++});
++
++test('dangerous goods: 5.1 and 3 are incompatible in both orders, whatever the loading order', () => {
++  assert.strictEqual(tidelane.dgCompatible('5.1', '3'), false);
++  assert.strictEqual(tidelane.dgCompatible('3', '5.1'), false);
++  assert.strictEqual(tidelane.dgCompatible('8', '4.3'), false);
++  assert.strictEqual(tidelane.dgCompatible('4.3', '8'), false);
++  assert.strictEqual(tidelane.dgCompatible('2.2', '5.1'), true);
++  const oxidizer = request({ id: 'S-1043', from: 'LIS', to: 'MAD', ready: '2026-05-14T09:10', pieces: [{ count: 2, dims: '120x80x110', weight: 520, dg: '5.1' }] });
++  const flammable = request({ id: 'S-1047', from: 'LIS', to: 'MAD', ready: '2026-05-14T11:30', pieces: [{ count: 6, dims: '120x80x120', weight: 410, dg: '3' }] });
++  for (const batch of [[oxidizer, flammable], [flammable, oxidizer]]) {
++    const p = tidelane.plan(catalog(), batch);
++    assert.strictEqual(p.loads.filter((l) => l.shipments.length > 1).length, 0);
++    assert.strictEqual(p.loads.length, 2);
++  }
++});
++
++test('invoices include deliveries on the last day of a month, including a weekend day', () => {
++  const record = {
++    id: 'AV-3310', customer: 'ATLANTICO', from: 'OPO', to: 'MAD', ready: '2026-10-27T10:00',
++    pieces: [{ count: 8, dims: '120x80x140', weight: 610 }],
++    legs: [{ lane: 'OPO-MAD', depart: '2026-10-28' }], promised: '2026-10-30', delivered: '2026-10-31',
++  };
++  const oct = tidelane.invoice(catalog(), { customer: 'ATLANTICO', month: '2026-10', shipments: [record] });
++  assert.strictEqual(oct.period.to, '2026-10-31');
++  assert.deepStrictEqual([...new Set(oct.lines.map((l) => l.shipment))], ['AV-3310']);
++  const nov = tidelane.invoice(catalog(), { customer: 'ATLANTICO', month: '2026-11', shipments: [record] });
++  assert.deepStrictEqual(nov.lines, []);
++});
++
++test('month lengths: 31 days for August, October and December; 30 for September and November', () => {
++  const expected = { 1: 31, 2: 28, 3: 31, 4: 30, 5: 31, 6: 30, 7: 31, 8: 31, 9: 30, 10: 31, 11: 30, 12: 31 };
++  for (const [month, days] of Object.entries(expected)) {
++    assert.strictEqual(daysInMonth(2026, Number(month)), days, `month ${month}`);
++    const { first, last } = monthRange(`2026-${String(month).padStart(2, '0')}`);
++    assert.strictEqual(last - first + 1, days, `range of month ${month}`);
++    assert.strictEqual(formatDay(last), `2026-${String(month).padStart(2, '0')}-${String(days).padStart(2, '0')}`);
++  }
++  assert.strictEqual(daysInMonth(2028, 2), 29);
++  assert.strictEqual(parseDate('2026-10-31') - monthRange('2026-10').first, 30);
++});
++
++test('the calendar command lists the last day of October', () => {
++  const cal = tidelane.depotCalendar(catalog(), 'LIS');
++  assert.strictEqual(cal.isWorkingDay('2026-10-30'), true);
++  assert.strictEqual(cal.isWorkingDay('2026-10-31'), false);
++  throwsCode(assert, () => tidelane.depotCalendar(catalog(), 'NOPE'), 'UNKNOWN_DEPOT');
++});
++
++test('transit days and vehicle counts are not capped (docs: 1 or more)', () => {
++  const t = JSON.parse(JSON.stringify(require('./helpers').tables()));
++  t.lanes.lanes[0].transitDays = 45;
++  t.lanes.lanes[0].vehicles = 25;
++  assert.strictEqual(tidelane.buildCatalog(t).lane(t.lanes.lanes[0].id).transitDays, 45);
++});
