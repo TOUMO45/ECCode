@@ -27,6 +27,9 @@ answers.
   `--show-dropped` and `--show-unordered`.
 - `_hidden/check.js`: the grader. `_hidden/block.js` is preloaded into the engine while it is graded.
 - `c01/fixture/`: the empty starting repository (only `.gitignore`).
+- `_network.json` (added with track 2, before any run): the build's egress filter also denies package
+  registries, CDNs and code hosts, and Claude Code runs without WebSearch and WebFetch. The brief allows no
+  dependency, and an engine copied from the web would not measure the build.
 
 ## How a check is fixed (so every answer is one the brief promises)
 

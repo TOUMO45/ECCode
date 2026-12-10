@@ -2417,3 +2417,47 @@ costs at most $9, of the $16.93 left. Probes use this session's account, not the
   expected: the scripted model writes no engine.
 - **Runner tests.** 190 of 191 passed. runs.test.js "a build that died in this boot..." failed once under
   load and passed 4 of 4 alone. It is a timing flake in code A91 does not touch.
+
+#### A91, track 2 as built (10 Dec, before any probe or paid run)
+
+`suites/knex-issues/` (its README has the details).
+- **Changed from the design: knex 3.1.0, not 2.5.1.** 3.1.0 (December 2023) is the last release before
+  3.2.0-3.3.0 (March to June 2026), which fixed the reported bugs and added the features. Recent fixes are
+  less likely to be remembered than fixes from 2023. The fixture is the npm package: 141 files, about 21,500
+  lines in `lib/`.
+- **Task.** 11 bug reports and 3 feature requests, written as user reports: what goes wrong and what is
+  expected, never the fix. Where several fixes would be valid, the report gives the exact output.
+- **Hidden tests: 117.**
+  - 69 regression tests pass on 3.1.0 and on 3.3.0;
+  - 36 bug tests and 12 feature tests fail on 3.1.0 and pass on 3.3.0.
+
+  Most compare the SQL and bindings knex builds. The SQLite bugs run the SQL on `node:sqlite`. The pg
+  search-path bug uses a fake connection. One test was removed because 3.3.0 drops a MySQL delete's ORDER BY,
+  and a better fix keeps it.
+- **Validation.**
+  - the unfixed fixture, graded as the benchmark grades it: 69/117;
+  - the fixture with 3.3.0's `lib/`, on the dependencies the build gets: 117/117;
+  - the fixture's 9 starter tests pass.
+- **Finding: WebSearch reached the web in a real build.** In the A88 build cc-h-wb-s1, Haiku used WebSearch
+  5 times, all answered (in the ECCode arm). The search runs on Anthropic's side, so the egress filter cannot stop it. WebFetch is the same
+  kind of tool. For a suite whose answer is public, that is a leak.
+- **New network rule for A91 (both tracks).** A suite's `_network.json`:
+  - adds 40 hosts to the filter's deny list (package registries, CDNs, code hosts, knexjs.org), on top of
+    GitHub, the model providers and Anthropic;
+  - runs Claude Code with `--disallowedTools WebSearch WebFetch`.
+
+  It applies to minisql too: its brief allows no dependency, and an engine copied from the web would not
+  measure the build. No run had used minisql. Without a registry, cc-build.sh copies the suite's dependencies
+  into the workspace, uncommitted, and the grader links them into a clean checkout.
+- **Zero-cost runs (scripted model), both tracks.**
+  - The session's tool list has neither web tool. Calling them fails with "disabled for this session, in
+    subagents as well as here".
+  - The npm registry and unpkg were blocked and logged.
+  - knex-issues: the workspace had its 22 packages and `npm test` passed 9/9; graded 69/117, the unfixed
+    baseline.
+  - minisql: graded 0/1597, as before.
+- **Runner tests: 192/192** (one new test for the deny list).
+- **Calibration probes run in this session, outside the sandbox.** Before them, the knex 3.x copies in the
+  scratchpad are deleted and the npm cache is cleaned. Each probe is told: no network, no web tools, no reads
+  outside its directory. Its transcript is checked for all three. A probe that broke a rule is reported and
+  not counted.

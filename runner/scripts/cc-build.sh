@@ -42,6 +42,9 @@ if [ ! -e "$WS" ]; then
   git -C "$WS" init -q && git -C "$WS" add -A && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item fixture: $SUITE"
   node -e 'const t=require(process.argv[1]);require("fs").writeFileSync(process.argv[2],t.prompt.endsWith("\n")?t.prompt:t.prompt+"\n")' "$SU/c01/task.json" "$WS/PROMPT.md"
   git -C "$WS" add PROMPT.md && git -C "$WS" -c user.email=bench@eccode -c user.name=eccode-bench commit -q -m "item: $SUITE"
+  # (A91) A suite whose build has no package registry puts its dependencies in the workspace, uncommitted
+  # (the fixture's .gitignore lists node_modules/).
+  [ -f "$SU/_toolchain/workspace-node_modules" ] && cp -r "$SU/_toolchain/node_modules" "$WS/node_modules"
 fi
 
 # The build's own files, made once: a fresh home, the network helper, the plugin copy and its CLI on PATH.
@@ -111,7 +114,14 @@ reach=$(NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA -e 'const k=proc
 [ "$reach" = 200 ] || { echo "CC-END $L the provider did not answer ($CHECK: $reach)"; node "$R/scripts/runs.js" end "cc-$L" failed "provider unreachable: $reach"; exit 1; }
 NODE_USE_ENV_PROXY=1 node --disable-warning=UNDICI-EHPA "$R/lib/ccrouter.js" --config "$D/router.json" >> "$OUT.err" 2>&1 &
 ROUTER=$!
-node "$R/lib/egress.js" proxy --upstream "$HTTPS_PROXY" --socket "$D/net/egress.sock" --log "$ELOG" >> "$OUT.err" 2>&1 &
+# (A91) A suite's _network.json adds hosts to the filter's deny list (package registries, CDNs, code hosts) and
+# turns Claude Code tools off: WebSearch and WebFetch run on Anthropic's side, out of the filter's reach.
+DENYX=; NOTOOLS=
+if [ -f "$SU/_network.json" ]; then
+  DENYX=$(node -e 'console.log((require(process.argv[1]).denyHosts||[]).join(","))' "$SU/_network.json")
+  NOTOOLS=$(node -e 'console.log((require(process.argv[1]).disallowedTools||[]).join(" "))' "$SU/_network.json")
+fi
+node "$R/lib/egress.js" proxy --upstream "$HTTPS_PROXY" --socket "$D/net/egress.sock" --log "$ELOG" ${DENYX:+--deny-also "$DENYX"} >> "$OUT.err" 2>&1 &
 EGRESS=$!
 trap 'kill $ROUTER $EGRESS 2>/dev/null' EXIT
 for _ in $(seq 1 100); do [ -S "$D/net/router.sock" ] && [ -S "$D/net/egress.sock" ] && break; sleep 0.2; done
@@ -144,7 +154,10 @@ ENVV=(PATH="$PATHV" HOME="$D/home" CLAUDE_CONFIG_DIR="$D/home/.claude" TERM=dumb
   ANTHROPIC_DEFAULT_OPUS_MODEL=$M ANTHROPIC_DEFAULT_SONNET_MODEL=$M ANTHROPIC_DEFAULT_HAIKU_MODEL=$M
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1
   CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 IS_SANDBOX=1 API_TIMEOUT_MS=10800000)
-CLAUDE=(claude -p --permission-mode bypassPermissions --output-format stream-json --verbose "${PLUGARGS[@]}")
+TOOLARGS=()
+# shellcheck disable=SC2206 # tool names have no spaces; one argument each
+[ -n "$NOTOOLS" ] && TOOLARGS=(--disallowedTools $NOTOOLS)
+CLAUDE=(claude "${TOOLARGS[@]}" -p --permission-mode bypassPermissions --output-format stream-json --verbose "${PLUGARGS[@]}")
 BRIEF=$(cat "$WS/PROMPT.md")
 if [ "$ARM" = weak-build ]; then FIRST="/eccode:weak-build $BRIEF"; else FIRST=$BRIEF; fi
 CONT="Continue the build where you stopped. Do not start over."

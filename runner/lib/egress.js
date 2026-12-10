@@ -10,6 +10,7 @@
  * Inside the sandbox, `bridge` listens on loopback ports, forwards each to its socket, then runs the build's command.
  *
  *   node egress.js proxy --upstream http://127.0.0.1:PORT --socket <path> [--log <file>] [--deny a.com,b.org]
+ *     (--deny replaces the default list; --deny-also c.com,d.org adds to it, A91)
  *   node egress.js bridge 18080=<router socket> 18081=<proxy socket> -- <command> [args...]
  */
 const fs = require('fs');
@@ -103,13 +104,19 @@ function bridge(pairs) {
     .then(() => ({ close: () => Promise.all(servers.map((s) => new Promise((r) => s.close(() => r())))) }));
 }
 
-module.exports = { DENY, denied, connectHost, proxy, bridge };
+/** The hosts to deny: `base` (the default list when null) plus `also`, without repeats. */
+function denyList(base, also = []) {
+  return [...new Set([...(base || DENY), ...also])];
+}
+
+module.exports = { DENY, denied, denyList, connectHost, proxy, bridge };
 
 if (require.main === module) {
   const [mode, ...rest] = process.argv.slice(2);
   if (mode === 'proxy') {
     const get = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
-    const deny = get('--deny') ? get('--deny').split(',').filter(Boolean) : DENY;
+    const list = (k) => (get(k) || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+    const deny = denyList(get('--deny') ? list('--deny') : null, list('--deny-also'));
     proxy({ upstream: get('--upstream'), socket: get('--socket'), logFile: get('--log'), deny })
       .then((p) => process.stdout.write(`egress filter on ${p.address}, denying ${deny.join(' ')}\n`))
       .catch((e) => { process.stderr.write(`egress: ${e.message}\n`); process.exit(1); });

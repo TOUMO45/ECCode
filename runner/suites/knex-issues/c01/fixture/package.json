@@ -1,0 +1,144 @@
+{
+  "name": "knex",
+  "version": "3.1.0",
+  "description": "A batteries-included SQL query & schema builder for PostgresSQL, MySQL, CockroachDB, MSSQL and SQLite3",
+  "main": "knex",
+  "types": "types/index.d.ts",
+  "engines": {
+    "node": ">=16"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "colorette": "2.0.19",
+    "commander": "^10.0.0",
+    "debug": "4.3.4",
+    "escalade": "^3.1.1",
+    "esm": "^3.2.25",
+    "get-package-type": "^0.1.0",
+    "getopts": "2.3.0",
+    "interpret": "^2.2.0",
+    "lodash": "^4.17.21",
+    "pg-connection-string": "2.6.2",
+    "rechoir": "^0.8.0",
+    "resolve-from": "^5.0.0",
+    "tarn": "^3.0.2",
+    "tildify": "2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "tedious": {
+      "optional": true
+    },
+    "mysql": {
+      "optional": true
+    },
+    "mysql2": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "pg-native": {
+      "optional": true
+    },
+    "sqlite3": {
+      "optional": true
+    },
+    "better-sqlite3": {
+      "optional": true
+    }
+  },
+  "bin": {
+    "knex": "./bin/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/knex/knex.git"
+  },
+  "homepage": "https://knex.github.io/documentation/",
+  "keywords": [
+    "sql",
+    "query",
+    "postgresql",
+    "postgres",
+    "mysql",
+    "cockroachdb",
+    "sqlite3",
+    "oracle",
+    "mssql",
+    "builder",
+    "querybuilder",
+    "build",
+    "db",
+    "database"
+  ],
+  "author": {
+    "name": "Tim Griesser",
+    "web": "https://github.com/tgriesser"
+  },
+  "contributors": [
+    {
+      "name": "Mikael Lepisto"
+    },
+    {
+      "name": "Igor Savin",
+      "web": "https://www.codeflashbacks.com"
+    },
+    {
+      "name": "Olivier Cavadenti"
+    },
+    {
+      "name": "Simon Liden"
+    },
+    {
+      "name": "Paul Gaurab",
+      "web": "https://lorefnon.tech"
+    },
+    {
+      "name": "Brian Lauber",
+      "web": "https://briandamaged.org"
+    }
+  ],
+  "browser": {
+    "./lib/migrations/migrate/Migrator.js": "./lib/util/noop.js",
+    "./lib/bin/cli.js": "./lib/util/noop.js",
+    "./lib/migrations/seed/Seeder.js": "./lib/util/noop.js",
+    "tedious": false,
+    "mysql": false,
+    "mysql2": false,
+    "pg": false,
+    "pg-native": false,
+    "pg-query-stream": false,
+    "oracle": false,
+    "sqlite3": false,
+    "better-sqlite3": false,
+    "oracledb": false
+  },
+  "react-native": {
+    "./lib/migrate": "./lib/util/noop.js",
+    "./lib/seed": "./lib/util/noop.js"
+  },
+  "files": [
+    "bin/*",
+    "lib/",
+    "lib/**/*.js",
+    "!lib/**/*.ts",
+    "!lib/**/*.d.ts",
+    "!lib/**/*.js.map",
+    "!lib/.gitignore",
+    "scripts/*",
+    "types/index.d.ts",
+    "types/result.d.ts",
+    "types/tables.d.ts",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "knex.js",
+    "knex.mjs",
+    "LICENSE",
+    "README.md",
+    "UPGRADING.md"
+  ],
+  "license": "MIT",
+  "tonicExampleFilename": "scripts/runkit-example.js"
+}

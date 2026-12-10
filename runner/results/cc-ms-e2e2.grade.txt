@@ -1,0 +1,1598 @@
+minisql @e93dec2: target FAIL (0/1597 tests)
+    FAIL 01-basics #1: SELECT 1
+    FAIL 01-basics #2: SELECT 1 + 2 * 3
+    FAIL 01-basics #3: SELECT (1 + 2) * 3
+    FAIL 01-basics #4: SELECT 10 - 4 - 3
+    FAIL 01-basics #5: SELECT 7 / 2, 7 / 2.0, -7 / 2, 7 % 3, -7 % 3, 7 % -3
+    FAIL 01-basics #6: SELECT 1 / 0, 1 % 0, 1.5 / 0, 0 / 5
+    FAIL 01-basics #7: SELECT 2 * 3.5, 1 + 0.5, 3 - 1.25
+    FAIL 01-basics #8: SELECT -(-5), -(3), +4, - -2
+    FAIL 01-basics #9: SELECT 'a', 'it''s', ''
+    FAIL 01-basics #10: SELECT NULL, TRUE, FALSE
+    FAIL 01-basics #11: SELECT 1e3, 2.5E-3, .5, 10.
+    FAIL 01-basics #12: SELECT * FROM customers
+    FAIL 01-basics #13: SELECT name, tier FROM customers WHERE tier = 2
+    FAIL 01-basics #14: SELECT name FROM customers WHERE tier > 1 AND city = 'Lisbon'
+    FAIL 01-basics #15: SELECT name FROM customers WHERE tier < 2 OR city = 'Oslo'
+    FAIL 01-basics #16: SELECT name FROM customers WHERE NOT tier = 1
+    FAIL 01-basics #17: SELECT id, name FROM products WHERE price >= 19.99
+    FAIL 01-basics #18: SELECT id FROM products WHERE price <> 1.5
+    FAIL 01-basics #19: SELECT id FROM products WHERE price != 1.5
+    FAIL 01-basics #20: SELECT id FROM products WHERE stock == 0
+    FAIL 01-basics #21: SELECT id, qty * 2 AS double_qty FROM orders WHERE qty * 2 > 5
+    FAIL 01-basics #22: SELECT name, price * stock FROM products
+    FAIL 01-basics #23: SELECT id FROM orders WHERE qty BETWEEN 2 AND 4
+    FAIL 01-basics #24: SELECT id FROM orders WHERE qty NOT BETWEEN 2 AND 4
+    FAIL 01-basics #25: SELECT id FROM orders WHERE day BETWEEN '2026-02-01' AND '2026-02-28'
+    FAIL 01-basics #26: SELECT id FROM customers WHERE id IN (1, 3, 5, 7)
+    FAIL 01-basics #27: SELECT id FROM customers WHERE id NOT IN (1, 3, 5)
+    FAIL 01-basics #28: SELECT customers.name FROM customers WHERE customers.id = 4
+    FAIL 01-basics #29: SELECT c.name FROM customers AS c WHERE c.id = 5
+    FAIL 01-basics #30: SELECT c.name FROM customers c WHERE c.id < 3
+    FAIL 01-basics #31: SELECT 1 FROM customers WHERE 0
+    FAIL 01-basics #32: SELECT 2 < 3, 3 < 2, 2 = 2, 2 <> 2, 'a' < 'b', 'B' < 'a'
+    FAIL 01-basics #33: SELECT 1 = 1.0, 2 > 1.5, 1 IS 1, 1 IS NOT 2
+    FAIL 02-types #1: SELECT typeof(1), typeof(1.0), typeof('1'), typeof(NULL), typeof(1e2), typeof(TRUE)
+    FAIL 02-types #2: SELECT typeof(1 + 1), typeof(1 + 1.0), typeof(4 / 2), typeof(4 / 2.0), typeof(5 % 2), type
+    FAIL 02-types #3: INSERT INTO t VALUES (1, 1, 1, 1, 1, 1)
+    FAIL 02-types #4: INSERT INTO t VALUES ('2', '2', '2', '2', '2', '2')
+    FAIL 02-types #5: INSERT INTO t VALUES ('3.0', '3.0', '3.0', '3.0', '3.0', '3.0')
+    FAIL 02-types #6: INSERT INTO t VALUES ('4.5', '4.5', 4.5, '4.5', '4.5', '4.5')
+    FAIL 02-types #7: INSERT INTO t VALUES ('abc', 'abc', 'abc', 'abc', 'abc', 'abc')
+    FAIL 02-types #8: INSERT INTO t VALUES (' 7', '8 ', ' 9 ', '1e2', '10', '11')
+    FAIL 02-types #9: INSERT INTO t VALUES (12.0, 13, 14.25, 15.0, 16.5, 17.0)
+    FAIL 02-types #10: INSERT INTO t VALUES (NULL, NULL, NULL, NULL, NULL, NULL)
+    FAIL 02-types #11: SELECT i, typeof(i), r, typeof(r), x, typeof(x), n, typeof(n), b, typeof(b), z, typeof(z) 
+    FAIL 02-types #12: INSERT INTO aff VALUES ('1', '1', '1', '1', '1', '1', '1', '1', '1', '1')
+    FAIL 02-types #13: SELECT typeof(a), typeof(b), typeof(c), typeof(d), typeof(e), typeof(f), typeof(g), typeof
+    FAIL 02-types #14: SELECT CAST('42' AS INTEGER), CAST('42abc' AS INTEGER), CAST('abc' AS INTEGER), CAST(3.9 A
+    FAIL 02-types #15: SELECT CAST('4.5' AS REAL), typeof(CAST('4.5' AS REAL)), CAST(3 AS REAL), typeof(CAST(3 AS
+    FAIL 02-types #16: SELECT CAST(12 AS TEXT), typeof(CAST(12 AS TEXT)), CAST(1.5 AS TEXT), CAST(NULL AS TEXT), 
+    FAIL 02-types #17: SELECT CAST('3.0' AS NUMERIC), typeof(CAST('3.0' AS NUMERIC)), CAST('3.5' AS NUMERIC), CAS
+    FAIL 02-types #18: SELECT CAST(' 12 ' AS INTEGER), CAST('+5' AS INTEGER), CAST('-0' AS INTEGER), CAST('1e3' A
+    FAIL 02-types #19: SELECT '3abc' + 1, 'abc' + 1, '2.5x' * 2, '' + 5, ' 4' + 1, '-3' - 1
+    FAIL 02-types #20: SELECT typeof('3abc' + 1), typeof('2.5' + 1), typeof('2' + 1), typeof('2.0' + 1)
+    FAIL 02-types #21: SELECT 1.0 || '', 0.1 || '', 2.5 || '', 100.0 || '', 1e20 || '', 1e-5 || '', 0.0001 || ''
+    FAIL 02-types #22: SELECT 1e16 || '', 1e17 || '', 12500000000000000.0 || '', -1.5 || '', 123.456 || ''
+    FAIL 02-types #23: SELECT 5 || '', -5 || 'x', 1 || 2, typeof(1 || 2)
+    FAIL 02-types #24: SELECT CAST(0.5 AS TEXT), CAST(1e-7 AS TEXT), CAST(123456789.0 AS TEXT)
+    FAIL 02-types #25: SELECT typeof(CAST(1 AS FLOAT)), typeof(CAST('1' AS VARCHAR)), typeof(CAST('1' AS BIGINT))
+    FAIL 02-types #26: SELECT x + 0, typeof(x + 0) FROM t
+    FAIL 02-types #27: SELECT 2 + 3.0, 2 * 1.5, 10 / 4, 10 / 4.0, 10.0 / 4, 9 / 3.0
+    FAIL 02-types #28: SELECT abs(-3), abs(-3.5), abs('-2'), typeof(abs('-2')), abs(NULL)
+    FAIL 03-nulls #1: SELECT NULL = NULL, NULL <> NULL, NULL IS NULL, NULL IS NOT NULL, 1 = NULL, NULL < 1
+    FAIL 03-nulls #2: SELECT NULL AND 0, NULL AND 1, NULL OR 0, NULL OR 1, NOT NULL, NULL AND NULL
+    FAIL 03-nulls #3: SELECT 1 IS NULL, NULL IS 1, NULL IS NOT 1, 1 IS 1, NULL IS NULL
+    FAIL 03-nulls #4: SELECT 1 IS DISTINCT FROM NULL, NULL IS DISTINCT FROM NULL, 1 IS NOT DISTINCT FROM 1, NULL
+    FAIL 03-nulls #5: SELECT NULL + 1, NULL * 0, NULL || 'a', -NULL, NULL / 0
+    FAIL 03-nulls #6: SELECT coalesce(NULL, NULL, 3, 4), coalesce(NULL, 'x'), ifnull(NULL, 5), ifnull(2, 5), nul
+    FAIL 03-nulls #7: SELECT iif(NULL, 'yes', 'no'), iif(1, 'yes', 'no'), iif(0, 'yes', 'no')
+    FAIL 03-nulls #8: SELECT 1 IN (1, NULL), 2 IN (1, NULL), 2 NOT IN (1, NULL), NULL IN (1, 2), NULL IN (), 1 N
+    FAIL 03-nulls #9: SELECT 3 IN (1, 2, 3), 3 NOT IN (1, 2), NULL NOT IN (1)
+    FAIL 03-nulls #10: SELECT NULL BETWEEN 1 AND 2, 1 BETWEEN NULL AND 2, 3 BETWEEN NULL AND 2, 1 BETWEEN 0 AND N
+    FAIL 03-nulls #11: SELECT NULL LIKE 'a', 'a' LIKE NULL, NULL GLOB '*'
+    FAIL 03-nulls #12: SELECT name FROM customers WHERE tier IS NULL
+    FAIL 03-nulls #13: SELECT name FROM customers WHERE tier IS NOT NULL ORDER BY name
+    FAIL 03-nulls #14: SELECT name FROM customers WHERE city ISNULL
+    FAIL 03-nulls #15: SELECT name FROM customers WHERE city NOTNULL ORDER BY id
+    FAIL 03-nulls #16: SELECT name FROM customers WHERE city NOT NULL ORDER BY id
+    FAIL 03-nulls #17: SELECT name FROM customers WHERE tier = NULL
+    FAIL 03-nulls #18: SELECT name FROM customers WHERE tier <> 2 ORDER BY id
+    FAIL 03-nulls #19: SELECT name FROM customers WHERE NOT (tier = 2) ORDER BY id
+    FAIL 03-nulls #20: SELECT name FROM customers WHERE tier != 2 OR tier IS NULL ORDER BY id
+    FAIL 03-nulls #21: SELECT id FROM orders WHERE discount > 0 ORDER BY id
+    FAIL 03-nulls #22: SELECT id FROM orders WHERE NOT discount > 0 ORDER BY id
+    FAIL 03-nulls #23: SELECT id, coalesce(discount, 0) FROM orders ORDER BY id
+    FAIL 03-nulls #24: SELECT id, price * stock FROM products ORDER BY id
+    FAIL 03-nulls #25: SELECT id FROM products WHERE stock IN (0, NULL, 5) ORDER BY id
+    FAIL 03-nulls #26: SELECT id FROM products WHERE stock NOT IN (0, NULL, 5) ORDER BY id
+    FAIL 03-nulls #27: SELECT id FROM products WHERE stock NOT IN (0, 5) ORDER BY id
+    FAIL 03-nulls #28: SELECT CASE NULL WHEN NULL THEN 'match' ELSE 'no match' END
+    FAIL 03-nulls #29: SELECT CASE WHEN NULL THEN 'a' WHEN 1 THEN 'b' END, CASE WHEN 0 THEN 'a' END
+    FAIL 03-nulls #30: SELECT max(1, NULL, 3), min(1, NULL), max(2, 3), min('b', 'a', 'c')
+    FAIL 03-nulls #31: SELECT id, max(stock, 10), min(price, 10) FROM products ORDER BY id
+    FAIL 04-text #1: SELECT length('hello'), length(''), length(NULL), length(12345), length(1.5), length('héll
+    FAIL 04-text #2: SELECT upper('abc'), lower('ABC'), upper('mIxEd 123'), lower(NULL), upper('é')
+    FAIL 04-text #3: SELECT substr('hello', 2), substr('hello', 2, 3), substr('hello', 0, 2), substr('hello', -
+    FAIL 04-text #4: SELECT substr('hello', 1, 0), substr('hello', 2, -1), substr('hello', 0), substr('hello', 
+    FAIL 04-text #5: SELECT trim(' a b '), ltrim(' a '), rtrim(' a '), trim('xxaxx', 'x'), ltrim('abcab', 'ab')
+    FAIL 04-text #6: SELECT replace('banana', 'a', 'o'), replace('banana', 'an', ''), replace('abc', '', 'x'), 
+    FAIL 04-text #7: SELECT instr('banana', 'na'), instr('banana', 'x'), instr('banana', ''), instr(NULL, 'a'),
+    FAIL 04-text #8: SELECT 'a' || 'b' || 'c', 'n' || 1, 1 || 2 || 3, 'x' || NULL || 'y'
+    FAIL 04-text #9: SELECT 'abc' LIKE 'abc', 'abc' LIKE 'ABC', 'abc' LIKE 'a%', 'abc' LIKE '%c', 'abc' LIKE '_
+    FAIL 04-text #10: SELECT 'a%c' LIKE 'a\%c' ESCAPE '\', 'abc' LIKE 'a\%c' ESCAPE '\', 'a_c' LIKE 'a!_c' ESCAP
+    FAIL 04-text #11: SELECT 'ÉCOLE' LIKE 'école', 'Straße' LIKE 'STRASSE', '' LIKE '', '' LIKE '%', 'x' LIKE ''
+    FAIL 04-text #12: SELECT 'abc' GLOB 'a*', 'abc' GLOB 'A*', 'abc' GLOB '?b?', 'abc' GLOB '[a-c]*', 'abc' GLOB
+    FAIL 04-text #13: SELECT 10 LIKE '1%', 1.5 LIKE '1._', 15 GLOB '1?'
+    FAIL 04-text #14: SELECT name FROM customers WHERE name LIKE '%e%' ORDER BY id
+    FAIL 04-text #15: SELECT name FROM customers WHERE name LIKE 'e%' ORDER BY id
+    FAIL 04-text #16: SELECT name FROM customers WHERE name GLOB 'e*' ORDER BY id
+    FAIL 04-text #17: SELECT name FROM customers WHERE city LIKE 'OSLO' ORDER BY id
+    FAIL 04-text #18: SELECT name FROM customers WHERE name NOT LIKE '%n%' ORDER BY id
+    FAIL 04-text #19: SELECT name, upper(substr(name, 1, 1)) || lower(substr(name, 2)) FROM customers ORDER BY i
+    FAIL 04-text #20: SELECT name || ' (' || coalesce(city, '?') || ')' FROM customers ORDER BY id
+    FAIL 04-text #21: SELECT round(2.5), round(-2.5), round(3.14159, 2), round(15.4), round(NULL), typeof(round(
+    FAIL 04-text #22: SELECT round(2.25, 1), round(0.5), round(1.5), round(-0.4), round(7, 0), round('2.7')
+    FAIL 04-text #23: SELECT sign(-5), sign(0), sign(3.2), sign(NULL), sign('x')
+    FAIL 04-text #24: SELECT typeof(sign(-5)), typeof(sign(-5.0)), typeof(length('a')), typeof(instr('a','a'))
+    FAIL 04-text #25: SELECT 'a' = 'A', 'a' = 'A' COLLATE NOCASE, 'abc' < 'ABD' COLLATE NOCASE, 'b' > 'A'
+    FAIL 04-text #26: SELECT 'Z' < 'a', 'apple' < 'apples', '10' < '9', 10 < 9
+    FAIL 05-compare #1: SELECT 1 < '1', 1 = '1', '1' = 1, 2 < 'a', 'a' > 99999, 1.5 < '1.5'
+    FAIL 05-compare #2: SELECT i FROM v WHERE t = 1 ORDER BY i
+    FAIL 05-compare #3: SELECT i FROM v WHERE t = '1' ORDER BY i
+    FAIL 05-compare #4: SELECT i FROM v WHERE n = '10' ORDER BY i
+    FAIL 05-compare #5: SELECT i FROM v WHERE n = 10 ORDER BY i
+    FAIL 05-compare #6: SELECT i FROM v WHERE x = 10 ORDER BY i
+    FAIL 05-compare #7: SELECT i FROM v WHERE x = '10' ORDER BY i
+    FAIL 05-compare #8: SELECT i FROM v WHERE r = '10' ORDER BY i
+    FAIL 05-compare #9: SELECT i FROM v WHERE r > '2' ORDER BY i
+    FAIL 05-compare #10: SELECT i FROM v WHERE t > 5 ORDER BY i
+    FAIL 05-compare #11: SELECT i FROM v WHERE t < '5' ORDER BY i
+    FAIL 05-compare #12: SELECT i FROM v WHERE x > 2 ORDER BY i
+    FAIL 05-compare #13: SELECT i FROM v WHERE x < 'a' ORDER BY i
+    FAIL 05-compare #14: SELECT i FROM v WHERE t = x ORDER BY i
+    FAIL 05-compare #15: SELECT i FROM v WHERE n = t ORDER BY i
+    FAIL 05-compare #16: SELECT i FROM v WHERE i = t ORDER BY i
+    FAIL 05-compare #17: SELECT i FROM v WHERE CAST(t AS INTEGER) = i ORDER BY i
+    FAIL 05-compare #18: SELECT i FROM v WHERE t IN (1, 2, 10) ORDER BY i
+    FAIL 05-compare #19: SELECT i FROM v WHERE t IN ('1', '2') ORDER BY i
+    FAIL 05-compare #20: SELECT i FROM v WHERE n IN ('10', '2') ORDER BY i
+    FAIL 05-compare #21: SELECT i FROM v WHERE x BETWEEN 1 AND 3 ORDER BY i
+    FAIL 05-compare #22: SELECT i FROM v WHERE t BETWEEN 1 AND 3 ORDER BY i
+    FAIL 05-compare #23: SELECT i FROM v WHERE t BETWEEN '1' AND '3' ORDER BY i
+    FAIL 05-compare #24: SELECT x, typeof(x) FROM v ORDER BY x
+    FAIL 05-compare #25: SELECT t FROM v ORDER BY t
+    FAIL 05-compare #26: SELECT n, typeof(n) FROM v ORDER BY n DESC
+    FAIL 05-compare #27: SELECT max(i, t), min(n, x) FROM v ORDER BY i
+    FAIL 05-compare #28: SELECT 1 = 1.0, 1 = '1.0', '1' = '1.0', 2 = 2.0000000001, 0 = -0.0
+    FAIL 05-compare #29: SELECT 'abc' = 'abc ', 'abc' < 'abd', 'abc' > 'ab', '' < 'a', '' = 0, 0 < ''
+    FAIL 06-order #1: SELECT name FROM customers ORDER BY name
+    FAIL 06-order #2: SELECT name FROM customers ORDER BY name DESC
+    FAIL 06-order #3: SELECT name FROM customers ORDER BY name COLLATE NOCASE
+    FAIL 06-order #4: SELECT name FROM customers ORDER BY lower(name) DESC
+    FAIL 06-order #5: SELECT name, tier FROM customers ORDER BY tier, name
+    FAIL 06-order #6: SELECT name, tier FROM customers ORDER BY tier DESC, name
+    FAIL 06-order #7: SELECT name, tier FROM customers ORDER BY tier NULLS LAST, name
+    FAIL 06-order #8: SELECT name, tier FROM customers ORDER BY tier DESC NULLS FIRST, name
+    FAIL 06-order #9: SELECT name, city FROM customers ORDER BY city, id
+    FAIL 06-order #10: SELECT name, city FROM customers ORDER BY city DESC, id
+    FAIL 06-order #11: SELECT name, city FROM customers ORDER BY city COLLATE NOCASE, id
+    FAIL 06-order #12: SELECT name AS n FROM customers ORDER BY n
+    FAIL 06-order #13: SELECT name, tier FROM customers ORDER BY 2, 1
+    FAIL 06-order #14: SELECT name, tier * 10 AS t10 FROM customers ORDER BY t10 DESC, name
+    FAIL 06-order #15: SELECT id, price FROM products ORDER BY price
+    FAIL 06-order #16: SELECT id, price FROM products ORDER BY price DESC
+    FAIL 06-order #17: SELECT id, price, stock FROM products ORDER BY price * coalesce(stock, 0), id
+    FAIL 06-order #18: SELECT id, qty FROM orders ORDER BY qty DESC, id LIMIT 3
+    FAIL 06-order #19: SELECT id, qty FROM orders ORDER BY qty DESC, id LIMIT 3 OFFSET 2
+    FAIL 06-order #20: SELECT id FROM orders ORDER BY id LIMIT 2, 3
+    FAIL 06-order #21: SELECT id FROM orders ORDER BY id LIMIT 0
+    FAIL 06-order #22: SELECT id FROM orders ORDER BY id LIMIT -1 OFFSET 8
+    FAIL 06-order #23: SELECT id FROM orders ORDER BY id LIMIT 100 OFFSET 20
+    FAIL 06-order #24: SELECT id FROM orders ORDER BY id DESC LIMIT 1 + 1
+    FAIL 06-order #25: SELECT id, day FROM orders ORDER BY day DESC, id DESC
+    FAIL 06-order #26: SELECT DISTINCT city FROM customers ORDER BY city
+    FAIL 06-order #27: SELECT DISTINCT tier FROM customers ORDER BY tier DESC
+    FAIL 06-order #28: SELECT DISTINCT category, stock > 5 FROM products ORDER BY 1, 2
+    FAIL 06-order #29: SELECT ALL tier FROM customers ORDER BY tier
+    FAIL 06-order #30: SELECT id FROM products ORDER BY CASE WHEN category IS NULL THEN 0 ELSE 1 END, category, i
+    FAIL 06-order #31: SELECT id, name FROM products WHERE stock > 0 ORDER BY stock DESC LIMIT 2
+    FAIL 07-aggregates #1: SELECT count(*) FROM customers
+    FAIL 07-aggregates #2: SELECT count(tier), count(city), count(*) FROM customers
+    FAIL 07-aggregates #3: SELECT count(DISTINCT tier), count(DISTINCT city), count(DISTINCT lower(city)) FROM custom
+    FAIL 07-aggregates #4: SELECT sum(qty), total(qty), avg(qty), min(qty), max(qty) FROM orders
+    FAIL 07-aggregates #5: SELECT typeof(sum(qty)), typeof(total(qty)), typeof(avg(qty)), typeof(sum(discount)) FROM 
+    FAIL 07-aggregates #6: SELECT sum(price), avg(price), min(price), max(price) FROM products
+    FAIL 07-aggregates #7: SELECT sum(discount), avg(discount), count(discount) FROM orders
+    FAIL 07-aggregates #8: SELECT count(*), count(a), sum(a), total(a), avg(a), min(a), max(a), group_concat(b) FROM 
+    FAIL 07-aggregates #9: SELECT typeof(total(a)), typeof(sum(a)) FROM empty_t
+    FAIL 07-aggregates #10: SELECT min(name), max(name) FROM customers
+    FAIL 07-aggregates #11: SELECT min(city), max(city) FROM customers
+    FAIL 07-aggregates #12: SELECT max(day), min(day) FROM orders
+    FAIL 07-aggregates #13: SELECT sum(DISTINCT qty), count(DISTINCT qty), avg(DISTINCT qty) FROM orders
+    FAIL 07-aggregates #14: SELECT group_concat(name, ', ' ORDER BY name) FROM customers
+    FAIL 07-aggregates #15: SELECT group_concat(name ORDER BY id DESC) FROM customers
+    FAIL 07-aggregates #16: SELECT group_concat(DISTINCT city ORDER BY city) FROM customers
+    FAIL 07-aggregates #17: SELECT string_agg(name, '|' ORDER BY tier, name) FROM customers
+    FAIL 07-aggregates #18: SELECT group_concat(tier, '-' ORDER BY id) FROM customers
+    FAIL 07-aggregates #19: SELECT count(*) FILTER (WHERE tier = 2), sum(tier) FILTER (WHERE city = 'Lisbon') FROM cus
+    FAIL 07-aggregates #20: SELECT count(*) FROM orders WHERE qty > 100
+    FAIL 07-aggregates #21: SELECT max(qty) FROM orders WHERE qty > 100
+    FAIL 07-aggregates #22: SELECT sum(qty * 2), max(qty) - min(qty), avg(qty) * count(*) FROM orders
+    FAIL 07-aggregates #23: SELECT sum(price * stock) FROM products
+    FAIL 07-aggregates #24: SELECT count(*) + 1, 'x' || count(*) FROM products
+    FAIL 07-aggregates #25: SELECT max(price), min(stock) FROM products WHERE category = 'office'
+    FAIL 07-aggregates #26: SELECT avg(tier), total(tier), sum(tier) / count(tier) FROM customers
+    FAIL 07-aggregates #27: SELECT count(1), count(NULL), count('') FROM customers
+    FAIL 07-aggregates #28: SELECT max(length(name)), min(length(name)) FROM customers
+    FAIL 07-aggregates #29: SELECT sum(CASE WHEN discount IS NULL THEN 1 ELSE 0 END) FROM orders
+    FAIL 07-aggregates #30: SELECT max(qty, 3) FROM orders ORDER BY id
+    FAIL 08-groupby #1: SELECT tier, count(*) FROM customers GROUP BY tier ORDER BY tier
+    FAIL 08-groupby #2: SELECT city, count(*) FROM customers GROUP BY city ORDER BY city
+    FAIL 08-groupby #3: SELECT lower(city), count(*) FROM customers GROUP BY lower(city) ORDER BY 1
+    FAIL 08-groupby #4: SELECT customer_id, sum(qty), count(*) FROM orders GROUP BY customer_id ORDER BY customer_
+    FAIL 08-groupby #5: SELECT customer_id, sum(qty) AS total_qty FROM orders GROUP BY customer_id HAVING sum(qty)
+    FAIL 08-groupby #6: SELECT customer_id, count(*) AS n FROM orders GROUP BY customer_id HAVING n >= 2 ORDER BY 
+    FAIL 08-groupby #7: SELECT product_id, max(qty), min(day) FROM orders GROUP BY 1 ORDER BY 1
+    FAIL 08-groupby #8: SELECT substr(day, 1, 7) AS month, count(*), sum(qty) FROM orders GROUP BY month ORDER BY 
+    FAIL 08-groupby #9: SELECT substr(day, 1, 7), customer_id, count(*) FROM orders GROUP BY 1, 2 ORDER BY 1, 2
+    FAIL 08-groupby #10: SELECT category, avg(price), count(price), count(*) FROM products GROUP BY category ORDER 
+    FAIL 08-groupby #11: SELECT category, group_concat(name, '/' ORDER BY name) FROM products GROUP BY category ORD
+    FAIL 08-groupby #12: SELECT stock > 5, count(*) FROM products GROUP BY stock > 5 ORDER BY 1
+    FAIL 08-groupby #13: SELECT tier, count(*) FROM customers WHERE city IS NOT NULL GROUP BY tier HAVING count(*) 
+    FAIL 08-groupby #14: SELECT tier FROM customers GROUP BY tier HAVING max(id) > 4 ORDER BY tier
+    FAIL 08-groupby #15: SELECT count(*) FROM customers HAVING count(*) > 100
+    FAIL 08-groupby #16: SELECT count(*) FROM customers HAVING count(*) > 1
+    FAIL 08-groupby #17: SELECT customer_id, sum(qty) FROM orders WHERE product_id = 1 GROUP BY customer_id ORDER B
+    FAIL 08-groupby #18: SELECT customer_id % 2 AS parity, sum(qty) FROM orders WHERE customer_id IS NOT NULL GROUP
+    FAIL 08-groupby #19: SELECT discount IS NULL, count(*), avg(qty) FROM orders GROUP BY discount IS NULL ORDER BY
+    FAIL 08-groupby #20: SELECT tier, sum(id) FILTER (WHERE city LIKE 'L%'), count(*) FROM customers GROUP BY tier 
+    FAIL 08-groupby #21: SELECT DISTINCT count(*) FROM orders GROUP BY customer_id ORDER BY 1
+    FAIL 08-groupby #22: SELECT customer_id, count(DISTINCT product_id) FROM orders GROUP BY customer_id ORDER BY c
+    FAIL 08-groupby #23: SELECT tier, count(*) * 100 / (SELECT count(*) FROM customers) FROM customers GROUP BY tie
+    FAIL 08-groupby #24: SELECT category, max(price) - min(price) FROM products GROUP BY category HAVING count(*) >
+    FAIL 08-groupby #25: SELECT tier, count(*) FROM customers GROUP BY tier ORDER BY count(*) DESC, tier LIMIT 2
+    FAIL 09-joins #1: SELECT o.id, c.name FROM orders o JOIN customers c ON o.customer_id = c.id ORDER BY o.id
+    FAIL 09-joins #2: SELECT o.id, c.name, p.name FROM orders o JOIN customers c ON c.id = o.customer_id JOIN pr
+    FAIL 09-joins #3: SELECT o.id, c.name FROM orders o, customers c WHERE o.customer_id = c.id AND c.city = 'Li
+    FAIL 09-joins #4: SELECT o.id, c.name FROM orders AS o INNER JOIN customers AS c ON o.customer_id = c.id AND
+    FAIL 09-joins #5: SELECT count(*) FROM customers CROSS JOIN products
+    FAIL 09-joins #6: SELECT count(*) FROM customers, products, orders
+    FAIL 09-joins #7: SELECT c.name, p.name FROM customers c CROSS JOIN products p WHERE c.id = 1 AND p.id <= 2 
+    FAIL 09-joins #8: SELECT c.name, sum(o.qty) FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY 
+    FAIL 09-joins #9: SELECT c.name, sum(o.qty * p.price) FROM customers c JOIN orders o ON o.customer_id = c.id
+    FAIL 09-joins #10: SELECT a.name, b.name FROM customers a JOIN customers b ON a.city = b.city AND a.id < b.id
+    FAIL 09-joins #11: SELECT a.name, b.name FROM customers a JOIN customers b ON lower(a.city) = lower(b.city) A
+    FAIL 09-joins #12: SELECT o.id FROM orders o JOIN products p ON o.product_id = p.id WHERE p.category = 'offic
+    FAIL 09-joins #13: SELECT p.name, count(o.id) FROM products p JOIN orders o ON o.product_id = p.id GROUP BY p
+    FAIL 09-joins #14: SELECT * FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.id < 3 ORDER BY o.
+    FAIL 09-joins #15: SELECT c.*, o.qty FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.id IN (4,
+    FAIL 09-joins #16: SELECT o.* FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.name = 'Ana' ORD
+    FAIL 09-joins #17: SELECT o.id, c.name FROM orders o JOIN customers c ON o.customer_id = c.id WHERE c.tier IS
+    FAIL 09-joins #18: SELECT DISTINCT c.city FROM customers c JOIN orders o ON o.customer_id = c.id ORDER BY 1
+    FAIL 09-joins #19: SELECT c.name, o.day FROM customers c JOIN orders o ON o.customer_id = c.id ORDER BY o.day
+    FAIL 09-joins #20: SELECT x.id, y.id FROM products x JOIN products y ON x.price < y.price WHERE x.id = 1 ORDE
+    FAIL 09-joins #21: SELECT c.id, o.id FROM customers c JOIN orders o ON 1 WHERE c.id = 2 AND o.id <= 2 ORDER B
+    FAIL 09-joins #22: SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id JOIN products p ON p.
+    FAIL 10-using #1: SELECT * FROM a JOIN b USING (k) ORDER BY k
+    FAIL 10-using #2: SELECT * FROM a JOIN b USING (k, shared) ORDER BY k
+    FAIL 10-using #3: SELECT * FROM a NATURAL JOIN b ORDER BY k
+    FAIL 10-using #4: SELECT k, x, y FROM a JOIN b USING (k) ORDER BY k
+    FAIL 10-using #5: SELECT a.k, b.k FROM a JOIN b USING (k) ORDER BY 1
+    FAIL 10-using #6: SELECT * FROM a LEFT JOIN b USING (k) ORDER BY x
+    FAIL 10-using #7: SELECT k, x, y FROM a LEFT JOIN b USING (k) ORDER BY x
+    FAIL 10-using #8: SELECT * FROM a NATURAL LEFT JOIN b ORDER BY x
+    FAIL 10-using #9: SELECT x, y FROM a JOIN b ON a.k = b.k ORDER BY x
+    FAIL 10-using #10: SELECT x, y FROM a JOIN b ON a.k IS b.k ORDER BY x
+    FAIL 10-using #11: SELECT x, y FROM a JOIN b ON a.shared = b.shared ORDER BY x
+    FAIL 10-using #12: SELECT x, y FROM a, b WHERE a.k = b.k OR a.shared = b.shared ORDER BY x, y
+    FAIL 10-using #13: SELECT count(*) FROM a JOIN b ON a.k < b.k
+    FAIL 10-using #14: SELECT x, y FROM a JOIN b ON a.k + 1 = b.k ORDER BY x
+    FAIL 11-outer-joins #1: SELECT c.name, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id ORDER BY c
+    FAIL 11-outer-joins #2: SELECT c.name, count(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GRO
+    FAIL 11-outer-joins #3: SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NU
+    FAIL 11-outer-joins #4: SELECT p.name, o.id FROM products p LEFT OUTER JOIN orders o ON o.product_id = p.id AND o.
+    FAIL 11-outer-joins #5: SELECT p.name, o.id FROM products p LEFT JOIN orders o ON o.product_id = p.id WHERE o.qty 
+    FAIL 11-outer-joins #6: SELECT o.id, c.name FROM orders o LEFT JOIN customers c ON c.id = o.customer_id ORDER BY o
+    FAIL 11-outer-joins #7: SELECT o.id, p.name FROM orders o LEFT JOIN products p ON p.id = o.product_id ORDER BY o.i
+    FAIL 11-outer-joins #8: SELECT o.id, c.name, p.name FROM orders o LEFT JOIN customers c ON c.id = o.customer_id LE
+    FAIL 11-outer-joins #9: SELECT c.name, o.id FROM orders o RIGHT JOIN customers c ON o.customer_id = c.id ORDER BY 
+    FAIL 11-outer-joins #10: SELECT c.name, o.id FROM orders o RIGHT OUTER JOIN customers c ON o.customer_id = c.id WHE
+    FAIL 11-outer-joins #11: SELECT c.id, o.id FROM customers c FULL JOIN orders o ON o.customer_id = c.id ORDER BY c.i
+    FAIL 11-outer-joins #12: SELECT c.id, o.id FROM customers c FULL OUTER JOIN orders o ON o.customer_id = c.id WHERE 
+    FAIL 11-outer-joins #13: SELECT p.id, o.id FROM products p FULL JOIN orders o ON o.product_id = p.id WHERE p.id IS 
+    FAIL 11-outer-joins #14: SELECT coalesce(c.name, '(none)'), count(*) FROM orders o LEFT JOIN customers c ON c.id = 
+    FAIL 11-outer-joins #15: SELECT c.name, coalesce(sum(o.qty), 0) FROM customers c LEFT JOIN orders o ON o.customer_i
+    FAIL 11-outer-joins #16: SELECT c.name, max(o.day) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROU
+    FAIL 11-outer-joins #17: SELECT c.name, p.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id LEFT JOI
+    FAIL 11-outer-joins #18: SELECT c.name, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.day 
+    FAIL 11-outer-joins #19: SELECT count(*) FROM customers c LEFT JOIN orders o ON 0
+    FAIL 11-outer-joins #20: SELECT c.id, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND c.tier =
+    FAIL 12-subqueries #1: SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders) ORDER BY id
+    FAIL 12-subqueries #2: SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders) ORDER BY id
+    FAIL 12-subqueries #3: SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_
+    FAIL 12-subqueries #4: SELECT name FROM products WHERE id NOT IN (SELECT product_id FROM orders) ORDER BY id
+    FAIL 12-subqueries #5: SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.
+    FAIL 12-subqueries #6: SELECT name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id 
+    FAIL 12-subqueries #7: SELECT name, (SELECT count(*) FROM orders o WHERE o.customer_id = c.id) AS n FROM customer
+    FAIL 12-subqueries #8: SELECT name, (SELECT max(day) FROM orders o WHERE o.customer_id = c.id) FROM customers c O
+    FAIL 12-subqueries #9: SELECT name, (SELECT sum(qty) FROM orders o WHERE o.customer_id = c.id) FROM customers c O
+    FAIL 12-subqueries #10: SELECT (SELECT name FROM customers WHERE id = 3)
+    FAIL 12-subqueries #11: SELECT (SELECT name FROM customers WHERE id = 99)
+    FAIL 12-subqueries #12: SELECT (SELECT id FROM customers ORDER BY id DESC)
+    FAIL 12-subqueries #13: SELECT name FROM products WHERE price > (SELECT avg(price) FROM products) ORDER BY id
+    FAIL 12-subqueries #14: SELECT name FROM products p WHERE price > (SELECT avg(price) FROM products q WHERE q.categ
+    FAIL 12-subqueries #15: SELECT id, qty FROM orders WHERE qty = (SELECT max(qty) FROM orders)
+    FAIL 12-subqueries #16: SELECT * FROM (SELECT customer_id, sum(qty) AS s FROM orders GROUP BY customer_id) WHERE s
+    FAIL 12-subqueries #17: SELECT t.c, t.n FROM (SELECT city AS c, count(*) AS n FROM customers GROUP BY city) AS t O
+    FAIL 12-subqueries #18: SELECT count(*) FROM (SELECT DISTINCT city FROM customers)
+    FAIL 12-subqueries #19: SELECT avg(s) FROM (SELECT sum(qty) AS s FROM orders GROUP BY customer_id)
+    FAIL 12-subqueries #20: SELECT x.name, y.total FROM customers x JOIN (SELECT customer_id, sum(qty) AS total FROM o
+    FAIL 12-subqueries #21: SELECT name FROM customers WHERE tier = (SELECT tier FROM customers WHERE name = 'Ana') OR
+    FAIL 12-subqueries #22: SELECT name FROM customers WHERE tier IN (SELECT tier FROM customers WHERE city = 'Lisbon'
+    FAIL 12-subqueries #23: SELECT 3 IN (SELECT id FROM customers), 30 IN (SELECT id FROM customers), NULL IN (SELECT 
+    FAIL 12-subqueries #24: SELECT 30 IN (SELECT tier FROM customers), 30 NOT IN (SELECT tier FROM customers), 2 NOT I
+    FAIL 12-subqueries #25: SELECT EXISTS (SELECT 1 FROM orders WHERE qty > 9), EXISTS (SELECT 1 FROM orders WHERE qty
+    FAIL 12-subqueries #26: SELECT name FROM customers WHERE id IN (1, 3, NULL) ORDER BY id
+    FAIL 12-subqueries #27: SELECT name FROM customers WHERE id NOT IN (1, 3, NULL) ORDER BY id
+    FAIL 12-subqueries #28: SELECT name, (SELECT p.name FROM orders o JOIN products p ON p.id = o.product_id WHERE o.c
+    FAIL 12-subqueries #29: SELECT o.id FROM orders o WHERE o.qty > (SELECT avg(qty) FROM orders i WHERE i.customer_id
+    FAIL 12-subqueries #30: SELECT DISTINCT customer_id FROM orders WHERE product_id IN (SELECT id FROM products WHERE
+    FAIL 12-subqueries #31: SELECT name FROM customers ORDER BY (SELECT count(*) FROM orders o WHERE o.customer_id = c
+    FAIL 12-subqueries #32: SELECT city, (SELECT count(*) FROM customers c2 WHERE c2.city = c1.city) FROM customers c1
+    FAIL 13-compound #1: SELECT city FROM customers UNION SELECT category FROM products ORDER BY 1
+    FAIL 13-compound #2: SELECT city FROM customers UNION ALL SELECT category FROM products ORDER BY 1
+    FAIL 13-compound #3: SELECT tier FROM customers INTERSECT SELECT qty FROM orders ORDER BY 1
+    FAIL 13-compound #4: SELECT qty FROM orders EXCEPT SELECT tier FROM customers ORDER BY 1
+    FAIL 13-compound #5: SELECT id FROM customers EXCEPT SELECT customer_id FROM orders ORDER BY 1
+    FAIL 13-compound #6: SELECT 1, 'a' UNION SELECT 2, 'b' UNION SELECT 1, 'a' ORDER BY 1
+    FAIL 13-compound #7: SELECT 1 UNION ALL SELECT 1 UNION ALL SELECT 2 ORDER BY 1
+    FAIL 13-compound #8: SELECT 1 UNION ALL SELECT 2 UNION SELECT 2 ORDER BY 1
+    FAIL 13-compound #9: SELECT 1 UNION SELECT 2 UNION ALL SELECT 2 ORDER BY 1
+    FAIL 13-compound #10: SELECT NULL UNION SELECT NULL
+    FAIL 13-compound #11: SELECT 1 UNION SELECT '1' ORDER BY 1
+    FAIL 13-compound #12: SELECT 1 UNION SELECT 1.0
+    FAIL 13-compound #13: SELECT name AS n FROM customers WHERE tier = 1 UNION SELECT name FROM products WHERE price
+    FAIL 13-compound #14: SELECT name FROM customers UNION SELECT name FROM products ORDER BY name DESC LIMIT 4
+    FAIL 13-compound #15: SELECT name FROM customers UNION SELECT name FROM products ORDER BY 1 LIMIT 3 OFFSET 2
+    FAIL 13-compound #16: SELECT id, name FROM customers WHERE id < 3 UNION ALL SELECT id, name FROM products WHERE 
+    FAIL 13-compound #17: SELECT count(*) FROM (SELECT city FROM customers UNION SELECT category FROM products)
+    FAIL 13-compound #18: SELECT city FROM customers INTERSECT SELECT 'Lisbon'
+    FAIL 13-compound #19: SELECT lower(city) FROM customers EXCEPT SELECT 'oslo' ORDER BY 1
+    FAIL 13-compound #20: SELECT 1, 2 UNION SELECT 3
+    FAIL 13-compound #21: SELECT a FROM (SELECT 1 AS a UNION SELECT 2 UNION SELECT 3) WHERE a > 1 ORDER BY a
+    FAIL 13-compound #22: VALUES (1, 'x'), (2, 'y') UNION SELECT 3, 'z' ORDER BY 1
+    FAIL 13-compound #23: SELECT tier FROM customers UNION SELECT tier FROM customers ORDER BY tier DESC
+    FAIL 13-compound #24: SELECT 2 EXCEPT SELECT 2
+    FAIL 13-compound #25: SELECT x FROM (SELECT 3 AS x UNION ALL SELECT 1 UNION ALL SELECT 2) ORDER BY x
+    FAIL 13-compound #26: SELECT 'a' UNION SELECT 'A' ORDER BY 1
+    FAIL 13-compound #27: SELECT 'a' UNION SELECT 'A' ORDER BY 1 COLLATE NOCASE, 1
+    FAIL 14-cte #1: WITH t AS (SELECT customer_id, sum(qty) AS s FROM orders GROUP BY customer_id) SELECT * FR
+    FAIL 14-cte #2: WITH t(a, b) AS (SELECT id, name FROM customers) SELECT b FROM t WHERE a % 2 = 0 ORDER BY 
+    FAIL 14-cte #3: WITH a AS (SELECT 1 AS x), b AS (SELECT x + 1 AS y FROM a) SELECT x, y FROM a, b
+    FAIL 14-cte #4: WITH big AS (SELECT * FROM orders WHERE qty >= 3) SELECT c.name, big.qty FROM big JOIN cus
+    FAIL 14-cte #5: WITH t AS (SELECT city FROM customers) SELECT count(*), count(city) FROM t
+    FAIL 14-cte #6: WITH t AS (SELECT id FROM customers) SELECT a.id, b.id FROM t a JOIN t b ON b.id = a.id + 
+    FAIL 14-cte #7: WITH t AS (SELECT 5 AS v) SELECT (SELECT v FROM t) * 2
+    FAIL 14-cte #8: WITH totals AS (SELECT product_id, sum(qty) AS q FROM orders GROUP BY product_id), ranked 
+    FAIL 14-cte #9: WITH t AS (SELECT 1 AS n UNION ALL SELECT 2) SELECT sum(n) FROM t
+    FAIL 14-cte #10: WITH t AS (VALUES (1), (2), (3)) SELECT * FROM t ORDER BY 1 DESC
+    FAIL 14-cte #11: WITH t AS (SELECT name FROM customers WHERE city IS NULL) SELECT * FROM customers WHERE na
+    FAIL 14-cte #12: WITH customers AS (SELECT 'shadow' AS name) SELECT name FROM customers
+    FAIL 14-cte #13: SELECT * FROM (WITH t AS (SELECT 7 AS q) SELECT q FROM t)
+    FAIL 15-recursive #1: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 10) SELECT x FROM
+    FAIL 15-recursive #2: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100) SELECT sum(x
+    FAIL 15-recursive #3: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5) SELECT x FROM n
+    FAIL 15-recursive #4: WITH RECURSIVE fib(i, a, b) AS (SELECT 1, 0, 1 UNION ALL SELECT i + 1, b, a + b FROM fib W
+    FAIL 15-recursive #5: WITH RECURSIVE f(n, v) AS (SELECT 1, 1 UNION ALL SELECT n + 1, v * (n + 1) FROM f WHERE n 
+    FAIL 15-recursive #6: WITH RECURSIVE sub(id, name, depth) AS (SELECT id, name, 0 FROM emp WHERE id = 2 UNION ALL
+    FAIL 15-recursive #7: WITH RECURSIVE up(id, name, boss) AS (SELECT id, name, boss FROM emp WHERE name = 'dot' UN
+    FAIL 15-recursive #8: WITH RECURSIVE path(id, p) AS (SELECT id, name FROM emp WHERE boss IS NULL UNION ALL SELEC
+    FAIL 15-recursive #9: WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n
+    FAIL 15-recursive #10: WITH RECURSIVE r(n) AS (SELECT 4 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n
+    FAIL 15-recursive #11: WITH RECURSIVE r(n, d) AS (SELECT 1, 0 UNION ALL SELECT b, d + 1 FROM edge JOIN r ON edge.
+    FAIL 15-recursive #12: WITH RECURSIVE s(x) AS (SELECT 'a' UNION ALL SELECT x || 'b' FROM s WHERE length(x) < 6) S
+    FAIL 15-recursive #13: WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x * 2 FROM c WHERE x < 1000) SELECT x FR
+    FAIL 15-recursive #14: WITH RECURSIVE digits(d) AS (SELECT 0 UNION ALL SELECT d + 1 FROM digits WHERE d < 9) SELE
+    FAIL 15-recursive #15: WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 2 FROM t WHERE n < 9) SELECT n FRO
+    FAIL 15-recursive #16: WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 3) SELECT a.x
+    FAIL 16-window #1: SELECT id, row_number() OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #2: SELECT id, row_number() OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #3: SELECT id, rank() OVER (ORDER BY v) FROM s ORDER BY id
+    FAIL 16-window #4: SELECT id, dense_rank() OVER (ORDER BY v DESC) FROM s ORDER BY id
+    FAIL 16-window #5: SELECT id, rank() OVER (PARTITION BY grp ORDER BY v), dense_rank() OVER (PARTITION BY grp 
+    FAIL 16-window #6: SELECT id, ntile(3) OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #7: SELECT id, ntile(4) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #8: SELECT id, lag(v) OVER (ORDER BY id), lead(v) OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #9: SELECT id, lag(v, 2, -1) OVER (ORDER BY id), lead(v, 2, -1) OVER (ORDER BY id) FROM s ORDE
+    FAIL 16-window #10: SELECT id, lag(v) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #11: SELECT id, first_value(v) OVER (PARTITION BY grp ORDER BY id), last_value(v) OVER (PARTITI
+    FAIL 16-window #12: SELECT id, last_value(v) OVER (PARTITION BY grp ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDI
+    FAIL 16-window #13: SELECT id, nth_value(v, 2) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #14: SELECT id, sum(v) OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #15: SELECT id, sum(v) OVER (PARTITION BY grp) FROM s ORDER BY id
+    FAIL 16-window #16: SELECT id, sum(v) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #17: SELECT id, sum(v) OVER (ORDER BY v) FROM s ORDER BY id
+    FAIL 16-window #18: SELECT id, sum(v) OVER (ORDER BY v, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) F
+    FAIL 16-window #19: SELECT id, sum(v) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) FROM s ORDER
+    FAIL 16-window #20: SELECT id, avg(v) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) FROM s ORDER
+    FAIL 16-window #21: SELECT id, count(*) OVER (ORDER BY id ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING), count(v) 
+    FAIL 16-window #22: SELECT id, min(v) OVER (PARTITION BY grp), max(v) OVER (PARTITION BY grp) FROM s ORDER BY 
+    FAIL 16-window #23: SELECT id, sum(v) OVER (ORDER BY v RANGE BETWEEN 5 PRECEDING AND 5 FOLLOWING) FROM s ORDER
+    FAIL 16-window #24: SELECT id, count(*) OVER (ORDER BY v RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FR
+    FAIL 16-window #25: SELECT id, sum(v) OVER w, count(*) OVER w FROM s WINDOW w AS (PARTITION BY grp ORDER BY id
+    FAIL 16-window #26: SELECT id, row_number() OVER w FROM s WINDOW w AS (ORDER BY v DESC, id) ORDER BY id
+    FAIL 16-window #27: SELECT grp, sum(v), rank() OVER (ORDER BY sum(v) DESC) FROM s GROUP BY grp ORDER BY grp
+    FAIL 16-window #28: SELECT * FROM (SELECT id, grp, row_number() OVER (PARTITION BY grp ORDER BY v DESC, id) AS
+    FAIL 16-window #29: SELECT id, v - lag(v) OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #30: SELECT id, group_concat(id, '-') OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #31: SELECT id, count(*) FILTER (WHERE v > 10) OVER (ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #32: SELECT id, row_number() OVER (ORDER BY d, id) FROM s ORDER BY d, id
+    FAIL 16-window #33: SELECT id, sum(v) OVER (PARTITION BY grp ORDER BY d ROWS BETWEEN UNBOUNDED PRECEDING AND 1
+    FAIL 16-window #34: SELECT id, total(v) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id
+    FAIL 16-window #35: SELECT DISTINCT grp, count(*) OVER (PARTITION BY grp) FROM s ORDER BY grp
+    FAIL 17-insert #1: INSERT INTO t (name) VALUES ('a')
+    FAIL 17-insert #2: INSERT INTO t (name, n) VALUES ('b', 2), ('c', 3)
+    FAIL 17-insert #3: SELECT * FROM t ORDER BY id
+    FAIL 17-insert #4: INSERT INTO t VALUES (10, 'd', 4, 'x')
+    FAIL 17-insert #5: INSERT INTO t (name) VALUES ('e')
+    FAIL 17-insert #6: SELECT id, name FROM t ORDER BY id
+    FAIL 17-insert #7: INSERT INTO t (name) VALUES ('a')
+    FAIL 17-insert #8: SELECT count(*) FROM t
+    FAIL 17-insert #9: INSERT OR IGNORE INTO t (name, n) VALUES ('a', 99)
+    FAIL 17-insert #10: SELECT n FROM t WHERE name = 'a'
+    FAIL 17-insert #11: INSERT OR IGNORE INTO t (name, n) VALUES ('f', 6), ('a', 99), ('g', 8)
+    FAIL 17-insert #12: SELECT id, name, n FROM t ORDER BY id
+    FAIL 17-insert #13: INSERT OR REPLACE INTO t (id, name, n) VALUES (1, 'a2', 50)
+    FAIL 17-insert #14: SELECT id, name, n, note FROM t ORDER BY id
+    FAIL 17-insert #15: REPLACE INTO t (name, n) VALUES ('b', 77)
+    FAIL 17-insert #16: SELECT id, name, n FROM t ORDER BY id
+    FAIL 17-insert #17: INSERT INTO t (id, name) VALUES (10, 'dup')
+    FAIL 17-insert #18: INSERT INTO t (id, name) VALUES ('20', 'twelve')
+    FAIL 17-insert #19: SELECT id, typeof(id) FROM t WHERE name = 'twelve'
+    FAIL 17-insert #20: INSERT INTO t (id, name) VALUES ('x1', 'bad')
+    FAIL 17-insert #21: INSERT INTO t (id, name) VALUES (NULL, 'auto')
+    FAIL 17-insert #22: SELECT id FROM t WHERE name = 'auto'
+    FAIL 17-insert #23: CREATE TABLE u (k INTEGER, label TEXT)
+    FAIL 17-insert #24: INSERT INTO u SELECT id, upper(name) FROM t WHERE n > 5
+    FAIL 17-insert #25: SELECT * FROM u ORDER BY k
+    FAIL 17-insert #26: INSERT INTO u (label) SELECT name FROM t WHERE id > 100
+    FAIL 17-insert #27: INSERT INTO u (label, k) SELECT 'z', max(k) + 1 FROM u
+    FAIL 17-insert #28: SELECT k, label FROM u ORDER BY k
+    FAIL 17-insert #29: INSERT INTO u (label) VALUES (NULL)
+    FAIL 17-insert #30: SELECT count(*), count(k), count(label) FROM u
+    FAIL 17-insert #31: INSERT INTO u VALUES (1, 'x', 3)
+    FAIL 17-insert #32: INSERT INTO u (k, label) VALUES (1)
+    FAIL 17-insert #33: INSERT INTO nope VALUES (1)
+    FAIL 17-insert #34: INSERT INTO u (k, nope) VALUES (1, 2)
+    FAIL 17-insert #35: CREATE TABLE v (id INTEGER PRIMARY KEY, a, b NOT NULL, c CHECK (c > 0))
+    FAIL 17-insert #36: INSERT INTO v (a, b, c) VALUES (1, NULL, 1)
+    FAIL 17-insert #37: INSERT INTO v (a, b, c) VALUES (1, 2, 0)
+    FAIL 17-insert #38: INSERT INTO v (a, b, c) VALUES (1, 2, NULL)
+    FAIL 17-insert #39: INSERT INTO v (a, b, c) VALUES ('a', 'b', 5), (2.5, '0102', 1)
+    FAIL 17-insert #40: SELECT a, typeof(a), typeof(b), c FROM v ORDER BY id
+    FAIL 17-insert #41: INSERT INTO v (a, b, c) VALUES (1, 2, 3), (4, NULL, 6)
+    FAIL 17-insert #42: SELECT count(*) FROM v
+    FAIL 17-insert #43: INSERT OR IGNORE INTO v (a, b, c) VALUES (7, NULL, 1), (8, 8, 8)
+    FAIL 17-insert #44: SELECT a FROM v ORDER BY id
+    FAIL 17-insert #45: SELECT id, a FROM v ORDER BY id DESC LIMIT 2
+    FAIL 18-update-delete #1: UPDATE products SET stock = stock - 1 WHERE stock > 0
+    FAIL 18-update-delete #2: SELECT id, stock FROM products ORDER BY id
+    FAIL 18-update-delete #3: UPDATE products SET price = price * 2, name = upper(name) WHERE category = 'office'
+    FAIL 18-update-delete #4: SELECT id, name, price FROM products ORDER BY id
+    FAIL 18-update-delete #5: UPDATE products SET category = 'misc' WHERE category IS NULL
+    FAIL 18-update-delete #6: SELECT category, count(*) FROM products GROUP BY category ORDER BY 1
+    FAIL 18-update-delete #7: UPDATE customers SET tier = (SELECT max(tier) FROM customers) WHERE tier IS NULL
+    FAIL 18-update-delete #8: SELECT id, tier FROM customers ORDER BY id
+    FAIL 18-update-delete #9: UPDATE customers SET city = 'Lisbon' WHERE lower(city) = 'lisbon' OR city IS NULL
+    FAIL 18-update-delete #10: SELECT city, count(*) FROM customers GROUP BY city ORDER BY city
+    FAIL 18-update-delete #11: UPDATE orders SET qty = qty + 1 WHERE customer_id IN (SELECT id FROM customers WHERE tier 
+    FAIL 18-update-delete #12: SELECT id, qty FROM orders ORDER BY id
+    FAIL 18-update-delete #13: UPDATE orders SET discount = 0 WHERE discount IS NULL AND qty < 3
+    FAIL 18-update-delete #14: SELECT id, discount FROM orders ORDER BY id
+    FAIL 18-update-delete #15: UPDATE orders SET qty = 0 WHERE id = 999
+    FAIL 18-update-delete #16: UPDATE customers SET id = 2 WHERE id = 1
+    FAIL 18-update-delete #17: SELECT count(*) FROM customers
+    FAIL 18-update-delete #18: UPDATE customers SET name = NULL WHERE id = 3
+    FAIL 18-update-delete #19: SELECT name FROM customers WHERE id = 3
+    FAIL 18-update-delete #20: UPDATE nope SET a = 1
+    FAIL 18-update-delete #21: UPDATE customers SET nope = 1
+    FAIL 18-update-delete #22: UPDATE customers SET id = id + 10 WHERE id > 4
+    FAIL 18-update-delete #23: SELECT id, name FROM customers ORDER BY id
+    FAIL 18-update-delete #24: DELETE FROM orders WHERE product_id NOT IN (SELECT id FROM products)
+    FAIL 18-update-delete #25: SELECT count(*) FROM orders
+    FAIL 18-update-delete #26: DELETE FROM orders WHERE customer_id IS NULL OR qty > 9
+    FAIL 18-update-delete #27: SELECT id FROM orders ORDER BY id
+    FAIL 18-update-delete #28: DELETE FROM customers WHERE id NOT IN (SELECT customer_id FROM orders)
+    FAIL 18-update-delete #29: SELECT id FROM customers ORDER BY id
+    FAIL 18-update-delete #30: DELETE FROM customers WHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS
+    FAIL 18-update-delete #31: SELECT id FROM customers ORDER BY id
+    FAIL 18-update-delete #32: DELETE FROM products WHERE 0
+    FAIL 18-update-delete #33: DELETE FROM orders
+    FAIL 18-update-delete #34: SELECT count(*) FROM orders
+    FAIL 18-update-delete #35: SELECT count(*) FROM orders WHERE 1
+    FAIL 19-constraints #1: INSERT INTO p (code, qty) VALUES ('A', 1), ('B', 2)
+    FAIL 19-constraints #2: INSERT INTO p (code) VALUES ('A')
+    FAIL 19-constraints #3: INSERT INTO p (code) VALUES (NULL)
+    FAIL 19-constraints #4: INSERT INTO p (code, qty) VALUES ('C', -1)
+    FAIL 19-constraints #5: INSERT INTO p (code, qty) VALUES ('C', 3), ('A', 4)
+    FAIL 19-constraints #6: SELECT id, code, qty FROM p ORDER BY id
+    FAIL 19-constraints #7: UPDATE p SET code = 'B' WHERE code = 'A'
+    FAIL 19-constraints #8: UPDATE p SET qty = qty - 2
+    FAIL 19-constraints #9: SELECT code, qty FROM p ORDER BY id
+    FAIL 19-constraints #10: UPDATE OR IGNORE p SET code = 'B' WHERE code = 'A'
+    FAIL 19-constraints #11: SELECT code FROM p ORDER BY id
+    FAIL 19-constraints #12: INSERT INTO q VALUES (1, 'x'), (1, 'y'), (2, 'x')
+    FAIL 19-constraints #13: INSERT INTO q VALUES (1, 'x')
+    FAIL 19-constraints #14: INSERT INTO q VALUES (1, NULL), (1, NULL)
+    FAIL 19-constraints #15: SELECT count(*) FROM q
+    FAIL 19-constraints #16: INSERT INTO r VALUES ('k', 1)
+    FAIL 19-constraints #17: INSERT INTO r VALUES ('k', 2)
+    FAIL 19-constraints #18: INSERT INTO r VALUES (NULL, 3), (NULL, 4)
+    FAIL 19-constraints #19: SELECT count(*), count(x) FROM r
+    FAIL 19-constraints #20: INSERT OR REPLACE INTO r VALUES ('k', 5)
+    FAIL 19-constraints #21: SELECT x, y FROM r WHERE x IS NOT NULL
+    FAIL 19-constraints #22: INSERT INTO w VALUES (1, 1), (1, 2), (NULL, 1), (NULL, 1)
+    FAIL 19-constraints #23: INSERT INTO w VALUES (1, 1)
+    FAIL 19-constraints #24: SELECT count(*) FROM w
+    FAIL 19-constraints #25: CREATE TABLE p (z)
+    FAIL 19-constraints #26: CREATE TABLE IF NOT EXISTS p (z)
+    FAIL 19-constraints #27: SELECT count(*) FROM p
+    FAIL 19-constraints #28: DROP TABLE r
+    FAIL 19-constraints #29: SELECT * FROM r
+    FAIL 19-constraints #30: DROP TABLE r
+    FAIL 19-constraints #31: DROP TABLE IF EXISTS r
+    FAIL 19-constraints #32: CREATE INDEX iq ON p (qty)
+    FAIL 19-constraints #33: CREATE UNIQUE INDEX uq ON w (b)
+    FAIL 19-constraints #34: CREATE UNIQUE INDEX uq2 ON p (qty)
+    FAIL 19-constraints #35: INSERT INTO p (code, qty) VALUES ('D', 1)
+    FAIL 19-constraints #36: SELECT code FROM p WHERE qty = 1
+    FAIL 19-constraints #37: CREATE INDEX iq ON p (code)
+    FAIL 19-constraints #38: CREATE INDEX IF NOT EXISTS iq ON p (code)
+    FAIL 19-constraints #39: DROP INDEX iq
+    FAIL 19-constraints #40: DROP INDEX iq
+    FAIL 19-constraints #41: CREATE TABLE dflt (a INTEGER DEFAULT (1 + 2), b TEXT DEFAULT 'it''s', c REAL DEFAULT -1.5,
+    FAIL 19-constraints #42: INSERT INTO dflt (d) VALUES (NULL)
+    FAIL 19-constraints #43: SELECT a, b, c, d FROM dflt
+    FAIL 19-constraints #44: CREATE TABLE ai (id INTEGER PRIMARY KEY, v TEXT)
+    FAIL 19-constraints #45: INSERT INTO ai (v) VALUES ('a'), ('b')
+    FAIL 19-constraints #46: DELETE FROM ai WHERE id = 2
+    FAIL 19-constraints #47: INSERT INTO ai (v) VALUES ('c')
+    FAIL 19-constraints #48: SELECT id, v FROM ai ORDER BY id
+    FAIL 19-constraints #49: INSERT INTO ai (id, v) VALUES (-5, 'neg')
+    FAIL 19-constraints #50: INSERT INTO ai (v) VALUES ('d')
+    FAIL 19-constraints #51: SELECT id, v FROM ai ORDER BY id
+    FAIL 20-errors #1: SELECT * FROM nope
+    FAIL 20-errors #2: SELECT nope FROM customers
+    FAIL 20-errors #3: SELECT customers.nope FROM customers
+    FAIL 20-errors #4: SELECT x.id FROM customers
+    FAIL 20-errors #5: SELECT nofunc(1)
+    FAIL 20-errors #6: SELECT id FROM customers c JOIN orders o ON o.customer_id = c.id
+    FAIL 20-errors #7: SELECT name FROM customers c JOIN products p ON 1
+    FAIL 20-errors #8: SELECT FROM customers
+    FAIL 20-errors #9: SELECT * FROM customers WHERE
+    FAIL 20-errors #10: SELECT * FROM customers ORDER
+    FAIL 20-errors #11: SELEC 1
+    FAIL 20-errors #12: SELECT 1 +
+    FAIL 20-errors #13: SELECT (1
+    FAIL 20-errors #14: SELECT * FROM customers WHERE count(*) > 1
+    FAIL 20-errors #15: SELECT max(count(*)) FROM customers
+    FAIL 20-errors #16: SELECT sum(sum(id)) FROM customers GROUP BY tier
+    FAIL 20-errors #17: SELECT id FROM customers GROUP BY tier HAVING sum(sum(id)) > 1
+    FAIL 20-errors #18: SELECT abs(1, 2)
+    FAIL 20-errors #19: SELECT abs()
+    FAIL 20-errors #20: SELECT substr('abc')
+    FAIL 20-errors #21: SELECT round(1, 2, 3)
+    FAIL 20-errors #22: SELECT length()
+    FAIL 20-errors #23: SELECT coalesce(1)
+    FAIL 20-errors #24: SELECT nullif(1)
+    FAIL 20-errors #25: SELECT replace('a', 'b')
+    FAIL 20-errors #26: SELECT count(1, 2) FROM customers
+    FAIL 20-errors #27: SELECT 1, 2 UNION SELECT 1
+    FAIL 20-errors #28: SELECT 1 EXCEPT SELECT 1, 2
+    FAIL 20-errors #29: SELECT (SELECT id, name FROM customers)
+    FAIL 20-errors #30: SELECT id FROM customers WHERE id IN (SELECT id, name FROM customers)
+    FAIL 20-errors #31: SELECT * FROM customers ORDER BY 9
+    FAIL 20-errors #32: SELECT id FROM customers GROUP BY 5
+    FAIL 20-errors #33: SELECT id FROM customers ORDER BY 0
+    FAIL 20-errors #34: INSERT INTO customers VALUES (7, 'Gus')
+    FAIL 20-errors #35: INSERT INTO customers (id, name) VALUES (7, 'Gus', 'x')
+    FAIL 20-errors #36: INSERT INTO customers VALUES (1, 'Dup', NULL, NULL)
+    FAIL 20-errors #37: INSERT INTO customers (id) VALUES (8)
+    FAIL 20-errors #38: SELECT count(*) FROM customers
+    FAIL 20-errors #39: INSERT INTO customers VALUES (7, 'Gus', NULL, NULL), (1, 'Dup', NULL, NULL)
+    FAIL 20-errors #40: SELECT count(*) FROM customers
+    FAIL 20-errors #41: UPDATE customers SET name = NULL
+    FAIL 20-errors #42: SELECT count(*) FROM customers WHERE name IS NULL
+    FAIL 20-errors #43: UPDATE customers SET id = 1 WHERE id > 4
+    FAIL 20-errors #44: SELECT id FROM customers ORDER BY id
+    FAIL 20-errors #45: CREATE TABLE customers (a)
+    FAIL 20-errors #46: CREATE INDEX ci ON nope (a)
+    FAIL 20-errors #47: CREATE INDEX ci ON customers (nope)
+    FAIL 20-errors #48: CREATE INDEX ci ON customers (city)
+    FAIL 20-errors #49: CREATE INDEX ci ON customers (tier)
+    FAIL 20-errors #50: DROP INDEX nope
+    FAIL 20-errors #51: DROP TABLE nope
+    FAIL 20-errors #52: SELECT row_number() FROM customers
+    FAIL 20-errors #53: SELECT id FROM customers WHERE row_number() OVER () > 1
+    FAIL 20-errors #54: SELECT id, lag(id) OVER (ORDER BY id) FROM customers WINDOW w AS (ORDER BY id) ORDER BY id
+    FAIL 20-errors #55: SELECT id, sum(id) OVER nope FROM customers
+    FAIL 20-errors #56: WITH t AS (SELECT 1) SELECT * FROM u
+    FAIL 20-errors #57: WITH t(a, b) AS (SELECT 1) SELECT * FROM t
+    FAIL 20-errors #58: SELECT * FROM (SELECT 1) WHERE nope = 1
+    FAIL 20-errors #59: SELECT DISTINCT FROM customers
+    FAIL 20-errors #60: DELETE FROM nope
+    FAIL 20-errors #61: DELETE FROM customers WHERE nope = 1
+    FAIL 20-errors #62: SELECT count(*) FROM customers
+    FAIL 21-syntax #1: INSERT INTO "my table" VALUES (1, 'a;b', 'x'), (2, 'it''s', '-- not a comment'), (3, '/* n
+    FAIL 21-syntax #2: SELECT "select", "two words", plain FROM "my table" ORDER BY "select"
+    FAIL 21-syntax #3: SELECT "select" + 1 AS "the sum" FROM "my table" ORDER BY 1
+    FAIL 21-syntax #4: select count(*) from "MY TABLE"
+    FAIL 21-syntax #5: insert into mixed (val) values ('A'), ('b')
+    FAIL 21-syntax #6: SeLeCt ID, vAl FrOm MIXED oRdEr By iD
+    FAIL 21-syntax #7: SELECT mixed.val FROM Mixed WHERE MIXED.ID = 2
+    FAIL 21-syntax #8: SELECT 1 -- trailing comment
+    FAIL 21-syntax #9: SELECT /* inline */ 2 /* another */ + /* more */ 3
+    FAIL 21-syntax #10: /* a comment before */ SELECT 4
+    FAIL 21-syntax #11: SELECT 5; -- after -- only a comment
+    FAIL 21-syntax #12: SELECT 'semi;colon', 'quote''s', ''
+    FAIL 21-syntax #13: SELECT 6 /* multi line ; comment */
+    FAIL 21-syntax #14: SELECT 7 , 8 ,9
+    FAIL 21-syntax #15: SELECT 1e3, .5, 5., 2.5E-3, 1E+2, typeof(5.), typeof(.5)
+    FAIL 21-syntax #16: SELECT TRUE, FALSE, true + true, NOT TRUE, NOT 0, NOT NULL
+    FAIL 21-syntax #17: SELECT - - 3, -(-3), +4, - 'x', -'5', +'5'
+    FAIL 21-syntax #18: SELECT 1 = 1 == 1, 1 <> 2, 1 != 1, 2 < 3 < 4, 3 > 2 > 1
+    FAIL 21-syntax #19: SELECT 1 + 2 * 3, (1 + 2) * 3, 7 % 3 * 2, 2 * 7 % 3, 10 - 2 - 3, 100 / 10 / 5, 2 || 3 + 4,
+    FAIL 21-syntax #20: SELECT 1 OR 0 AND 0, (1 OR 0) AND 0, NOT 1 OR 1, NOT (1 OR 1), 1 = 1 AND 2 = 2 OR 0
+    FAIL 21-syntax #21: SELECT 1 < 2 = 1, 1 BETWEEN 0 AND 2 AND 0, 1 IS NOT NULL = 1, 5 IN (5) = 1
+    FAIL 21-syntax #22: SELECT 'a' LIKE 'A' AND 1, 1 + 1 BETWEEN 1 AND 3, -2 * -2
+    FAIL 21-syntax #23: SELECT id FROM (SELECT 1 AS id) AS sub
+    FAIL 21-syntax #24: SELECT a.Id FROM mixed AS a JOIN mixed b ON a.id = b.ID ORDER BY 1
+    FAIL 21-syntax #25: SELECT ALL val FROM mixed ORDER BY id
+    FAIL 21-syntax #26: SELECT 1 AS x, 2 AS X
+    FAIL 21-syntax #27: SELECT 3 x, 4 "y z"
+    FAIL gen-scalar-01 #1: SELECT replace(CASE WHEN 16 <> 191 THEN '7up' ELSE ' x ' END, 'a', 'a') >= NULL
+    FAIL gen-scalar-01 #2: SELECT (64.75) + (CASE WHEN 13 > -7 THEN 511 ELSE 5 END)
+    FAIL gen-scalar-01 #3: SELECT substr(iif(588 LIKE 'x!%y' ESCAPE '!', abs(7), nullif(977, -8)), -4, 1)
+    FAIL gen-scalar-01 #4: SELECT upper('x%y')
+    FAIL gen-scalar-01 #5: SELECT (NULL) % 7
+    FAIL gen-scalar-01 #6: SELECT instr('Hello', 'banana')
+    FAIL gen-scalar-01 #7: SELECT CAST('a_b' AS REAL)
+    FAIL gen-scalar-01 #8: SELECT lower('3.5')
+    FAIL gen-scalar-01 #9: SELECT instr('1e2', NULL)
+    FAIL gen-scalar-01 #10: SELECT substr(NULL || 460, 6)
+    FAIL gen-scalar-01 #11: SELECT ' x ' IN (25.0)
+    FAIL gen-scalar-01 #12: SELECT CASE WHEN 4 > 6 THEN 'a_b' ELSE '1e2' END
+    FAIL gen-scalar-01 #13: SELECT CAST(CAST('Hello' AS INTEGER) AS TEXT)
+    FAIL gen-scalar-01 #14: SELECT NOT ((NULL NOT BETWEEN '3.5' AND ' x ') AND ((8 > -16) OR (8 = 5)))
+    FAIL gen-scalar-01 #15: SELECT NULL GLOB 'A*'
+    FAIL gen-scalar-01 #16: SELECT coalesce(abs(-19), CASE abs(14) WHEN -10 THEN -19 WHEN -9 THEN (-18) / -2 ELSE inst
+    FAIL gen-scalar-01 #17: SELECT CAST('Hello' AS INTEGER) >= NULL
+    FAIL gen-scalar-01 #18: SELECT CAST(replace(nullif(NULL, 'zz'), '1', 'ABC') AS REAL)
+    FAIL gen-scalar-01 #19: SELECT iif('B' < '1e2', nullif(431, -20), 16)
+    FAIL gen-scalar-01 #20: SELECT 4 NOT GLOB '*b*'
+    FAIL gen-scalar-01 #21: SELECT 'Hello' || 331 ISNULL
+    FAIL gen-scalar-01 #22: SELECT min(typeof(317) || 0, '3.5')
+    FAIL gen-scalar-01 #23: SELECT NOT (-11 < -17)
+    FAIL gen-scalar-01 #24: SELECT -93.0 NOTNULL
+    FAIL gen-scalar-01 #25: SELECT (-3 = 132) OR (1 <> 62)
+    FAIL gen-scalar-01 #26: SELECT (((160) % 4) / -7) / 0.5
+    FAIL gen-scalar-01 #27: SELECT replace(substring(nullif('12', ''), 2), 'x', '12')
+    FAIL gen-scalar-01 #28: SELECT (780) * 841
+    FAIL gen-scalar-01 #29: SELECT CAST(CAST(-46.25 AS TEXT) AS REAL)
+    FAIL gen-scalar-01 #30: SELECT coalesce(4, NULL)
+    FAIL gen-scalar-01 #31: SELECT ltrim(replace('x%y', '1', 'a'))
+    FAIL gen-scalar-01 #32: SELECT (-0.5 IS NULL) OR ((11 <> 53) OR (2 > 16))
+    FAIL gen-scalar-01 #33: SELECT (18 ISNULL) OR (NOT (-6 = -19))
+    FAIL gen-scalar-01 #34: SELECT (iif(NOT (-18 <> 335), (-4) % 0, abs(928))) / 7
+    FAIL gen-scalar-01 #35: SELECT typeof(CASE WHEN 283 <> -7 THEN -20 ELSE -3 END) || -13
+    FAIL gen-scalar-01 #36: SELECT 335 != trim('a')
+    FAIL gen-scalar-01 #37: SELECT '1e2' * 1.0
+    FAIL gen-scalar-01 #38: SELECT max(' x ', 'ABC')
+    FAIL gen-scalar-01 #39: SELECT 12 LIKE '%a'
+    FAIL gen-scalar-01 #40: SELECT (-14) * 6 NOT LIKE '%'
+    FAIL gen-scalar-01 #41: SELECT max(16, abs((146) + (-2)))
+    FAIL gen-scalar-01 #42: SELECT coalesce(19, 751 = 18)
+    FAIL gen-scalar-01 #43: SELECT (CASE -13 WHEN -16 THEN 168 WHEN 18 THEN 363 ELSE -6 END) * 6
+    FAIL gen-scalar-01 #44: SELECT coalesce(3, CASE -3 WHEN -18 THEN 904 WHEN -11 THEN length('1e2') ELSE -(13) END)
+    FAIL gen-scalar-01 #45: SELECT min('0', typeof(89))
+    FAIL gen-scalar-01 #46: SELECT (276) / 0
+    FAIL gen-scalar-01 #47: SELECT -45.5 || ''
+    FAIL gen-scalar-01 #48: SELECT coalesce(-193.0, -100.0)
+    FAIL gen-scalar-01 #49: SELECT (16 = -16) AND (-13 = 9)
+    FAIL gen-scalar-01 #50: SELECT abs(1)
+    FAIL gen-scalar-02 #1: SELECT CAST(' x ' AS INTEGER)
+    FAIL gen-scalar-02 #2: SELECT iif(323 > -4, 'a_b', 'abc')
+    FAIL gen-scalar-02 #3: SELECT replace(nullif(CAST(-292.0 AS TEXT), CASE WHEN 10 > 8 THEN '' ELSE '0' END), '', 'a
+    FAIL gen-scalar-02 #4: SELECT (iif(-6 = 9, 872, 478)) / -7 == '7up'
+    FAIL gen-scalar-02 #5: SELECT CASE WHEN 810 = 947 LIKE '%!%%' ESCAPE '!' THEN substring('3.5', 1) ELSE typeof('ab
+    FAIL gen-scalar-02 #6: SELECT (coalesce((19) / 4.0, 45.75)) + (NULL)
+    FAIL gen-scalar-02 #7: SELECT -246.0 || ''
+    FAIL gen-scalar-02 #8: SELECT 151.0 || ''
+    FAIL gen-scalar-02 #9: SELECT CAST(-53.25 AS TEXT)
+    FAIL gen-scalar-02 #10: SELECT coalesce(typeof('12'), CASE WHEN -14 < 18 THEN 'ABC' ELSE 'banana' END)
+    FAIL gen-scalar-02 #11: SELECT (-19 < 835) OR (-19 < -2)
+    FAIL gen-scalar-02 #12: SELECT substr(917, 1)
+    FAIL gen-scalar-02 #13: SELECT lower('7up') NOT GLOB '*n?'
+    FAIL gen-scalar-02 #14: SELECT nullif((instr('3.5', '')) - (CASE -5 WHEN 18 THEN 1 WHEN 6 THEN NULL ELSE NULL END)
+    FAIL gen-scalar-02 #15: SELECT CASE (441) + (coalesce(922, 16)) WHEN 342 THEN -(-(558)) WHEN 271 THEN CASE WHEN '3
+    FAIL gen-scalar-02 #16: SELECT abs(14)
+    FAIL gen-scalar-02 #17: SELECT instr(CAST(5 AS TEXT), 'banana')
+    FAIL gen-scalar-02 #18: SELECT (10) + (305) BETWEEN 'a' AND '0'
+    FAIL gen-scalar-02 #19: SELECT ' x ' NOTNULL
+    FAIL gen-scalar-02 #20: SELECT CAST('-4' AS REAL) IS NOT NULL
+    FAIL gen-scalar-02 #21: SELECT NULL < 2
+    FAIL gen-scalar-02 #22: SELECT 'B' LIKE 'a%c'
+    FAIL gen-scalar-02 #23: SELECT coalesce(abs(56.25), 75.75) >= 38.125
+    FAIL gen-scalar-02 #24: SELECT (656) + (20) NOT GLOB '*'
+    FAIL gen-scalar-02 #25: SELECT CASE WHEN 525 > 459 THEN 'x%y' ELSE '7up' END || sign(-18) BETWEEN -75.0 AND -19
+    FAIL gen-scalar-02 #26: SELECT NOT (-19 < 268)
+    FAIL gen-scalar-02 #27: SELECT upper('banana')
+    FAIL gen-scalar-02 #28: SELECT coalesce(typeof('banana'), iif(4 <> 20, '1e2', NULL))
+    FAIL gen-scalar-02 #29: SELECT (max(-19, 855)) % 0
+    FAIL gen-scalar-02 #30: SELECT nullif(NULL, nullif(nullif(234, 428), (14) - (19)))
+    FAIL gen-scalar-02 #31: SELECT NOT (((-9 = 20) OR (6 = 14)) OR ((593 > -17) OR (-3 < 429)))
+    FAIL gen-scalar-02 #32: SELECT NOT (11 > -5)
+    FAIL gen-scalar-02 #33: SELECT (32) + (621)
+    FAIL gen-scalar-02 #34: SELECT (NOT ((17 < 69) OR (3 = 1))) OR (round(-79.078, 0) < min(-18, 480))
+    FAIL gen-scalar-02 #35: SELECT NULL IS NOT DISTINCT FROM 698
+    FAIL gen-scalar-02 #36: SELECT '-4' ISNULL
+    FAIL gen-scalar-02 #37: SELECT substr(-7, -2, 4)
+    FAIL gen-scalar-02 #38: SELECT (977 < 415) OR (-2 > 18)
+    FAIL gen-scalar-02 #39: SELECT ((0) % 0) % -7
+    FAIL gen-scalar-02 #40: SELECT substr(NULL, 0)
+    FAIL gen-scalar-02 #41: SELECT ((6) % 9 IS NOT DISTINCT FROM CAST(979 AS TEXT)) AND (CASE WHEN -15 > 0 THEN 'a' EL
+    FAIL gen-scalar-02 #42: SELECT 49.5 || ''
+    FAIL gen-scalar-02 #43: SELECT -175.5 || ''
+    FAIL gen-scalar-02 #44: SELECT substr(typeof(575), 4, 0)
+    FAIL gen-scalar-02 #45: SELECT (abs(36.875)) * 888
+    FAIL gen-scalar-02 #46: SELECT min(7, -3)
+    FAIL gen-scalar-02 #47: SELECT 3 LIKE '%!%%' ESCAPE '!'
+    FAIL gen-scalar-02 #48: SELECT (CAST('7up' AS REAL)) * 335
+    FAIL gen-scalar-02 #49: SELECT iif(CAST(-258.0 AS TEXT) = 'ABC' || 227, CASE (9) - (1) WHEN 20 THEN abs(-13) WHEN 
+    FAIL gen-scalar-02 #50: SELECT replace(substring(nullif('x%y', '3.5'), 1), '1', 'a')
+    FAIL gen-scalar-03 #1: SELECT (17) / -7
+    FAIL gen-scalar-03 #2: SELECT CASE WHEN 616 < 416 THEN 'B' ELSE 'abc' END
+    FAIL gen-scalar-03 #3: SELECT ((15 <> 828) AND (5 > 9)) AND ('B' <> 183.0)
+    FAIL gen-scalar-03 #4: SELECT 19 > 242
+    FAIL gen-scalar-03 #5: SELECT (nullif(-9, 9)) - (sign(15))
+    FAIL gen-scalar-03 #6: SELECT NULL <> 19
+    FAIL gen-scalar-03 #7: SELECT ((6 = 661) OR (540 > 767)) AND ((317 <> 20) OR (5 = -11))
+    FAIL gen-scalar-03 #8: SELECT (38) * 18
+    FAIL gen-scalar-03 #9: SELECT -14 IS NULL
+    FAIL gen-scalar-03 #10: SELECT ((-377.0) * 2) + (-(182)) IS 8.5
+    FAIL gen-scalar-03 #11: SELECT 50.0 >= trim('ABC')
+    FAIL gen-scalar-03 #12: SELECT CAST('3.5' AS REAL)
+    FAIL gen-scalar-03 #13: SELECT coalesce(CAST(typeof('abc') AS NUMERIC), CAST('1e2' AS NUMERIC))
+    FAIL gen-scalar-03 #14: SELECT CAST(-237.0 AS TEXT)
+    FAIL gen-scalar-03 #15: SELECT 5 < 16
+    FAIL gen-scalar-03 #16: SELECT round(54.382, 2)
+    FAIL gen-scalar-03 #17: SELECT lower(lower('12'))
+    FAIL gen-scalar-03 #18: SELECT iif(CASE WHEN 784 < -10 THEN '3.5' ELSE '-4' END LIKE '%!%%' ESCAPE '!', 'B', lower
+    FAIL gen-scalar-03 #19: SELECT lower('a')
+    FAIL gen-scalar-03 #20: SELECT length(substring(max('banana', 'abc'), 3))
+    FAIL gen-scalar-03 #21: SELECT min('abc' || 12, upper('1e2')) * 1.0
+    FAIL gen-scalar-03 #22: SELECT abs(83.75)
+    FAIL gen-scalar-03 #23: SELECT '-4' <= upper('')
+    FAIL gen-scalar-03 #24: SELECT length('-4')
+    FAIL gen-scalar-03 #25: SELECT instr(' x ', '0')
+    FAIL gen-scalar-03 #26: SELECT instr('a', 'ABC')
+    FAIL gen-scalar-03 #27: SELECT (CASE WHEN -15 = -6 THEN 627 ELSE NULL END) % 5
+    FAIL gen-scalar-03 #28: SELECT (-10) + (10)
+    FAIL gen-scalar-03 #29: SELECT (NULL) - (4)
+    FAIL gen-scalar-03 #30: SELECT 56 LIKE 'a!_b' ESCAPE '!'
+    FAIL gen-scalar-03 #31: SELECT max(364, min(-(975), CASE 18 WHEN 237 THEN -6 WHEN 16 THEN 415 ELSE 10 END), (instr
+    FAIL gen-scalar-03 #32: SELECT max(substr(NULL, 1, 4) || trim('a'), coalesce(85.0 || '', substr(16, 6)))
+    FAIL gen-scalar-03 #33: SELECT CAST(-83.0 AS TEXT)
+    FAIL gen-scalar-03 #34: SELECT nullif(-5, -6) IS NOT NULL
+    FAIL gen-scalar-03 #35: SELECT (coalesce(-18, 0)) % -6
+    FAIL gen-scalar-03 #36: SELECT CASE 20 WHEN 629 THEN 6 WHEN -3 THEN 20 ELSE -14 END
+    FAIL gen-scalar-03 #37: SELECT nullif(NULL, NULL)
+    FAIL gen-scalar-03 #38: SELECT typeof(upper('B'))
+    FAIL gen-scalar-03 #39: SELECT NOT (NULL <> 'a')
+    FAIL gen-scalar-03 #40: SELECT ((36.0) * 14) + (-(NULL))
+    FAIL gen-scalar-03 #41: SELECT upper('zz')
+    FAIL gen-scalar-03 #42: SELECT typeof('banana')
+    FAIL gen-scalar-03 #43: SELECT CAST(CASE WHEN 'B' IS NOT '3.5' THEN CAST(-24.625 AS TEXT) ELSE min('ABC', 'zz') EN
+    FAIL gen-scalar-03 #44: SELECT -92.5 <> CAST('B' AS REAL)
+    FAIL gen-scalar-03 #45: SELECT coalesce(coalesce(coalesce(-4.125, 23.0), 'abc' * 1.0), abs(abs(-178.5)))
+    FAIL gen-scalar-03 #46: SELECT iif((' x ' BETWEEN 45.625 AND NULL) OR (-4 >= -21.5), nullif((-14) - (245), (14) + 
+    FAIL gen-scalar-03 #47: SELECT max(CAST(816 AS TEXT), 'a_b')
+    FAIL gen-scalar-03 #48: SELECT (CASE instr('1e2', 'x%y') WHEN 0 THEN NULL WHEN 876 THEN (947) + (12) ELSE CAST(NUL
+    FAIL gen-scalar-03 #49: SELECT coalesce(typeof(NULL), substr('1e2', 1))
+    FAIL gen-scalar-03 #50: SELECT CAST(93.0 AS TEXT)
+    FAIL gen-scalar-04 #1: SELECT length(typeof(NULL))
+    FAIL gen-scalar-04 #2: SELECT CASE CASE WHEN 319 <> -19 THEN 542 ELSE 245 END WHEN 260 THEN (106) - (-16) WHEN 52
+    FAIL gen-scalar-04 #3: SELECT CASE WHEN 12 GLOB '*' THEN coalesce('1e2', 'abc') ELSE typeof('zz') END
+    FAIL gen-scalar-04 #4: SELECT -6.5 || ''
+    FAIL gen-scalar-04 #5: SELECT iif(26.5 BETWEEN -375.0 AND 'zz', 253.0 || '', '-4')
+    FAIL gen-scalar-04 #6: SELECT CAST(substr(CASE WHEN -5 <> 944 THEN -15 ELSE -12 END, -3, 4) AS REAL)
+    FAIL gen-scalar-04 #7: SELECT coalesce('ABC', 'B')
+    FAIL gen-scalar-04 #8: SELECT NOT ((-13 < -9) AND (-19 > 5))
+    FAIL gen-scalar-04 #9: SELECT substring('-4', 2)
+    FAIL gen-scalar-04 #10: SELECT abs((46.125) + (-1))
+    FAIL gen-scalar-04 #11: SELECT 21.5 IS NOT -33.0
+    FAIL gen-scalar-04 #12: SELECT sign(18) IS min('Hello', '3.5')
+    FAIL gen-scalar-04 #13: SELECT nullif(ltrim('banana'), 4.625 || '') LIKE '%an%'
+    FAIL gen-scalar-04 #14: SELECT round(40.810)
+    FAIL gen-scalar-04 #15: SELECT abs(coalesce(CAST('' AS INTEGER), -(4)))
+    FAIL gen-scalar-04 #16: SELECT '' + 1
+    FAIL gen-scalar-04 #17: SELECT (((948) + (-2)) - (instr('12', 'ABC'))) + (20)
+    FAIL gen-scalar-04 #18: SELECT CASE WHEN 18 < 8 THEN '-4' ELSE 'banana' END || CAST(76.5 AS TEXT)
+    FAIL gen-scalar-04 #19: SELECT CAST('12' AS NUMERIC)
+    FAIL gen-scalar-04 #20: SELECT (CASE 1 WHEN -11 THEN NULL WHEN -20 THEN 927 ELSE 544 END) % -5
+    FAIL gen-scalar-04 #21: SELECT '1e2' || 660
+    FAIL gen-scalar-04 #22: SELECT CAST(max(CAST(-16 AS TEXT), ' x ') AS REAL)
+    FAIL gen-scalar-04 #23: SELECT ((-4 < -7) AND (-7 = -20)) AND ('-4' IN (NULL, -11, 'zz'))
+    FAIL gen-scalar-04 #24: SELECT 'zz' || min('7up', NULL)
+    FAIL gen-scalar-04 #25: SELECT CASE WHEN 13 = 551 THEN 612 ELSE -6 END
+    FAIL gen-scalar-04 #26: SELECT substr(638, 2, 0)
+    FAIL gen-scalar-04 #27: SELECT -16 LIKE '%!%%' ESCAPE '!'
+    FAIL gen-scalar-04 #28: SELECT (-14) / 4.0 < 'banana' + 2.5
+    FAIL gen-scalar-04 #29: SELECT upper('1e2')
+    FAIL gen-scalar-04 #30: SELECT 'abc' + 2.5
+    FAIL gen-scalar-04 #31: SELECT iif('1e2' < NULL, nullif('Hello', 'x%y'), 'banana' || 'a')
+    FAIL gen-scalar-04 #32: SELECT coalesce(-51.0, 18.0)
+    FAIL gen-scalar-04 #33: SELECT 'Hello' + 2.5
+    FAIL gen-scalar-04 #34: SELECT abs(max(15, 180, 553))
+    FAIL gen-scalar-04 #35: SELECT nullif(iif((-7 = 362) OR (-3 = 15), iif(737 < -17, ' x ', ''), CAST(-175.5 AS TEXT)
+    FAIL gen-scalar-04 #36: SELECT coalesce('0', 'Hello')
+    FAIL gen-scalar-04 #37: SELECT CAST('banana' AS INTEGER)
+    FAIL gen-scalar-04 #38: SELECT CAST(instr(nullif('3.5', 'a'), typeof(NULL)) AS TEXT)
+    FAIL gen-scalar-04 #39: SELECT 936 NOTNULL
+    FAIL gen-scalar-04 #40: SELECT round(-94.387, 2)
+    FAIL gen-scalar-04 #41: SELECT CASE 555 = -9 WHEN 19 THEN 12 < 785 WHEN 432 THEN (285) % 7 ELSE length('7up') END
+    FAIL gen-scalar-04 #42: SELECT (12) + (18) LIKE '_2'
+    FAIL gen-scalar-04 #43: SELECT abs(CASE (-20) % -3 WHEN 14 THEN sign(13) WHEN 15 THEN (-8) / 0 ELSE (NULL) - (6) E
+    FAIL gen-scalar-04 #44: SELECT (-20) + (NULL)
+    FAIL gen-scalar-04 #45: SELECT 'x%y' + -3
+    FAIL gen-scalar-04 #46: SELECT CAST(-89.0 AS TEXT)
+    FAIL gen-scalar-04 #47: SELECT iif(NULL NOT IN (-4650e-2, -7, 17), nullif(19, -13), abs(104))
+    FAIL gen-scalar-04 #48: SELECT abs(abs(56.0))
+    FAIL gen-scalar-04 #49: SELECT nullif((CASE WHEN -6 > 170 THEN 6 ELSE -20 END) + ((NULL) % 1), CAST('Hello' || -10
+    FAIL gen-scalar-04 #50: SELECT -6 <> NULL
+    FAIL gen-scalar-05 #1: SELECT CASE WHEN -20 ISNULL THEN 'abc' ELSE -141.0 || '' END
+    FAIL gen-scalar-05 #2: SELECT coalesce(5.0, 9.5)
+    FAIL gen-scalar-05 #3: SELECT (-7) - (-8)
+    FAIL gen-scalar-05 #4: SELECT coalesce('ABC', 'banana')
+    FAIL gen-scalar-05 #5: SELECT 4 GLOB 'A*'
+    FAIL gen-scalar-05 #6: SELECT 439 LIKE 'a!_b' ESCAPE '!'
+    FAIL gen-scalar-05 #7: SELECT 7 != -93.5
+    FAIL gen-scalar-05 #8: SELECT min((368) / 0, (NULL) * 910)
+    FAIL gen-scalar-05 #9: SELECT '' * 1.0 IS '12'
+    FAIL gen-scalar-05 #10: SELECT abs(45.5) IS NOT DISTINCT FROM -42.5
+    FAIL gen-scalar-05 #11: SELECT abs(-19)
+    FAIL gen-scalar-05 #12: SELECT '7up' || 'ABC' || abs(749)
+    FAIL gen-scalar-05 #13: SELECT CASE WHEN 863 <> 15 THEN '12' ELSE '12' END
+    FAIL gen-scalar-05 #14: SELECT (12.25) + (9)
+    FAIL gen-scalar-05 #15: SELECT (NULL > (16) - (-10)) AND (NOT (19 GLOB 'A*'))
+    FAIL gen-scalar-05 #16: SELECT (length('3.5')) % 7 ISNULL
+    FAIL gen-scalar-05 #17: SELECT '7up' < 'x%y'
+    FAIL gen-scalar-05 #18: SELECT ((0) * 4) * 12
+    FAIL gen-scalar-05 #19: SELECT abs(min(NULL, -14)) LIKE 'x!%y' ESCAPE '!'
+    FAIL gen-scalar-05 #20: SELECT 2 LIKE 'a!_b' ESCAPE '!'
+    FAIL gen-scalar-05 #21: SELECT (780 < 89) OR (4 = 365)
+    FAIL gen-scalar-05 #22: SELECT CAST(abs(824) AS TEXT)
+    FAIL gen-scalar-05 #23: SELECT (1 > 331) OR (-9 = 13)
+    FAIL gen-scalar-05 #24: SELECT min('7up', 'Hello') || NULL || '3.5'
+    FAIL gen-scalar-05 #25: SELECT (nullif(-9, 101) GLOB '[0-9]*') OR ('0' IS NOT length('zz'))
+    FAIL gen-scalar-05 #26: SELECT coalesce(coalesce(3, NULL), CASE WHEN -12 = 17 THEN NULL ELSE NULL END) != -25.0
+    FAIL gen-scalar-05 #27: SELECT ltrim(CAST(15 AS TEXT))
+    FAIL gen-scalar-05 #28: SELECT (28.75) * -4 > CAST(1 AS TEXT)
+    FAIL gen-scalar-05 #29: SELECT ' x ' NOT LIKE '_'
+    FAIL gen-scalar-05 #30: SELECT '3.5' IS -1
+    FAIL gen-scalar-05 #31: SELECT (('a' < '') AND ((-3 > 1) AND (89 < 190))) AND ('3.5' + 0 != NULL)
+    FAIL gen-scalar-05 #32: SELECT sign(-(948)) IS NOT NULL
+    FAIL gen-scalar-05 #33: SELECT substr('0', 5)
+    FAIL gen-scalar-05 #34: SELECT coalesce(substr(iif(13 > 1, 'banana', '3.5'), 2, 3), rtrim('' || 'abc', 'ab'))
+    FAIL gen-scalar-05 #35: SELECT NOT (((3 <> 5) AND (67 = 596)) AND ((18 > 1) OR (-20 <> 589)))
+    FAIL gen-scalar-05 #36: SELECT 'ABC' || ' x ' IS NOT NULL
+    FAIL gen-scalar-05 #37: SELECT sign(62)
+    FAIL gen-scalar-05 #38: SELECT ('banana' == '12') AND ((-5 = 347) OR (17 <> 708))
+    FAIL gen-scalar-05 #39: SELECT CASE WHEN max('0', 'x%y') NOT LIKE '_' THEN (iif(2 > -10, -6, NULL)) / 4 ELSE (299)
+    FAIL gen-scalar-05 #40: SELECT (-(171)) / 1
+    FAIL gen-scalar-05 #41: SELECT min('x%y', 'B')
+    FAIL gen-scalar-05 #42: SELECT '' < -7900e-2
+    FAIL gen-scalar-05 #43: SELECT CAST(nullif('', coalesce('ABC', 'zz')) AS NUMERIC)
+    FAIL gen-scalar-05 #44: SELECT (NULL IS DISTINCT FROM -48.875) OR (-9.5 IN (705))
+    FAIL gen-scalar-05 #45: SELECT ((15) * -19 NOT BETWEEN '1e2' AND 6) OR (upper('ABC') IS NOT iif(-13 < 4, 14, -6))
+    FAIL gen-scalar-05 #46: SELECT -14 BETWEEN 30.0 AND -8
+    FAIL gen-scalar-05 #47: SELECT NULL GLOB 'a*'
+    FAIL gen-scalar-05 #48: SELECT -19 != 10
+    FAIL gen-scalar-05 #49: SELECT (iif(93 < -20, -1, NULL)) / 1
+    FAIL gen-scalar-05 #50: SELECT length(substr('a_b', 3, 1))
+    FAIL gen-scalar-06 #1: SELECT substring('zz' || 'x%y', 1)
+    FAIL gen-scalar-06 #2: SELECT (round(86.440, 2)) + (NULL)
+    FAIL gen-scalar-06 #3: SELECT (-(-4)) % -5
+    FAIL gen-scalar-06 #4: SELECT substring('-4', 3)
+    FAIL gen-scalar-06 #5: SELECT ('abc' != 'a_b') AND (6 == 736)
+    FAIL gen-scalar-06 #6: SELECT iif(734 < 16, 'banana', 'Hello')
+    FAIL gen-scalar-06 #7: SELECT (-8 <> -18) AND (-16 > -17)
+    FAIL gen-scalar-06 #8: SELECT max(892, 'zz' LIKE 'x!%y' ESCAPE '!', CAST(substr(' x ', 0) AS INTEGER))
+    FAIL gen-scalar-06 #9: SELECT nullif(-34.875 || '', CAST(-4 AS TEXT))
+    FAIL gen-scalar-06 #10: SELECT (771 > 467) OR (-5 < -19)
+    FAIL gen-scalar-06 #11: SELECT CASE WHEN 12 < -3 THEN 554 ELSE 4 END
+    FAIL gen-scalar-06 #12: SELECT round(67.213, 0) BETWEEN 'abc' AND '12'
+    FAIL gen-scalar-06 #13: SELECT 111.5 || ''
+    FAIL gen-scalar-06 #14: SELECT (1 <> 398) OR (12 < 11)
+    FAIL gen-scalar-06 #15: SELECT 4 > 20 GLOB '*'
+    FAIL gen-scalar-06 #16: SELECT substr(NULL, -4, 3)
+    FAIL gen-scalar-06 #17: SELECT (-12) % 0
+    FAIL gen-scalar-06 #18: SELECT abs(3712.5e-2)
+    FAIL gen-scalar-06 #19: SELECT ' x ' || 956 < (3) - (9)
+    FAIL gen-scalar-06 #20: SELECT replace(typeof((74) - (17)), '', 'zz')
+    FAIL gen-scalar-06 #21: SELECT instr('Hello', CASE WHEN 5 = -14 THEN ' x ' ELSE 'Hello' END)
+    FAIL gen-scalar-06 #22: SELECT '' || '1e2'
+    FAIL gen-scalar-06 #23: SELECT CASE WHEN (768) - (-8) NOT IN (2400e-2, 25.5) THEN '7up' || 'ABC' || substring('1e2
+    FAIL gen-scalar-06 #24: SELECT CAST(replace('abc', '1', 'a') AS REAL)
+    FAIL gen-scalar-06 #25: SELECT 916 LIKE 'x!%y' ESCAPE '!'
+    FAIL gen-scalar-06 #26: SELECT CASE WHEN (13 <> -13) AND (190 = 15) THEN iif(-3 > 9, 'a_b', '7up') ELSE CAST(-6 AS
+    FAIL gen-scalar-06 #27: SELECT ltrim('a', ' x')
+    FAIL gen-scalar-06 #28: SELECT substring(CASE WHEN 528 <> 1 THEN 'banana' ELSE 'x%y' END, 4)
+    FAIL gen-scalar-06 #29: SELECT iif('1e2' != 'abc', 959, (4) / -1) = -112.0
+    FAIL gen-scalar-06 #30: SELECT lower('zz')
+    FAIL gen-scalar-06 #31: SELECT iif(('a' LIKE '%!%%' ESCAPE '!') AND (11 < NULL), replace('B', 'x', '7up'), typeof(
+    FAIL gen-scalar-06 #32: SELECT (391) / 9 <= NULL
+    FAIL gen-scalar-06 #33: SELECT substr(coalesce(CAST(-176.0 AS TEXT), 'ABC'), 2)
+    FAIL gen-scalar-06 #34: SELECT ((2) / 4.0) + (6)
+    FAIL gen-scalar-06 #35: SELECT (NULL) % -3
+    FAIL gen-scalar-06 #36: SELECT substr('ABC', 0) LIKE '%a'
+    FAIL gen-scalar-06 #37: SELECT (-13 < -14) OR (39 < 266)
+    FAIL gen-scalar-06 #38: SELECT replace('a', '1', '7up')
+    FAIL gen-scalar-06 #39: SELECT 'x%y' + 2.5
+    FAIL gen-scalar-06 #40: SELECT NULL BETWEEN '12' AND 'x%y'
+    FAIL gen-scalar-06 #41: SELECT (-6 = 6) OR (-1 = 708)
+    FAIL gen-scalar-06 #42: SELECT lower('banana')
+    FAIL gen-scalar-06 #43: SELECT NOT ('x%y' <= 'banana')
+    FAIL gen-scalar-06 #44: SELECT (nullif(instr('ABC', 'a'), iif(-14 < -7, -17, 4))) / 4.0
+    FAIL gen-scalar-06 #45: SELECT (-(191)) * 6
+    FAIL gen-scalar-06 #46: SELECT 'zz' * 1.0
+    FAIL gen-scalar-06 #47: SELECT typeof(676)
+    FAIL gen-scalar-06 #48: SELECT min(coalesce(substr('B', 3), iif(-4 < 20, '1e2', 'B')), iif('0' IS DISTINCT FROM 'a
+    FAIL gen-scalar-06 #49: SELECT (NOT (6 = 745)) AND (98.0 ISNULL)
+    FAIL gen-scalar-06 #50: SELECT 193.0 || '' NOT LIKE '%an%'
+    FAIL gen-scalar-07 #1: SELECT abs(-4) IS NOT DISTINCT FROM lower('zz')
+    FAIL gen-scalar-07 #2: SELECT lower('')
+    FAIL gen-scalar-07 #3: SELECT (CASE WHEN -13 > 0 THEN -8 ELSE 2 END) % 0
+    FAIL gen-scalar-07 #4: SELECT CASE WHEN -13 = 47 THEN 708 ELSE -1 END
+    FAIL gen-scalar-07 #5: SELECT 15.0 || ''
+    FAIL gen-scalar-07 #6: SELECT CAST('3.5' AS INTEGER)
+    FAIL gen-scalar-07 #7: SELECT CAST(CAST(-363.0 AS TEXT) AS REAL)
+    FAIL gen-scalar-07 #8: SELECT 'ABC' IS DISTINCT FROM 59.0
+    FAIL gen-scalar-07 #9: SELECT -13 LIKE '%!%%' ESCAPE '!'
+    FAIL gen-scalar-07 #10: SELECT CASE WHEN 627 < -2 THEN 694 ELSE -5 END IN ('Hello')
+    FAIL gen-scalar-07 #11: SELECT replace(substring('banana', 2), '1', NULL) || (CAST('0' AS INTEGER)) / 7
+    FAIL gen-scalar-07 #12: SELECT abs(CAST('B' AS REAL))
+    FAIL gen-scalar-07 #13: SELECT abs(instr('Hello', 'ABC'))
+    FAIL gen-scalar-07 #14: SELECT ('' + 1 NOT BETWEEN -2.0 AND -9) OR (CASE 835 WHEN 128 THEN 188 WHEN -18 THEN -3 EL
+    FAIL gen-scalar-07 #15: SELECT ((461) % 9) * 1
+    FAIL gen-scalar-07 #16: SELECT CAST('Hello' AS NUMERIC) IN (NULL, 'a_b')
+    FAIL gen-scalar-07 #17: SELECT -(CASE 15 WHEN 17 THEN 5 WHEN 346 THEN 2 ELSE 616 END)
+    FAIL gen-scalar-07 #18: SELECT (-10) / -8.0
+    FAIL gen-scalar-07 #19: SELECT CAST('x%y' AS INTEGER)
+    FAIL gen-scalar-07 #20: SELECT CAST('-4' AS NUMERIC)
+    FAIL gen-scalar-07 #21: SELECT iif(-20 = -12, -11, 810)
+    FAIL gen-scalar-07 #22: SELECT CASE WHEN (634 < -14) OR (-17 = -14) THEN min('banana', '') ELSE 'abc' END
+    FAIL gen-scalar-07 #23: SELECT upper(trim('1e2') || -17 = 16)
+    FAIL gen-scalar-07 #24: SELECT CAST(8 AS TEXT) LIKE ''
+    FAIL gen-scalar-07 #25: SELECT max((503) / 6, CASE 2 WHEN 7 THEN -1 WHEN -12 THEN 5 ELSE -19 END, length('3.5'))
+    FAIL gen-scalar-07 #26: SELECT (-(-13)) / 2.0
+    FAIL gen-scalar-07 #27: SELECT coalesce(6, 818) IS DISTINCT FROM -18
+    FAIL gen-scalar-07 #28: SELECT -4 <> -0.75
+    FAIL gen-scalar-07 #29: SELECT (-6) % -5 IS NOT NULL
+    FAIL gen-scalar-07 #30: SELECT substring(coalesce(substring('B', 2), CAST(-40.5 AS TEXT)), 3)
+    FAIL gen-scalar-07 #31: SELECT (730) + (10)
+    FAIL gen-scalar-07 #32: SELECT iif(405 < 429, NULL, -17)
+    FAIL gen-scalar-07 #33: SELECT sign(6)
+    FAIL gen-scalar-07 #34: SELECT abs(-7) LIKE 'x!%y' ESCAPE '!'
+    FAIL gen-scalar-07 #35: SELECT 875 LIKE 'a!_b' ESCAPE '!'
+    FAIL gen-scalar-07 #36: SELECT min((-6) * 11, -9 <> 292)
+    FAIL gen-scalar-07 #37: SELECT ((0 = 16) OR (6 > 16)) AND (NULL IS DISTINCT FROM NULL)
+    FAIL gen-scalar-07 #38: SELECT abs(-183.0)
+    FAIL gen-scalar-07 #39: SELECT CASE iif(16 < -13, 21, 10) WHEN -6 THEN NULL WHEN 0 THEN 0 ELSE 342 END
+    FAIL gen-scalar-07 #40: SELECT substring('a', 4)
+    FAIL gen-scalar-07 #41: SELECT CASE sign(13) WHEN 91 THEN sign(4) WHEN -19 THEN sign(16) ELSE iif(669 < 905, 69, -
+    FAIL gen-scalar-07 #42: SELECT '7up' + 1
+    FAIL gen-scalar-07 #43: SELECT (20) - (-8)
+    FAIL gen-scalar-07 #44: SELECT (546) + (12) LIKE '%!%%' ESCAPE '!'
+    FAIL gen-scalar-07 #45: SELECT CAST(rtrim('1e2') AS REAL)
+    FAIL gen-scalar-07 #46: SELECT replace('7up', 'an', 'ABC')
+    FAIL gen-scalar-07 #47: SELECT CASE WHEN substring(' x ', 3) LIKE 'a!_b' ESCAPE '!' THEN 195 ELSE 521 END
+    FAIL gen-scalar-07 #48: SELECT abs(coalesce(' x ' + 1, (339) / 0.0))
+    FAIL gen-scalar-07 #49: SELECT (CASE WHEN 1 > -10 THEN -16 ELSE 3 END) * -5
+    FAIL gen-scalar-07 #50: SELECT ltrim(substring('', 1), 'a')
+    FAIL gen-scalar-08 #1: SELECT -348.0 IS NULL
+    FAIL gen-scalar-08 #2: SELECT 'x%y' || coalesce('3.5', 'a')
+    FAIL gen-scalar-08 #3: SELECT sign(-18)
+    FAIL gen-scalar-08 #4: SELECT sign(-5)
+    FAIL gen-scalar-08 #5: SELECT iif(318 IS DISTINCT FROM -42.625, CASE WHEN 313 < -19 THEN -19 ELSE 20 END, (NULL) 
+    FAIL gen-scalar-08 #6: SELECT (-51.0) * -11
+    FAIL gen-scalar-08 #7: SELECT replace(iif(19 < -16, 'Hello', ' x '), 'an', 'a_b')
+    FAIL gen-scalar-08 #8: SELECT substring('12', 3)
+    FAIL gen-scalar-08 #9: SELECT 1.5 IS NOT NULL
+    FAIL gen-scalar-08 #10: SELECT CASE WHEN 779 < 18 THEN 'ABC' ELSE 'banana' END
+    FAIL gen-scalar-08 #11: SELECT (178) / 4
+    FAIL gen-scalar-08 #12: SELECT (min((-7) % 1, instr('ABC', 'abc'), CASE WHEN -9 = 13 THEN NULL ELSE 19 END)) + (-5
+    FAIL gen-scalar-08 #13: SELECT coalesce(13.0, -46.25) IS NOT NULL
+    FAIL gen-scalar-08 #14: SELECT NOT (upper('ABC') IS NOT NULL)
+    FAIL gen-scalar-08 #15: SELECT nullif(nullif(NULL, -20), 113)
+    FAIL gen-scalar-08 #16: SELECT 'B' BETWEEN 29.25 AND -16
+    FAIL gen-scalar-08 #17: SELECT -7 IS NOT NULL
+    FAIL gen-scalar-08 #18: SELECT '-4' LIKE 'a!_b' ESCAPE '!'
+    FAIL gen-scalar-08 #19: SELECT -8 <> 9
+    FAIL gen-scalar-08 #20: SELECT ((27) * -16) + (CAST('a_b' AS INTEGER))
+    FAIL gen-scalar-08 #21: SELECT (iif(133 BETWEEN 20 AND 10.0, (-4) / -5, instr('Hello', '12'))) + ((752 > -9) AND (
+    FAIL gen-scalar-08 #22: SELECT (NOT (11 = 2)) AND (11 IS NULL)
+    FAIL gen-scalar-08 #23: SELECT 8 >= CASE WHEN 861 <> 4 THEN 559 ELSE -19 END
+    FAIL gen-scalar-08 #24: SELECT CASE WHEN 19 IN (330, 20, 'a') THEN 'B' ELSE replace('zz', '', '1e2') END
+    FAIL gen-scalar-08 #25: SELECT nullif('zz', '12') NOT BETWEEN NULL AND 74.25
+    FAIL gen-scalar-08 #26: SELECT (18) - (771) BETWEEN -18 AND 912
+    FAIL gen-scalar-08 #27: SELECT abs(71.0)
+    FAIL gen-scalar-08 #28: SELECT replace(-7.625 || '', '1', 'x%y')
+    FAIL gen-scalar-08 #29: SELECT CASE WHEN 20 <> 2 THEN -5 ELSE NULL END
+    FAIL gen-scalar-08 #30: SELECT -5 LIKE '%!%%' ESCAPE '!'
+    FAIL gen-scalar-08 #31: SELECT replace('B', 'x', 'Hello')
+    FAIL gen-scalar-08 #32: SELECT 'banana' LIKE '%an%'
+    FAIL gen-scalar-08 #33: SELECT CAST('12' AS INTEGER)
+    FAIL gen-scalar-08 #34: SELECT CAST(NULL AS TEXT)
+    FAIL gen-scalar-08 #35: SELECT min(nullif('a', NULL), NULL || 171)
+    FAIL gen-scalar-08 #36: SELECT iif(819 = -17, 'x%y', 'a')
+    FAIL gen-scalar-08 #37: SELECT (substring('abc', 4) GLOB '*') AND (('12' NOT IN (19, '-4', -39.125)) OR ('a_b' GLO
+    FAIL gen-scalar-08 #38: SELECT -((662) % 0)
+    FAIL gen-scalar-08 #39: SELECT (649) * 9
+    FAIL gen-scalar-08 #40: SELECT '0' LIKE '_'
+    FAIL gen-scalar-08 #41: SELECT abs(' x ' * 1.0)
+    FAIL gen-scalar-08 #42: SELECT upper(rtrim('-4'))
+    FAIL gen-scalar-08 #43: SELECT CAST(7350e-2 AS TEXT)
+    FAIL gen-scalar-08 #44: SELECT substring('Hello', 2) || 'zz'
+    FAIL gen-scalar-08 #45: SELECT max('-4', 'zz')
+    FAIL gen-scalar-08 #46: SELECT nullif(iif(555 IN (NULL), 'ABC' || 'abc', 'a'), rtrim(typeof('a'), '1'))
+    FAIL gen-scalar-08 #47: SELECT coalesce(-11.5, round(78.490))
+    FAIL gen-scalar-08 #48: SELECT ' x ' + 1
+    FAIL gen-scalar-08 #49: SELECT CAST(min(coalesce('7up', NULL), nullif('-4', ' x ')) AS NUMERIC)
+    FAIL gen-scalar-08 #50: SELECT CAST((0) + (295) AS TEXT)
+    FAIL gen-where-01 #1: SELECT id, CAST(b AS NUMERIC) FROM g WHERE NOT ((d IS NOT NULL) AND (f LIKE '%')) ORDER BY
+    FAIL gen-where-01 #2: SELECT id, a, abs(b) FROM g ORDER BY a DESC, f, id
+    FAIL gen-where-01 #3: SELECT id, CASE WHEN a < '7' THEN 'y' ELSE 'n' END, length(a) FROM g WHERE f > 'z' ORDER B
+    FAIL gen-where-01 #4: SELECT id, coalesce(e, e, 'none'), a || '|' FROM g WHERE ((b = 'x') OR (e BETWEEN 'abc' AN
+    FAIL gen-where-01 #5: SELECT id, upper(c) FROM g WHERE e BETWEEN '5' AND 'abc' ORDER BY a % 3, b DESC, id
+    FAIL gen-where-01 #6: SELECT id, substr(c, 2, 1) FROM g WHERE a IS NOT 10 ORDER BY a % 3 NULLS FIRST, length(c) 
+    FAIL gen-where-01 #7: SELECT id, e = f, a + 1 FROM g WHERE c >= 'abc' ORDER BY typeof(e), id
+    FAIL gen-where-01 #8: SELECT id, a + '2', upper(f) FROM g WHERE a IS 'x' ORDER BY c, id
+    FAIL gen-where-01 #9: SELECT id, a + 1, max(a, d) FROM g WHERE b > a ORDER BY c DESC, id
+    FAIL gen-where-01 #10: SELECT id, length(b) FROM g ORDER BY a, d DESC NULLS FIRST, id
+    FAIL gen-where-01 #11: SELECT id, f || '|', a * 2 - e FROM g WHERE (c NOT LIKE '1%') OR (e <= 5) ORDER BY a, leng
+    FAIL gen-where-01 #12: SELECT id, b / 0, length(d) FROM g WHERE f <= 'b' ORDER BY f DESC, id
+    FAIL gen-where-01 #13: SELECT id, a * 2 - e, e || '|' FROM g ORDER BY c DESC, typeof(e), id
+    FAIL gen-where-01 #14: SELECT id, typeof(c) FROM g WHERE f < 'apple' ORDER BY typeof(e) DESC, typeof(e) NULLS LAS
+    FAIL gen-where-01 #15: SELECT id, CASE WHEN a IS NOT NULL THEN 'y' ELSE 'n' END FROM g WHERE (f = 'b') AND (f >= 
+    FAIL gen-where-01 #16: SELECT id, coalesce(a, a, 'none'), b / a FROM g WHERE b IS NOT NULL ORDER BY d, id LIMIT 1
+    FAIL gen-where-01 #17: SELECT id, typeof(e), abs(d) FROM g WHERE a = 5 ORDER BY length(c), typeof(e), id
+    FAIL gen-where-01 #18: SELECT id, a + '2' FROM g WHERE d NOT IN ('abc', 3) ORDER BY typeof(e) DESC, c NULLS LAST,
+    FAIL gen-where-01 #19: SELECT id, a / 0 FROM g ORDER BY e, c DESC, id
+    FAIL gen-where-01 #20: SELECT id, max(a, d) FROM g WHERE e != 0 ORDER BY f COLLATE NOCASE, id
+    FAIL gen-where-01 #21: SELECT DISTINCT length(f) FROM g WHERE c BETWEEN '12' AND ''
+    FAIL gen-where-01 #22: SELECT id, a / a, b || '|' FROM g WHERE e IS 0 ORDER BY a, id
+    FAIL gen-where-01 #23: SELECT id, a + 1 FROM g WHERE c LIKE 'a%c' ORDER BY typeof(e), id
+    FAIL gen-where-01 #24: SELECT id, a + 0.5, CASE WHEN b > 2 THEN 'y' ELSE 'n' END FROM g WHERE a IS NOT NULL ORDER
+    FAIL gen-where-01 #25: SELECT id, typeof(a) FROM g WHERE b IN (-0.25, 2) ORDER BY a, id LIMIT 3
+    FAIL gen-where-01 #26: SELECT id, abs(d), typeof(e) FROM g WHERE NOT (f IS NOT 'b') ORDER BY f DESC, id
+    FAIL gen-where-01 #27: SELECT id, upper(c) FROM g ORDER BY f, id
+    FAIL gen-where-01 #28: SELECT id, a * 2 - e FROM g WHERE d != e ORDER BY e, id
+    FAIL gen-where-01 #29: SELECT id, CASE WHEN c LIKE 'A_C' THEN 'y' ELSE 'n' END, max(a, b) FROM g WHERE a NOT IN (
+    FAIL gen-where-01 #30: SELECT DISTINCT CAST(b AS INTEGER) FROM g
+    FAIL gen-where-01 #31: SELECT id, CAST(d AS TEXT) FROM g WHERE f LIKE 'h%o' ORDER BY f, b DESC NULLS LAST, id LIM
+    FAIL gen-where-01 #32: SELECT id, upper(c) FROM g WHERE f IS 'PEAR' ORDER BY c COLLATE NOCASE, id
+    FAIL gen-where-01 #33: SELECT id, c, upper(c) FROM g WHERE d <= c ORDER BY a, d, id
+    FAIL gen-where-01 #34: SELECT id, a * 2 - e, a * 2 - e FROM g WHERE (e != 'a') AND ((c = 'abc') OR (f > 'Kiwi')) 
+    FAIL gen-where-01 #35: SELECT id, b || '|', b / a FROM g WHERE b < 10 ORDER BY c COLLATE NOCASE NULLS FIRST, id
+    FAIL gen-where-01 #36: SELECT id, CAST(d AS NUMERIC), a * 2 - e FROM g WHERE NOT (c <= 12) ORDER BY f DESC, id
+    FAIL gen-where-01 #37: SELECT id, d, a + '2' FROM g ORDER BY d DESC, a % 3 DESC NULLS FIRST, id
+    FAIL gen-where-01 #38: SELECT id, max(a, b), max(a, b) FROM g WHERE (f > e) OR (b IN (2, 2)) ORDER BY f COLLATE N
+    FAIL gen-where-01 #39: SELECT DISTINCT b / 0 FROM g WHERE a IN (5, -3)
+    FAIL gen-where-01 #40: SELECT id, length(e), upper(c) FROM g WHERE (f BETWEEN 'z' AND 'z') OR (a < 'x') ORDER BY 
+    FAIL gen-where-02 #1: SELECT id, substr(c, 3, 1) FROM g WHERE a BETWEEN 10 AND -3 ORDER BY b, id LIMIT 3 OFFSET 
+    FAIL gen-where-02 #2: SELECT id, a + '2' FROM g WHERE f IS NOT NULL ORDER BY c DESC, id
+    FAIL gen-where-02 #3: SELECT id, a FROM g WHERE c = 'a' ORDER BY typeof(e), id
+    FAIL gen-where-02 #4: SELECT id, a + d, b / 4.0 FROM g WHERE a IS NOT 5 ORDER BY a DESC, c COLLATE NOCASE, id
+    FAIL gen-where-02 #5: SELECT id, f FROM g WHERE f IS NULL ORDER BY a % 3 DESC, id LIMIT 1
+    FAIL gen-where-02 #6: SELECT id, upper(c), CAST(b AS NUMERIC) FROM g WHERE f > 'z' ORDER BY a % 3, id LIMIT 2
+    FAIL gen-where-02 #7: SELECT id, CASE WHEN f IS NULL THEN 'y' ELSE 'n' END, upper(c) FROM g WHERE e IS NULL ORDE
+    FAIL gen-where-02 #8: SELECT id, max(a, b), abs(a) FROM g WHERE a IS NULL ORDER BY e DESC, id
+    FAIL gen-where-02 #9: SELECT id, b = e FROM g WHERE b NOT IN (-0.25, 'x') ORDER BY c COLLATE NOCASE, typeof(e), 
+    FAIL gen-where-02 #10: SELECT id, coalesce(f, f, 'none'), length(d) FROM g WHERE f <= a ORDER BY a % 3 DESC NULLS
+    FAIL gen-where-02 #11: SELECT id, upper(c), CASE WHEN d IS NULL THEN 'y' ELSE 'n' END FROM g WHERE (d = 3) AND (c
+    FAIL gen-where-02 #12: SELECT DISTINCT CASE WHEN f > a THEN 'y' ELSE 'n' END FROM g WHERE f BETWEEN 'b' AND 'z'
+    FAIL gen-where-02 #13: SELECT id, upper(f), abs(d) FROM g WHERE a <= 2.0 ORDER BY f DESC, c COLLATE NOCASE DESC N
+    FAIL gen-where-02 #14: SELECT id, a * 2 - e FROM g WHERE e BETWEEN 'a' AND 'a' ORDER BY f COLLATE NOCASE, f DESC,
+    FAIL gen-where-02 #15: SELECT id, c || '|', b / 2 FROM g WHERE a > 0 ORDER BY a, c, id
+    FAIL gen-where-02 #16: SELECT id, upper(f), coalesce(b, e, 'none') FROM g WHERE a >= e ORDER BY e DESC, a, id
+    FAIL gen-where-02 #17: SELECT id, c, CASE WHEN f BETWEEN 'Kiwi' AND 'z' THEN 'y' ELSE 'n' END FROM g ORDER BY e, 
+    FAIL gen-where-02 #18: SELECT id, max(a, b), a + b FROM g WHERE a IS 0 ORDER BY f NULLS FIRST, a % 3 DESC, id LIM
+    FAIL gen-where-02 #19: SELECT id, d, length(c) FROM g WHERE a IS '7' ORDER BY length(c) DESC, id LIMIT 5
+    FAIL gen-where-02 #20: SELECT id, d FROM g WHERE b IS NULL ORDER BY f, e, id
+    FAIL gen-where-02 #21: SELECT id, f FROM g WHERE b > a ORDER BY c, id
+    FAIL gen-where-02 #22: SELECT DISTINCT a * 2 - e FROM g WHERE f >= 'apple'
+    FAIL gen-where-02 #23: SELECT id, upper(c) FROM g WHERE b IN (0, -0.25) ORDER BY a DESC, f DESC NULLS LAST, id
+    FAIL gen-where-02 #24: SELECT id, a * 2 - e FROM g ORDER BY length(c), id
+    FAIL gen-where-02 #25: SELECT id, f || '|', max(a, b) FROM g WHERE e IN ('abc', '5') ORDER BY a % 3, id
+    FAIL gen-where-02 #26: SELECT id, a, typeof(f) FROM g WHERE b IN (10, 2) ORDER BY length(c) NULLS FIRST, id
+    FAIL gen-where-02 #27: SELECT id, a * 2 - e FROM g WHERE a BETWEEN 5 AND '7' ORDER BY b DESC, id LIMIT 1
+    FAIL gen-where-02 #28: SELECT id, coalesce(e, c, 'none'), length(a) FROM g WHERE f = 'apple' ORDER BY f COLLATE N
+    FAIL gen-where-02 #29: SELECT id, max(a, b) FROM g WHERE f LIKE '%' ORDER BY f COLLATE NOCASE DESC, c, id
+    FAIL gen-where-02 #30: SELECT id, d, a + 0.5 FROM g ORDER BY f, id
+    FAIL gen-where-02 #31: SELECT DISTINCT substr(f, 1, 1) FROM g WHERE NOT (f LIKE '%')
+    FAIL gen-where-02 #32: SELECT id, CAST(c AS INTEGER) FROM g WHERE d BETWEEN 2.5 AND 'abc' ORDER BY a % 3 NULLS LA
+    FAIL gen-where-02 #33: SELECT id, CAST(a AS NUMERIC), c < a FROM g WHERE c IS NOT NULL ORDER BY f COLLATE NOCASE,
+    FAIL gen-where-02 #34: SELECT id, a + b FROM g WHERE c <= '' ORDER BY a % 3 DESC, id
+    FAIL gen-where-02 #35: SELECT id, a + '2', CAST(a AS TEXT) FROM g WHERE e <= 5.0 ORDER BY f, id LIMIT 1 OFFSET 2
+    FAIL gen-where-02 #36: SELECT id, substr(f, 1, 3) FROM g WHERE e != 0 ORDER BY d DESC NULLS FIRST, typeof(e) DESC
+    FAIL gen-where-02 #37: SELECT id, substr(f, 3, 1) FROM g WHERE (f BETWEEN 'apple' AND 'Kiwi') AND (e IS NOT NULL)
+    FAIL gen-where-02 #38: SELECT id, substr(f, 2, 1) FROM g WHERE e BETWEEN 0 AND 5.0 ORDER BY a, d, id
+    FAIL gen-where-02 #39: SELECT id, length(f), coalesce(b, b, 'none') FROM g WHERE f < 'z' ORDER BY d, length(c) DE
+    FAIL gen-where-02 #40: SELECT id, b, f || '|' FROM g WHERE NOT ((f BETWEEN 'apple' AND 'b') OR (f < 'b')) ORDER B
+    FAIL gen-where-03 #1: SELECT id, f > f, coalesce(e, d, 'none') FROM g ORDER BY b, id
+    FAIL gen-where-03 #2: SELECT id, b FROM g WHERE b >= b ORDER BY c COLLATE NOCASE DESC, a, id
+    FAIL gen-where-03 #3: SELECT id, CASE WHEN f IS NULL THEN 'y' ELSE 'n' END FROM g WHERE a > '2' ORDER BY b, id
+    FAIL gen-where-03 #4: SELECT id, b FROM g ORDER BY f, id
+    FAIL gen-where-03 #5: SELECT DISTINCT max(a, b) FROM g WHERE c >= ''
+    FAIL gen-where-03 #6: SELECT id, f, CAST(d AS NUMERIC) FROM g WHERE a != 0 ORDER BY f DESC, id
+    FAIL gen-where-03 #7: SELECT id, b > e FROM g ORDER BY a % 3 NULLS FIRST, c COLLATE NOCASE, id
+    FAIL gen-where-03 #8: SELECT id, b / a, length(c) FROM g WHERE c LIKE '_' ORDER BY e, typeof(e), id
+    FAIL gen-where-03 #9: SELECT id, a + d, length(c) FROM g WHERE c NOT IN (12, 'a') ORDER BY e, f COLLATE NOCASE, 
+    FAIL gen-where-03 #10: SELECT id, substr(f, 3, 1), a + '2' FROM g WHERE c IN (12, '', NULL) ORDER BY length(c), e
+    FAIL gen-where-03 #11: SELECT DISTINCT a + '2' FROM g WHERE e < 'abc'
+    FAIL gen-where-03 #12: SELECT id, b || '|', max(a, d) FROM g WHERE ((e < 5) AND (c > 'B')) OR ((c IS NULL) OR (e 
+    FAIL gen-where-03 #13: SELECT id, f FROM g WHERE f IS NOT NULL ORDER BY f COLLATE NOCASE DESC, id
+    FAIL gen-where-03 #14: SELECT id, CAST(e AS TEXT), CASE WHEN a != e THEN 'y' ELSE 'n' END FROM g WHERE f > 'Kiwi'
+    FAIL gen-where-03 #15: SELECT DISTINCT CASE WHEN d BETWEEN '7.0' AND 2.5 THEN 'y' ELSE 'n' END FROM g WHERE NOT (
+    FAIL gen-where-03 #16: SELECT id, CAST(b AS NUMERIC) FROM g WHERE f LIKE 'A_C' ORDER BY length(c), id
+    FAIL gen-where-03 #17: SELECT id, CAST(f AS TEXT), e FROM g WHERE d != c ORDER BY typeof(e), id LIMIT 3 OFFSET 1
+    FAIL gen-where-03 #18: SELECT id, length(d), upper(f) FROM g WHERE c IN ('abc', 100) ORDER BY a % 3, id
+    FAIL gen-where-03 #19: SELECT id, abs(a), a * 2 - e FROM g WHERE d NOT IN ('abc', 7) ORDER BY f, length(c) DESC N
+    FAIL gen-where-03 #20: SELECT id, a + 0.5, c FROM g WHERE d < b ORDER BY b, id LIMIT 3 OFFSET 2
+    FAIL gen-where-03 #21: SELECT id, substr(f, 3, 3) FROM g WHERE b IS NOT 10 ORDER BY a % 3, id
+    FAIL gen-where-03 #22: SELECT id, coalesce(c, a, 'none') FROM g WHERE b IN ('2.5', -0.25) ORDER BY length(c) DESC
+    FAIL gen-where-03 #23: SELECT id, a / a, substr(c, 1, 3) FROM g ORDER BY c DESC, id LIMIT 5
+    FAIL gen-where-03 #24: SELECT id, upper(f), e || '|' FROM g ORDER BY f COLLATE NOCASE, length(c) DESC, id
+    FAIL gen-where-03 #25: SELECT id, typeof(f) FROM g ORDER BY f DESC, a NULLS LAST, id
+    FAIL gen-where-03 #26: SELECT id, abs(d), abs(b) FROM g WHERE NOT (c BETWEEN 12 AND 'B') ORDER BY d DESC, f, id
+    FAIL gen-where-03 #27: SELECT id, c FROM g WHERE f BETWEEN 'apple' AND 'PEAR' ORDER BY length(c), id
+    FAIL gen-where-03 #28: SELECT id, e = c FROM g WHERE b < e ORDER BY b DESC, typeof(e), id
+    FAIL gen-where-03 #29: SELECT id, typeof(c) FROM g WHERE (c != '') OR (d NOT IN (2.5, 1.5)) ORDER BY c, id
+    FAIL gen-where-03 #30: SELECT id, CASE WHEN f LIKE 'h%o' THEN 'y' ELSE 'n' END, f || '|' FROM g WHERE b = e ORDER
+    FAIL gen-where-03 #31: SELECT id, a / 4.0, max(a, d) FROM g WHERE f BETWEEN 'Kiwi' AND 'z' ORDER BY c, d, id
+    FAIL gen-where-03 #32: SELECT id, typeof(d) FROM g WHERE d IS NOT NULL ORDER BY e DESC NULLS LAST, id
+    FAIL gen-where-03 #33: SELECT id, b, CASE WHEN f <= 'apple' THEN 'y' ELSE 'n' END FROM g WHERE (a NOT IN (0, 10))
+    FAIL gen-where-03 #34: SELECT DISTINCT c FROM g WHERE c NOT LIKE '%an%'
+    FAIL gen-where-03 #35: SELECT id, upper(f), CASE WHEN c != 'abc' THEN 'y' ELSE 'n' END FROM g WHERE f LIKE '%' OR
+    FAIL gen-where-03 #36: SELECT id, e, upper(c) FROM g WHERE f = 'Kiwi' ORDER BY c COLLATE NOCASE DESC, id
+    FAIL gen-where-03 #37: SELECT id, max(a, d) FROM g WHERE f > 'apple' ORDER BY typeof(e), length(c), id
+    FAIL gen-where-03 #38: SELECT DISTINCT a FROM g WHERE b = 2
+    FAIL gen-where-03 #39: SELECT id, a + '2', c || '|' FROM g WHERE ((c IN (100, '')) OR (e IN ('a', 'abc', NULL))) 
+    FAIL gen-where-03 #40: SELECT id, d FROM g WHERE c IS NOT 'abc' ORDER BY typeof(e), id LIMIT 5 OFFSET 1
+    FAIL gen-where-04 #1: SELECT id, b / 2, b / 4.0 FROM g WHERE f != 'PEAR' ORDER BY f COLLATE NOCASE DESC, f DESC,
+    FAIL gen-where-04 #2: SELECT id, upper(c), coalesce(a, e, 'none') FROM g WHERE f <= e ORDER BY f, id
+    FAIL gen-where-04 #3: SELECT id, d FROM g ORDER BY c COLLATE NOCASE, id
+    FAIL gen-where-04 #4: SELECT id, a + 1, a * 2 - e FROM g WHERE d IN (1.5, '3') ORDER BY typeof(e) DESC, id
+    FAIL gen-where-04 #5: SELECT id, e || '|', f || '|' FROM g WHERE a NOT IN ('x', 10) ORDER BY c COLLATE NOCASE, f
+    FAIL gen-where-04 #6: SELECT id, upper(f) FROM g WHERE (e BETWEEN '5' AND 5) AND (d <= 1.5) ORDER BY a, id
+    FAIL gen-where-04 #7: SELECT id, a || '|', e = b FROM g WHERE f < 'apple' ORDER BY d, a, id
+    FAIL gen-where-04 #8: SELECT id, c FROM g WHERE NOT ((a IS NOT NULL) OR (a IN (10, -3))) ORDER BY f COLLATE NOCA
+    FAIL gen-where-04 #9: SELECT id, e FROM g ORDER BY d, id
+    FAIL gen-where-04 #10: SELECT id, a + 0.5, a * 2 - e FROM g WHERE b IS NOT NULL ORDER BY c NULLS FIRST, c COLLATE
+    FAIL gen-where-04 #11: SELECT id, b / 4.0 FROM g ORDER BY b, e, id LIMIT 5
+    FAIL gen-where-04 #12: SELECT id, max(a, d) FROM g WHERE c IS NOT NULL ORDER BY d, id
+    FAIL gen-where-04 #13: SELECT id, d FROM g WHERE e IS NULL ORDER BY length(c) DESC, id
+    FAIL gen-where-04 #14: SELECT id, a > c, CAST(f AS INTEGER) FROM g WHERE b IN ('2.5', 10) ORDER BY length(c) DESC
+    FAIL gen-where-04 #15: SELECT id, length(a), typeof(b) FROM g ORDER BY f COLLATE NOCASE DESC NULLS FIRST, id LIMI
+    FAIL gen-where-04 #16: SELECT id, coalesce(f, d, 'none') FROM g WHERE NOT (f < 'Kiwi') ORDER BY a % 3, id
+    FAIL gen-where-04 #17: SELECT id, f || '|', CAST(f AS NUMERIC) FROM g WHERE f = e ORDER BY length(c) DESC, c DESC
+    FAIL gen-where-04 #18: SELECT id, d, abs(b) FROM g WHERE NOT (f >= c) ORDER BY f COLLATE NOCASE, id
+    FAIL gen-where-04 #19: SELECT id, a FROM g WHERE (f != 'apple') AND ((b >= '2.5') AND (f IN ('PEAR', 'z'))) ORDER
+    FAIL gen-where-04 #20: SELECT id, abs(b), a * 2 - e FROM g WHERE d >= a ORDER BY c COLLATE NOCASE, id
+    FAIL gen-where-04 #21: SELECT id, a + d, e < b FROM g WHERE d IN (3, 7) ORDER BY d DESC NULLS FIRST, id
+    FAIL gen-where-04 #22: SELECT id, a + b FROM g WHERE a IS '2' ORDER BY a % 3, b DESC, id
+    FAIL gen-where-04 #23: SELECT id, upper(c), length(f) FROM g WHERE b IN (10, 2) ORDER BY e DESC, f COLLATE NOCASE
+    FAIL gen-where-04 #24: SELECT id, max(a, d), upper(f) FROM g WHERE f IS NULL ORDER BY a, f DESC, id
+    FAIL gen-where-04 #25: SELECT id, length(e) FROM g ORDER BY c, a % 3 DESC, id
+    FAIL gen-where-04 #26: SELECT id, typeof(e), CAST(b AS NUMERIC) FROM g WHERE c LIKE '_' ORDER BY b, id LIMIT 1 OF
+    FAIL gen-where-04 #27: SELECT id, b, a || '|' FROM g WHERE a < '2' ORDER BY f COLLATE NOCASE DESC NULLS FIRST, id
+    FAIL gen-where-04 #28: SELECT id, a / a FROM g WHERE b < 0 ORDER BY typeof(e) DESC, typeof(e), id
+    FAIL gen-where-04 #29: SELECT id, c || '|' FROM g WHERE c IS NOT NULL ORDER BY b DESC NULLS FIRST, id LIMIT 5 OFF
+    FAIL gen-where-04 #30: SELECT id, CASE WHEN b >= d THEN 'y' ELSE 'n' END, CASE WHEN c LIKE '%' THEN 'y' ELSE 'n' 
+    FAIL gen-where-04 #31: SELECT id, c, e > d FROM g WHERE b < 1.5 ORDER BY e DESC, typeof(e) DESC, id LIMIT 3 OFFSE
+    FAIL gen-where-04 #32: SELECT id, a / a, a / 4.0 FROM g WHERE NOT (b != 1.5) ORDER BY typeof(e), id
+    FAIL gen-where-04 #33: SELECT id, a + 1 FROM g ORDER BY e, id
+    FAIL gen-where-04 #34: SELECT id, length(e) FROM g ORDER BY e DESC, id
+    FAIL gen-where-04 #35: SELECT id, c || '|' FROM g ORDER BY f COLLATE NOCASE, f DESC, id
+    FAIL gen-where-04 #36: SELECT id, CAST(d AS NUMERIC), a * 2 - e FROM g WHERE e > 'abc' ORDER BY a NULLS FIRST, b,
+    FAIL gen-where-04 #37: SELECT id, a / a, d FROM g WHERE d >= 1.5 ORDER BY e NULLS FIRST, e DESC NULLS FIRST, id
+    FAIL gen-where-04 #38: SELECT id, CASE WHEN b IN (10, -0.25) THEN 'y' ELSE 'n' END, CASE WHEN c NOT LIKE '_2' THE
+    FAIL gen-where-04 #39: SELECT id, upper(f) FROM g WHERE b IN ('2.5', 10) ORDER BY e, typeof(e) DESC, id
+    FAIL gen-where-04 #40: SELECT id, abs(d) FROM g WHERE e IN ('a', 'a', NULL) ORDER BY c COLLATE NOCASE DESC, id
+    FAIL gen-where-05 #1: SELECT id, typeof(c), a + b FROM g WHERE NOT (d IN (3, 3)) ORDER BY typeof(e) NULLS LAST, 
+    FAIL gen-where-05 #2: SELECT id, a * 2 - e, abs(a) FROM g WHERE b != 'x' ORDER BY length(c) DESC, id LIMIT 1
+    FAIL gen-where-05 #3: SELECT id, CAST(d AS INTEGER), substr(f, 1, 3) FROM g WHERE (d < e) OR (f BETWEEN 'apple' 
+    FAIL gen-where-05 #4: SELECT DISTINCT b / 2 FROM g WHERE e IS NOT 'abc'
+    FAIL gen-where-05 #5: SELECT id, a * 2 - e FROM g WHERE f NOT LIKE 'h%o' ORDER BY c COLLATE NOCASE NULLS FIRST, 
+    FAIL gen-where-05 #6: SELECT id, max(a, b), abs(a) FROM g WHERE f IS NOT NULL ORDER BY a, id
+    FAIL gen-where-05 #7: SELECT DISTINCT substr(c, 2, 1) FROM g
+    FAIL gen-where-05 #8: SELECT id, substr(c, 2, 2) FROM g WHERE f IN ('b', 'PEAR', NULL) ORDER BY f COLLATE NOCASE
+    FAIL gen-where-05 #9: SELECT id, typeof(d) FROM g WHERE a IN ('2', 0) ORDER BY typeof(e), id
+    FAIL gen-where-05 #10: SELECT id, f || '|' FROM g WHERE a > -3 ORDER BY c, id LIMIT 1
+    FAIL gen-where-05 #11: SELECT DISTINCT upper(c) FROM g WHERE c LIKE 'a%'
+    FAIL gen-where-05 #12: SELECT id, length(f) FROM g ORDER BY a % 3 NULLS LAST, e, id
+    FAIL gen-where-05 #13: SELECT id, CASE WHEN e = f THEN 'y' ELSE 'n' END FROM g WHERE a BETWEEN 10 AND -3 ORDER BY
+    FAIL gen-where-05 #14: SELECT id, coalesce(d, a, 'none') FROM g WHERE d != c ORDER BY b NULLS FIRST, a % 3, id
+    FAIL gen-where-05 #15: SELECT id, f FROM g WHERE d IN ('7.0', 3) ORDER BY length(c), id
+    FAIL gen-where-05 #16: SELECT id, b / 2, coalesce(d, c, 'none') FROM g WHERE a >= 10 ORDER BY d, length(c), id
+    FAIL gen-where-05 #17: SELECT id, max(a, b), a * 2 - e FROM g WHERE d < 2.5 ORDER BY length(c) DESC, c COLLATE NO
+    FAIL gen-where-05 #18: SELECT id, d, coalesce(e, f, 'none') FROM g WHERE c <= c ORDER BY a, a % 3 NULLS LAST, id
+    FAIL gen-where-05 #19: SELECT id, e, typeof(d) FROM g WHERE (a IS NOT NULL) OR (a >= b) ORDER BY a % 3, c DESC, i
+    FAIL gen-where-05 #20: SELECT id, a + 0.5 FROM g WHERE d = 'abc' ORDER BY d DESC, id
+    FAIL gen-where-05 #21: SELECT id, f FROM g WHERE a IS NULL ORDER BY b, id
+    FAIL gen-where-05 #22: SELECT id, substr(f, 1, 2), f FROM g WHERE f > f ORDER BY c COLLATE NOCASE NULLS FIRST, id
+    FAIL gen-where-05 #23: SELECT id, b FROM g WHERE c IS NOT 'B' ORDER BY length(c), c NULLS LAST, id LIMIT 3
+    FAIL gen-where-05 #24: SELECT id, CASE WHEN a IS NOT NULL THEN 'y' ELSE 'n' END, upper(c) FROM g WHERE f NOT LIKE
+    FAIL gen-where-05 #25: SELECT id, CASE WHEN c = a THEN 'y' ELSE 'n' END FROM g WHERE f LIKE '%an%' ORDER BY c COL
+    FAIL gen-where-05 #26: SELECT id, substr(f, 3, 2), a FROM g WHERE e = 5.0 ORDER BY a % 3 DESC, a, id
+    FAIL gen-where-05 #27: SELECT id, substr(c, 1, 2) FROM g WHERE b > 0 ORDER BY e, id
+    FAIL gen-where-05 #28: SELECT id, c < f, a + 1 FROM g WHERE b >= 10 ORDER BY length(c) DESC, id
+    FAIL gen-where-05 #29: SELECT id, typeof(f), length(e) FROM g WHERE d <= e ORDER BY a % 3, id
+    FAIL gen-where-05 #30: SELECT id, max(a, b) FROM g WHERE a BETWEEN 5 AND 5 ORDER BY a NULLS FIRST, id
+    FAIL gen-where-05 #31: SELECT id, length(e), b > c FROM g ORDER BY f COLLATE NOCASE DESC, id LIMIT 1
+    FAIL gen-where-05 #32: SELECT id, e > e FROM g WHERE f LIKE '%an%' ORDER BY c DESC NULLS LAST, id
+    FAIL gen-where-05 #33: SELECT id, e, length(d) FROM g WHERE d BETWEEN '7.0' AND 3 ORDER BY c COLLATE NOCASE, id
+    FAIL gen-where-05 #34: SELECT id, b = f FROM g WHERE c NOT IN (100, 12) ORDER BY f, c COLLATE NOCASE DESC NULLS L
+    FAIL gen-where-05 #35: SELECT id, e < c, CAST(a AS TEXT) FROM g WHERE c >= '' ORDER BY a, b DESC, id LIMIT 2
+    FAIL gen-where-05 #36: SELECT id, coalesce(b, e, 'none'), CAST(e AS NUMERIC) FROM g WHERE (c > 12) OR (a IS NULL)
+    FAIL gen-where-05 #37: SELECT id, a / 4.0 FROM g WHERE a != 'x' ORDER BY f COLLATE NOCASE DESC, id
+    FAIL gen-where-05 #38: SELECT id, length(b) FROM g WHERE f IN ('z', 'PEAR', NULL) ORDER BY c COLLATE NOCASE, f CO
+    FAIL gen-where-05 #39: SELECT id, upper(c) FROM g WHERE b BETWEEN -0.25 AND '2.5' ORDER BY a % 3 NULLS FIRST, id
+    FAIL gen-where-05 #40: SELECT id, b / 4.0, max(a, d) FROM g ORDER BY length(c) DESC NULLS FIRST, a % 3 DESC, id
+    FAIL gen-groupby-01 #1: SELECT length(c), sum(a), string_agg(f, '/' ORDER BY f, id), count(*) FROM g GROUP BY leng
+    FAIL gen-groupby-01 #2: SELECT typeof(e), sum(b), count(*), sum(DISTINCT a) FROM g GROUP BY typeof(e) HAVING count
+    FAIL gen-groupby-01 #3: SELECT a, b, sum(e) FROM g WHERE (a > 'x') AND (d >= b) GROUP BY a, b HAVING count(*) > 2 
+    FAIL gen-groupby-01 #4: SELECT b > 2, c IS NULL, max(a) - min(a), count(e), avg(b) FROM g GROUP BY b > 2, c IS NUL
+    FAIL gen-groupby-01 #5: SELECT length(c), d, total(a), group_concat(id, '-' ORDER BY id DESC), count(*) FILTER (WH
+    FAIL gen-groupby-01 #6: SELECT upper(f), c IS NULL, sum(a) FILTER (WHERE b > 0) FROM g WHERE c >= 'a' GROUP BY upp
+    FAIL gen-groupby-01 #7: SELECT abs(a) / 10, count(a), max(b), sum(DISTINCT a) FROM g WHERE f != b GROUP BY abs(a) 
+    FAIL gen-groupby-01 #8: SELECT upper(f), avg(a), sum(DISTINCT a), sum(a) FILTER (WHERE b > 0) FROM g WHERE c >= 'a
+    FAIL gen-groupby-01 #9: SELECT c IS NULL, max(b), avg(a), avg(b) FROM g GROUP BY c IS NULL ORDER BY 1
+    FAIL gen-groupby-01 #10: SELECT a % 3, sum(e), group_concat(c, ',' ORDER BY id) FROM g GROUP BY a % 3 ORDER BY 1 DE
+    FAIL gen-groupby-01 #11: SELECT lower(f), sum(a) FILTER (WHERE b > 0), min(c), sum(e) FROM g WHERE d = '7.0' GROUP 
+    FAIL gen-groupby-01 #12: SELECT typeof(e), e, count(e), avg(a) FROM g GROUP BY typeof(e), e HAVING sum(a) > 10 ORDE
+    FAIL gen-groupby-01 #13: SELECT abs(a) / 10, lower(f), sum(a) FILTER (WHERE b > 0) FROM g WHERE a <= b GROUP BY abs
+    FAIL gen-groupby-01 #14: SELECT b > 2, group_concat(id, '-' ORDER BY id DESC), count(DISTINCT a), count(a) FROM g G
+    FAIL gen-groupby-01 #15: SELECT c IS NULL, sum(a) FILTER (WHERE b > 0), group_concat(c, ',' ORDER BY id) FROM g GRO
+    FAIL gen-groupby-01 #16: SELECT length(c), a, sum(e), min(d) FROM g GROUP BY length(c), a ORDER BY 1, 2
+    FAIL gen-groupby-01 #17: SELECT c IS NULL, b > 2, count(DISTINCT lower(f)), sum(a) FROM g WHERE b != -0.25 GROUP BY
+    FAIL gen-groupby-01 #18: SELECT count(*) FILTER (WHERE e IS NULL), min(e), max(c) FROM g
+    FAIL gen-groupby-01 #19: SELECT b > 2, min(d) FROM g WHERE f NOT LIKE '%a' GROUP BY b > 2 HAVING count(*) = 1 ORDER
+    FAIL gen-groupby-01 #20: SELECT count(*) FILTER (WHERE e IS NULL), max(c), total(a) FROM g
+    FAIL gen-groupby-01 #21: SELECT a, count(DISTINCT a) FROM g WHERE (b NOT IN (2, '2.5', NULL)) OR (f LIKE 'A_C') GRO
+    FAIL gen-groupby-01 #22: SELECT a, max(b) FROM g GROUP BY a HAVING max(b) IS NOT NULL ORDER BY 1
+    FAIL gen-groupby-01 #23: SELECT abs(a) / 10, avg(b), max(e) FROM g GROUP BY abs(a) / 10 ORDER BY 1
+    FAIL gen-groupby-01 #24: SELECT length(c), max(c), count(DISTINCT lower(f)), count(*) FILTER (WHERE e IS NULL) FROM
+    FAIL gen-groupby-01 #25: SELECT e, d, min(e), count(DISTINCT a) FROM g GROUP BY e, d ORDER BY 1 DESC, 2
+    FAIL gen-groupby-01 #26: SELECT a, a % 3, max(c) FROM g GROUP BY a, a % 3 ORDER BY 1 DESC, 2
+    FAIL gen-groupby-01 #27: SELECT lower(f), max(e), count(a), string_agg(f, '/' ORDER BY f, id) FROM g WHERE f BETWEE
+    FAIL gen-groupby-01 #28: SELECT lower(f), upper(f), string_agg(f, '/' ORDER BY f, id) FROM g WHERE NOT (f LIKE '%b%
+    FAIL gen-groupby-01 #29: SELECT c, group_concat(id, '-' ORDER BY id DESC), max(c), sum(e) FROM g WHERE NOT (f <= 'P
+    FAIL gen-groupby-01 #30: SELECT a % 3, count(e) FROM g GROUP BY a % 3 ORDER BY 1
+    FAIL gen-groupby-01 #31: SELECT length(c), e, avg(DISTINCT b), group_concat(id, '-' ORDER BY id DESC), string_agg(f
+    FAIL gen-groupby-01 #32: SELECT b, avg(b), avg(a), max(c) FROM g WHERE c = 100 GROUP BY b HAVING count(*) > 2 ORDER
+    FAIL gen-groupby-01 #33: SELECT a % 3, c, count(e) FROM g WHERE b IS NOT NULL GROUP BY a % 3, c ORDER BY 1 DESC, 2
+    FAIL gen-groupby-01 #34: SELECT c, sum(DISTINCT a), max(b) FROM g WHERE (c LIKE 'h%o') AND (d IS NULL) GROUP BY c O
+    FAIL gen-groupby-01 #35: SELECT e, b, count(a), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY e, b HAVING max(b
+    FAIL gen-groupby-01 #36: SELECT b, max(e) FROM g GROUP BY b ORDER BY 1
+    FAIL gen-groupby-01 #37: SELECT count(DISTINCT lower(f)), max(e), total(a) FROM g
+    FAIL gen-groupby-01 #38: SELECT typeof(e), sum(b), max(a) - min(a) FROM g GROUP BY typeof(e) HAVING max(b) IS NOT N
+    FAIL gen-groupby-01 #39: SELECT lower(f), count(a), min(d), sum(e) FROM g GROUP BY lower(f) ORDER BY 1
+    FAIL gen-groupby-01 #40: SELECT length(c), count(*) FILTER (WHERE e IS NULL) FROM g WHERE NOT (c != a) GROUP BY len
+    FAIL gen-groupby-02 #1: SELECT b > 2, min(e), group_concat(c, ',' ORDER BY id) FROM g GROUP BY b > 2 ORDER BY 1
+    FAIL gen-groupby-02 #2: SELECT lower(f), string_agg(f, '/' ORDER BY f, id), sum(e) FROM g WHERE NOT (b BETWEEN 0 A
+    FAIL gen-groupby-02 #3: SELECT e, upper(f), max(a) - min(a), count(e) FROM g GROUP BY e, upper(f) HAVING min(e) < 
+    FAIL gen-groupby-02 #4: SELECT typeof(e), count(e), count(*) FILTER (WHERE e IS NULL), sum(b) FROM g GROUP BY type
+    FAIL gen-groupby-02 #5: SELECT e, min(e) FROM g WHERE b IN (2, 2) GROUP BY e ORDER BY 1 DESC
+    FAIL gen-groupby-02 #6: SELECT d, upper(f), avg(DISTINCT b), min(d) FROM g WHERE f IN ('apple', 'z', NULL) GROUP B
+    FAIL gen-groupby-02 #7: SELECT abs(a) / 10, sum(DISTINCT a), min(e) FROM g WHERE b IS NOT NULL GROUP BY abs(a) / 1
+    FAIL gen-groupby-02 #8: SELECT abs(a) / 10, c IS NULL, string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY abs(a) / 
+    FAIL gen-groupby-02 #9: SELECT lower(f), min(e), max(e), max(a) - min(a) FROM g GROUP BY lower(f) ORDER BY 1
+    FAIL gen-groupby-02 #10: SELECT lower(f), sum(a) FILTER (WHERE b > 0) FROM g GROUP BY lower(f) HAVING min(e) < 5 OR
+    FAIL gen-groupby-02 #11: SELECT a, length(c), count(e) FROM g GROUP BY a, length(c) ORDER BY 1 DESC, 2 DESC
+    FAIL gen-groupby-02 #12: SELECT abs(a) / 10, min(e), max(e), avg(a) FROM g WHERE c LIKE 'h%o' GROUP BY abs(a) / 10 
+    FAIL gen-groupby-02 #13: SELECT b > 2, c, group_concat(c, ',' ORDER BY id), string_agg(f, '/' ORDER BY f, id), min(
+    FAIL gen-groupby-02 #14: SELECT upper(f), max(e) FROM g WHERE b >= 'x' GROUP BY upper(f) ORDER BY 1 DESC
+    FAIL gen-groupby-02 #15: SELECT c IS NULL, b, count(*) FROM g WHERE f LIKE '%a' GROUP BY c IS NULL, b HAVING count(
+    FAIL gen-groupby-02 #16: SELECT c IS NULL, sum(a) FILTER (WHERE b > 0) FROM g GROUP BY c IS NULL HAVING max(b) IS N
+    FAIL gen-groupby-02 #17: SELECT upper(f), b, avg(b), count(DISTINCT lower(f)) FROM g GROUP BY upper(f), b ORDER BY 
+    FAIL gen-groupby-02 #18: SELECT typeof(e), b, count(a), avg(b), max(c) FROM g GROUP BY typeof(e), b ORDER BY 1 DESC
+    FAIL gen-groupby-02 #19: SELECT upper(f), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY upper(f) HAVING sum(a) 
+    FAIL gen-groupby-02 #20: SELECT e, string_agg(f, '/' ORDER BY f, id) FROM g WHERE (a != b) AND (c > c) GROUP BY e H
+    FAIL gen-groupby-02 #21: SELECT abs(a) / 10, sum(a), count(DISTINCT lower(f)) FROM g GROUP BY abs(a) / 10 ORDER BY 
+    FAIL gen-groupby-02 #22: SELECT avg(DISTINCT b), avg(b), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a IS NOT NU
+    FAIL gen-groupby-02 #23: SELECT upper(f), count(*), count(DISTINCT a) FROM g GROUP BY upper(f) ORDER BY 1 DESC
+    FAIL gen-groupby-02 #24: SELECT typeof(e), count(*), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY typeof(e) OR
+    FAIL gen-groupby-02 #25: SELECT a % 3, count(a) FROM g GROUP BY a % 3 ORDER BY 1
+    FAIL gen-groupby-02 #26: SELECT lower(f), avg(DISTINCT b) FROM g GROUP BY lower(f) ORDER BY 1
+    FAIL gen-groupby-02 #27: SELECT b, typeof(e), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY b, typeof(e) ORDER 
+    FAIL gen-groupby-02 #28: SELECT a % 3, avg(a), max(a) - min(a), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY a
+    FAIL gen-groupby-02 #29: SELECT typeof(e), sum(a) FILTER (WHERE b > 0), count(a), count(*) FROM g GROUP BY typeof(e
+    FAIL gen-groupby-02 #30: SELECT a, e, count(*), group_concat(id, '-' ORDER BY id DESC), avg(b) FROM g WHERE f <= 'b
+    FAIL gen-groupby-02 #31: SELECT c, avg(b), max(a) - min(a), sum(a) FROM g GROUP BY c HAVING sum(a) > 10 ORDER BY 1
+    FAIL gen-groupby-02 #32: SELECT a % 3, b > 2, count(*), group_concat(c, ',' ORDER BY id) FROM g GROUP BY a % 3, b >
+    FAIL gen-groupby-02 #33: SELECT b, upper(f), min(d), total(a) FROM g GROUP BY b, upper(f) HAVING sum(a) > 10 ORDER 
+    FAIL gen-groupby-02 #34: SELECT b > 2, e, group_concat(id, '-' ORDER BY id DESC), max(b), count(e) FROM g WHERE b I
+    FAIL gen-groupby-02 #35: SELECT length(c), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a <= 2.0 GROUP BY length(
+    FAIL gen-groupby-02 #36: SELECT b, a, sum(a), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY b, a ORDER BY 1, 2
+    FAIL gen-groupby-02 #37: SELECT e, max(c), string_agg(f, '/' ORDER BY f, id), max(b) FROM g WHERE b IS NOT NULL GRO
+    FAIL gen-groupby-02 #38: SELECT typeof(e), total(a) FROM g GROUP BY typeof(e) ORDER BY 1
+    FAIL gen-groupby-02 #39: SELECT upper(f), count(a) FROM g GROUP BY upper(f) HAVING count(*) = 1 ORDER BY 1 DESC
+    FAIL gen-groupby-02 #40: SELECT a, sum(b), total(a) FROM g WHERE f LIKE 'A_C' GROUP BY a ORDER BY 1
+    FAIL gen-groupby-03 #1: SELECT c IS NULL, d, avg(DISTINCT b) FROM g WHERE d >= 'abc' GROUP BY c IS NULL, d HAVING 
+    FAIL gen-groupby-03 #2: SELECT lower(f), avg(b) FROM g GROUP BY lower(f) ORDER BY 1 DESC
+    FAIL gen-groupby-03 #3: SELECT b, upper(f), avg(a), sum(a), count(*) FROM g WHERE c <= e GROUP BY b, upper(f) ORDE
+    FAIL gen-groupby-03 #4: SELECT a, max(a) - min(a) FROM g GROUP BY a ORDER BY 1 DESC
+    FAIL gen-groupby-03 #5: SELECT length(c), max(e), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY length(c) ORDE
+    FAIL gen-groupby-03 #6: SELECT typeof(e), a % 3, sum(DISTINCT a), total(a), max(a) - min(a) FROM g GROUP BY typeof
+    FAIL gen-groupby-03 #7: SELECT lower(f), group_concat(c, ',' ORDER BY id), sum(e), max(e) FROM g GROUP BY lower(f)
+    FAIL gen-groupby-03 #8: SELECT d, a, min(c), count(e) FROM g WHERE a = 'x' GROUP BY d, a ORDER BY 1, 2
+    FAIL gen-groupby-03 #9: SELECT length(c), count(e), string_agg(f, '/' ORDER BY f, id), min(e) FROM g GROUP BY leng
+    FAIL gen-groupby-03 #10: SELECT c IS NULL, abs(a) / 10, group_concat(c, ',' ORDER BY id), min(d) FROM g WHERE e IS 
+    FAIL gen-groupby-03 #11: SELECT upper(f), min(e), avg(b), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY upper(f
+    FAIL gen-groupby-03 #12: SELECT lower(f), c IS NULL, sum(a), min(e), min(c) FROM g GROUP BY lower(f), c IS NULL ORD
+    FAIL gen-groupby-03 #13: SELECT a, e, count(*), max(e) FROM g WHERE d IS NOT '3' GROUP BY a, e HAVING min(e) < 5 OR
+    FAIL gen-groupby-03 #14: SELECT c IS NULL, abs(a) / 10, avg(DISTINCT b) FROM g GROUP BY c IS NULL, abs(a) / 10 ORDE
+    FAIL gen-groupby-03 #15: SELECT a, sum(a) FROM g GROUP BY a ORDER BY 1
+    FAIL gen-groupby-03 #16: SELECT b > 2, sum(DISTINCT a), count(e) FROM g WHERE f IS NOT NULL GROUP BY b > 2 HAVING c
+    FAIL gen-groupby-03 #17: SELECT b > 2, max(e) FROM g WHERE b NOT IN (1.5, -0.25) GROUP BY b > 2 ORDER BY 1
+    FAIL gen-groupby-03 #18: SELECT d, min(e) FROM g WHERE b = d GROUP BY d ORDER BY 1
+    FAIL gen-groupby-03 #19: SELECT a % 3, avg(a), max(e) FROM g GROUP BY a % 3 ORDER BY 1
+    FAIL gen-groupby-03 #20: SELECT c IS NULL, max(a) - min(a) FROM g GROUP BY c IS NULL ORDER BY 1 DESC
+    FAIL gen-groupby-03 #21: SELECT upper(f), count(a), avg(b) FROM g WHERE b > d GROUP BY upper(f) ORDER BY 1 DESC
+    FAIL gen-groupby-03 #22: SELECT max(a) - min(a), avg(DISTINCT b) FROM g WHERE e IN ('abc', 'a')
+    FAIL gen-groupby-03 #23: SELECT typeof(e), max(e), avg(a), group_concat(c, ',' ORDER BY id) FROM g GROUP BY typeof(
+    FAIL gen-groupby-03 #24: SELECT a % 3, sum(DISTINCT a), max(e), min(d) FROM g GROUP BY a % 3 ORDER BY 1 DESC
+    FAIL gen-groupby-03 #25: SELECT c, sum(a) FILTER (WHERE b > 0), group_concat(c, ',' ORDER BY id), count(*) FROM g W
+    FAIL gen-groupby-03 #26: SELECT e, avg(b), max(e) FROM g WHERE f <= 'PEAR' GROUP BY e ORDER BY 1 DESC
+    FAIL gen-groupby-03 #27: SELECT d, avg(DISTINCT b) FROM g GROUP BY d ORDER BY 1
+    FAIL gen-groupby-03 #28: SELECT c IS NULL, length(c), count(e), count(*) FROM g GROUP BY c IS NULL, length(c) HAVIN
+    FAIL gen-groupby-03 #29: SELECT c IS NULL, count(*) FILTER (WHERE e IS NULL) FROM g WHERE d IS NULL GROUP BY c IS N
+    FAIL gen-groupby-03 #30: SELECT c IS NULL, abs(a) / 10, max(a) - min(a) FROM g GROUP BY c IS NULL, abs(a) / 10 ORDE
+    FAIL gen-groupby-03 #31: SELECT a, count(DISTINCT lower(f)), avg(DISTINCT b) FROM g GROUP BY a ORDER BY 1
+    FAIL gen-groupby-03 #32: SELECT min(e), avg(a) FROM g
+    FAIL gen-groupby-03 #33: SELECT a, c IS NULL, sum(a) FROM g GROUP BY a, c IS NULL HAVING count(*) > 2 ORDER BY 1, 2
+    FAIL gen-groupby-03 #34: SELECT d, max(a) - min(a), avg(DISTINCT b), max(b) FROM g GROUP BY d ORDER BY 1 DESC
+    FAIL gen-groupby-03 #35: SELECT d, count(DISTINCT a), count(DISTINCT lower(f)) FROM g GROUP BY d HAVING max(b) IS N
+    FAIL gen-groupby-03 #36: SELECT e, sum(a) FILTER (WHERE b > 0), sum(b) FROM g GROUP BY e HAVING min(e) < 5 ORDER BY
+    FAIL gen-groupby-03 #37: SELECT c IS NULL, min(d), max(b) FROM g WHERE c IS NOT NULL GROUP BY c IS NULL ORDER BY 1
+    FAIL gen-groupby-03 #38: SELECT b > 2, count(e) FROM g GROUP BY b > 2 ORDER BY 1
+    FAIL gen-groupby-03 #39: SELECT b, count(*) FROM g GROUP BY b ORDER BY 1
+    FAIL gen-groupby-03 #40: SELECT a % 3, max(e), count(*) FILTER (WHERE e IS NULL), sum(b) FROM g WHERE b IS NOT 2 GR
+    FAIL gen-join-01 #1: SELECT g.a % 2, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.gid = g.
+    FAIL gen-join-01 #2: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g INNER JOIN h ON h.w = g.d G
+    FAIL gen-join-01 #3: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g JOIN h ON h.gid = g.id ORDER BY g.id, 
+    FAIL gen-join-01 #4: SELECT g.id, h.id, h.w FROM g JOIN h ON h.tag = g.c WHERE g.e BETWEEN '5' AND 5.0 ORDER BY
+    FAIL gen-join-01 #5: SELECT g.id, h.id, h.w FROM g INNER JOIN h ON h.gid = g.id AND h.w > 3 WHERE g.e > 'abc' O
+    FAIL gen-join-01 #6: SELECT g.id, h.id, h.tag FROM g INNER JOIN h ON h.gid = g.id WHERE g.e BETWEEN 'a' AND '5'
+    FAIL gen-join-01 #7: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.w = g.d WH
+    FAIL gen-join-01 #8: SELECT g.id, h.id, substr(g.f, 3, 3) FROM g LEFT JOIN h ON h.tag = g.c ORDER BY g.id, h.id
+    FAIL gen-join-01 #9: SELECT g.id, h.id, g.a + g.d FROM g JOIN h ON h.w = g.a ORDER BY g.id, h.id
+    FAIL gen-join-01 #10: SELECT g.id, h.id, CAST(g.c AS NUMERIC) FROM g FULL JOIN h ON h.w = g.d ORDER BY g.id, h.i
+    FAIL gen-join-01 #11: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g RIGHT JOIN h ON h.gid = g.id 
+    FAIL gen-join-01 #12: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g LEFT JOIN h ON h.gid = g.id WHERE g.a 
+    FAIL gen-join-01 #13: SELECT g.a % 2, count(*), count(h.id), sum(h.w), max(g.c) FROM g FULL JOIN h ON h.w = g.a 
+    FAIL gen-join-01 #14: SELECT g.id, h.id, typeof(g.b) FROM g RIGHT JOIN h ON h.gid = g.id AND g.b IS NOT NULL ORD
+    FAIL gen-join-01 #15: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g JOIN h ON h.gid = g.id AND h.w > 3 WHE
+    FAIL gen-join-01 #16: SELECT g.id, h.id, h.w + g.a FROM g JOIN h ON h.w = g.a WHERE h.tag = 'x' ORDER BY g.id, h
+    FAIL gen-join-01 #17: SELECT g.id, h.id, h.tag FROM g JOIN h ON h.tag = g.c WHERE g.c NOT LIKE '%an%' ORDER BY g
+    FAIL gen-join-01 #18: SELECT g.id, h.id, max(g.a, g.b) FROM g RIGHT JOIN h ON h.w = g.d WHERE h.tag = 'x' ORDER 
+    FAIL gen-join-01 #19: SELECT g.id, h.id, h.w + g.a FROM g LEFT JOIN h ON h.gid = g.id ORDER BY g.id, h.id
+    FAIL gen-join-01 #20: SELECT g.id, h.id, g.d FROM g LEFT JOIN h ON h.gid = g.id AND g.b IS NOT NULL WHERE g.f IN
+    FAIL gen-join-01 #21: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.w = g.d GROU
+    FAIL gen-join-01 #22: SELECT g.id, h.id, h.tag FROM g RIGHT JOIN h ON h.gid = g.id ORDER BY g.id, h.id
+    FAIL gen-join-01 #23: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.gid = g.id W
+    FAIL gen-join-01 #24: SELECT g.id, h.id, h.w + g.a FROM g LEFT JOIN h ON h.gid = g.id AND h.w > 3 ORDER BY g.id,
+    FAIL gen-join-01 #25: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g INNER JOIN h ON h.gid = g.id AND g.b I
+    FAIL gen-join-01 #26: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g CROSS JOIN h WHERE g.id <= 
+    FAIL gen-join-01 #27: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g JOIN h ON h.w = g.d WHERE h.w IS NOT g
+    FAIL gen-join-01 #28: SELECT g.id, h.id, h.w + g.a FROM g LEFT JOIN h ON h.gid = g.id AND g.b IS NOT NULL ORDER 
+    FAIL gen-join-01 #29: SELECT g.id, h.id, h.tag FROM g JOIN h ON h.tag = g.c WHERE h.tag = 'x' ORDER BY g.id, h.i
+    FAIL gen-join-01 #30: SELECT g.id, h.id, h.w + g.a FROM g JOIN h ON h.tag = g.c ORDER BY g.id DESC, h.id
+    FAIL gen-join-01 #31: SELECT g.id, h.id, h.tag FROM g LEFT JOIN h ON h.gid = g.id WHERE h.w > 2 ORDER BY g.id, h
+    FAIL gen-join-01 #32: SELECT g.id, h.id, h.tag FROM g JOIN h ON h.w = g.a ORDER BY g.id DESC, h.id
+    FAIL gen-join-01 #33: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g FULL JOIN h ON h.w = g.a GROU
+    FAIL gen-join-01 #34: SELECT g.id, h.id, h.w FROM g JOIN h ON h.w = g.a ORDER BY g.id DESC, h.id
+    FAIL gen-join-01 #35: SELECT g.id, h.id, coalesce(g.b, g.e, 'none') FROM g LEFT JOIN h ON h.gid = g.id WHERE g.d
+    FAIL gen-join-02 #1: SELECT g.id, h.id, h.tag FROM g LEFT JOIN h ON h.gid = g.id ORDER BY g.id, h.id LIMIT 5
+    FAIL gen-join-02 #2: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g JOIN h ON h.w = g.a WHERE h
+    FAIL gen-join-02 #3: SELECT g.id, h.id, h.w FROM g JOIN h ON h.w = g.a WHERE g.e < 'abc' ORDER BY g.id DESC, h.
+    FAIL gen-join-02 #4: SELECT g.id, h.id, h.w FROM g JOIN h ON h.gid = g.id AND h.w > 3 WHERE h.id IS NULL ORDER 
+    FAIL gen-join-02 #5: SELECT g.a % 2, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.gid = g.
+    FAIL gen-join-02 #6: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g CROSS JOIN h WHERE g.id <= 4 
+    FAIL gen-join-02 #7: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g RIGHT JOIN h ON h.gid = g.id AND h.w >
+    FAIL gen-join-02 #8: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g JOIN h ON h.w = g.d WHERE g
+    FAIL gen-join-02 #9: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g FULL JOIN h ON h.w = g.d WHERE h.w > 2
+    FAIL gen-join-02 #10: SELECT g.id, h.id, h.tag FROM g LEFT JOIN h ON h.gid = g.id AND h.w > 3 ORDER BY g.id DESC
+    FAIL gen-join-02 #11: SELECT g.id, h.id, h.w FROM g JOIN h ON h.w = g.d ORDER BY g.id, h.id
+    FAIL gen-join-02 #12: SELECT g.id, h.id, h.tag FROM g RIGHT JOIN h ON h.gid = g.id AND g.b IS NOT NULL ORDER BY 
+    FAIL gen-join-02 #13: SELECT g.id, h.id, h.w FROM g RIGHT JOIN h ON h.w = g.a WHERE h.w IS NOT g.a ORDER BY g.id
+    FAIL gen-join-02 #14: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g JOIN h ON h.gid = g.id WHERE 
+    FAIL gen-join-02 #15: SELECT g.id, h.id, h.w FROM g RIGHT JOIN h ON h.gid = g.id ORDER BY g.id, h.id
+    FAIL gen-join-02 #16: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g FULL JOIN h ON h.gid = g.id AND g.b IS
+    FAIL gen-join-02 #17: SELECT g.id, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.gid = g.id 
+    FAIL gen-join-02 #18: SELECT g.id, h.id, CASE WHEN g.e NOT IN ('abc', '5') THEN 'y' ELSE 'n' END FROM g CROSS JO
+    FAIL gen-join-02 #19: SELECT g.id, h.id, g.b / 4.0 FROM g JOIN h ON h.gid = g.id AND g.b IS NOT NULL ORDER BY g.
+    FAIL gen-join-02 #20: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g RIGHT JOIN h ON h.w = g.d W
+    FAIL gen-join-02 #21: SELECT g.id, h.id, h.w + g.a FROM g FULL JOIN h ON h.gid = g.id AND g.b IS NOT NULL WHERE 
+    FAIL gen-join-02 #22: SELECT g.id, h.id, length(g.d) FROM g JOIN h ON h.gid = g.id ORDER BY g.id, h.id
+    FAIL gen-join-02 #23: SELECT g.id, h.id, h.w + g.a FROM g CROSS JOIN h WHERE g.id <= 4 AND h.id <= 5 AND g.c > g
+    FAIL gen-join-02 #24: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g CROSS JOIN h WHERE g.id <= 4 AND h.id 
+    FAIL gen-join-02 #25: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g FULL JOIN h ON h.w = g.d WHERE h.id IS
+    FAIL gen-join-02 #26: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g RIGHT JOIN h ON h.gid = g.i
+    FAIL gen-join-02 #27: SELECT g.id, h.id, h.w FROM g INNER JOIN h ON h.tag = g.c ORDER BY g.id DESC, h.id LIMIT 2
+    FAIL gen-join-02 #28: SELECT g.id, h.id, h.tag FROM g JOIN h ON h.tag = g.c WHERE h.id IS NULL ORDER BY g.id, h.
+    FAIL gen-join-02 #29: SELECT g.id, h.id, h.tag FROM g LEFT JOIN h ON h.tag = g.c ORDER BY g.id, h.id
+    FAIL gen-join-02 #30: SELECT g.id, h.id, h.w + g.a FROM g JOIN h ON h.gid = g.id ORDER BY g.id, h.id LIMIT 4
+    FAIL gen-join-02 #31: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g RIGHT JOIN h ON h.gid = g.id AND h.w >
+    FAIL gen-join-02 #32: SELECT g.a % 2, count(*), count(h.id), sum(h.w), max(g.c) FROM g JOIN h ON h.w = g.a GROUP
+    FAIL gen-join-02 #33: SELECT g.id, h.id, h.tag FROM g INNER JOIN h ON h.w = g.d ORDER BY g.id, h.id
+    FAIL gen-join-02 #34: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g JOIN h ON h.gid = g.id ORDER BY g.id, 
+    FAIL gen-join-02 #35: SELECT h.w, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.gid = g.id G
+    FAIL gen-join-03 #1: SELECT g.id, h.id, h.w + g.a FROM g RIGHT JOIN h ON h.w = g.a ORDER BY g.id DESC, h.id
+    FAIL gen-join-03 #2: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g LEFT JOIN h ON h.gid = g.id ORDER BY g
+    FAIL gen-join-03 #3: SELECT g.id, h.id, length(g.f) FROM g JOIN h ON h.gid = g.id ORDER BY g.id, h.id LIMIT 8
+    FAIL gen-join-03 #4: SELECT g.id, h.id, h.w + g.a FROM g INNER JOIN h ON h.gid = g.id AND h.w > 3 ORDER BY g.id
+    FAIL gen-join-03 #5: SELECT g.id, h.id, abs(g.d) FROM g LEFT JOIN h ON h.tag = g.c WHERE h.w IS NOT g.a ORDER B
+    FAIL gen-join-03 #6: SELECT g.id, h.id, typeof(g.c) FROM g JOIN h ON h.tag = g.c WHERE g.d BETWEEN '3' AND 1.5 
+    FAIL gen-join-03 #7: SELECT g.id, h.id, h.w FROM g FULL JOIN h ON h.w = g.a WHERE NOT (g.d BETWEEN '3' AND 7) O
+    FAIL gen-join-03 #8: SELECT g.id, h.id, substr(g.c, 2, 2) FROM g CROSS JOIN h WHERE g.id <= 4 AND h.id <= 5 AND
+    FAIL gen-join-03 #9: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g LEFT JOIN h ON h.gid = g.id AND g.b IS
+    FAIL gen-join-03 #10: SELECT g.id, h.id, CASE WHEN g.f > 'Kiwi' THEN 'y' ELSE 'n' END FROM g INNER JOIN h ON h.g
+    FAIL gen-join-03 #11: SELECT g.id, h.id, coalesce(g.e, g.a, 'none') FROM g JOIN h ON h.gid = g.id AND h.w > 3 OR
+    FAIL gen-join-03 #12: SELECT g.id, h.id, h.w + g.a FROM g JOIN h ON h.gid = g.id ORDER BY g.id, h.id
+    FAIL gen-join-03 #13: SELECT h.tag, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.tag = g.c 
+    FAIL gen-join-03 #14: SELECT g.id, count(*), count(h.id), sum(h.w), max(g.c) FROM g JOIN h ON h.gid = g.id WHERE
+    FAIL gen-join-03 #15: SELECT g.id, h.id, h.w FROM g JOIN h ON h.w = g.d WHERE NOT (g.c NOT LIKE '_') ORDER BY g.
+    FAIL gen-join-03 #16: SELECT g.a % 2, count(*), count(h.id), sum(h.w), max(g.c) FROM g INNER JOIN h ON h.gid = g
+    FAIL gen-join-03 #17: SELECT g.id, h.id, h.w + g.a FROM g LEFT JOIN h ON h.gid = g.id AND h.w > 3 WHERE h.w IS N
+    FAIL gen-join-03 #18: SELECT g.id, h.id, h.w FROM g INNER JOIN h ON h.tag = g.c ORDER BY g.id DESC, h.id
+    FAIL gen-join-03 #19: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g RIGHT JOIN h ON h.w = g.a WHERE g.c < 
+    FAIL gen-join-03 #20: SELECT g.id, h.id, h.w FROM g JOIN h ON h.gid = g.id AND h.w > 3 ORDER BY g.id, h.id
+    FAIL gen-join-03 #21: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g INNER JOIN h ON h.gid = g.id AND h.w >
+    FAIL gen-join-03 #22: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g LEFT JOIN h ON h.gid = g.id AND g.b IS
+    FAIL gen-join-03 #23: SELECT g.id, count(*), count(h.id), sum(h.w), max(g.c) FROM g LEFT JOIN h ON h.tag = g.c G
+    FAIL gen-join-03 #24: SELECT g.id, h.id, h.w FROM g JOIN h ON h.gid = g.id AND h.w > 3 ORDER BY g.id, h.id
+    FAIL gen-join-03 #25: SELECT g.id, h.id, h.tag FROM g JOIN h ON h.gid = g.id AND g.b IS NOT NULL WHERE g.b NOT I
+    FAIL gen-join-03 #26: SELECT g.id, h.id, h.w FROM g LEFT JOIN h ON h.tag = g.c WHERE g.d IS NOT 7 ORDER BY g.id 
+    FAIL gen-join-03 #27: SELECT g.id, h.id, h.w FROM g RIGHT JOIN h ON h.tag = g.c WHERE NOT (g.c = 12) ORDER BY g.
+    FAIL gen-join-03 #28: SELECT g.id, h.id, h.w + g.a FROM g INNER JOIN h ON h.w = g.d ORDER BY g.id DESC, h.id
+    FAIL gen-join-03 #29: SELECT g.id, h.id, g.f || '|' FROM g CROSS JOIN h WHERE g.id <= 4 AND h.id <= 5 AND g.c = 
+    FAIL gen-join-03 #30: SELECT g.id, h.id, abs(g.b) FROM g CROSS JOIN h WHERE g.id <= 4 AND h.id <= 5 ORDER BY g.i
+    FAIL gen-join-03 #31: SELECT g.id, h.id, g.a + g.b FROM g INNER JOIN h ON h.gid = g.id AND g.b IS NOT NULL WHERE
+    FAIL gen-join-03 #32: SELECT g.id, h.id, coalesce(h.tag, g.f, '-') FROM g INNER JOIN h ON h.w = g.a WHERE h.w > 
+    FAIL gen-join-03 #33: SELECT g.id, h.id, abs(g.a) FROM g JOIN h ON h.gid = g.id ORDER BY g.id DESC, h.id LIMIT 5
+    FAIL gen-join-03 #34: SELECT g.id, count(*), count(h.id), sum(h.w), max(g.c) FROM g CROSS JOIN h WHERE g.id <= 4
+    FAIL gen-join-03 #35: SELECT g.id, h.id, h.w + g.a FROM g JOIN h ON h.w = g.d ORDER BY g.id, h.id LIMIT 6
+    FAIL gen-window-01 #1: SELECT id, sum(a) OVER (PARTITION BY a % 3 ORDER BY id / 3 RANGE BETWEEN 3 PRECEDING AND 2
+    FAIL gen-window-01 #2: SELECT id, avg(b) OVER (PARTITION BY c IS NULL ORDER BY a, id ROWS BETWEEN CURRENT ROW AND
+    FAIL gen-window-01 #3: SELECT id, last_value(b) OVER (ORDER BY a, id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUND
+    FAIL gen-window-01 #4: SELECT id, row_number() OVER (PARTITION BY lower(f) ORDER BY c, id) FROM g WHERE c LIKE ''
+    FAIL gen-window-01 #5: SELECT id, sum(a) OVER (PARTITION BY typeof(e) ORDER BY id % 7 RANGE BETWEEN 2 PRECEDING A
+    FAIL gen-window-01 #6: SELECT id, count(*) OVER (ORDER BY lower(f) RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOW
+    FAIL gen-window-01 #7: SELECT id, ntile(2) OVER (PARTITION BY typeof(e) ORDER BY lower(f), id) FROM g ORDER BY id
+    FAIL gen-window-01 #8: SELECT id, sum(a) OVER (PARTITION BY c IS NULL ORDER BY id RANGE BETWEEN 2 PRECEDING AND 2
+    FAIL gen-window-01 #9: SELECT id, count(*) OVER (PARTITION BY lower(f) ORDER BY c RANGE BETWEEN CURRENT ROW AND U
+    FAIL gen-window-01 #10: SELECT id, max(a) OVER (PARTITION BY c IS NULL) FROM g ORDER BY id
+    FAIL gen-window-01 #11: SELECT id, ntile(5) OVER (PARTITION BY typeof(e) ORDER BY a, id) FROM g ORDER BY id
+    FAIL gen-window-01 #12: SELECT id, dense_rank() OVER (PARTITION BY typeof(e) ORDER BY a DESC) FROM g WHERE d NOT I
+    FAIL gen-window-01 #13: SELECT id, sum(id) OVER (PARTITION BY a % 3 ORDER BY id / 3 RANGE BETWEEN 1 PRECEDING AND 
+    FAIL gen-window-01 #14: SELECT id, rank() OVER (ORDER BY lower(f)) FROM g ORDER BY id
+    FAIL gen-window-01 #15: SELECT id, min(id) OVER (PARTITION BY lower(f) ORDER BY a DESC, id ROWS BETWEEN UNBOUNDED 
+    FAIL gen-window-01 #16: SELECT id, dense_rank() OVER (PARTITION BY lower(f) ORDER BY e) FROM g WHERE a IS NOT NULL
+    FAIL gen-window-01 #17: SELECT id, rank() OVER (PARTITION BY typeof(e) ORDER BY c) FROM g ORDER BY id
+    FAIL gen-window-01 #18: SELECT id, count(*) OVER (ORDER BY c RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FR
+    FAIL gen-window-01 #19: SELECT id, lag(c) OVER (ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-01 #20: SELECT id, rank() OVER (ORDER BY c) FROM g WHERE f LIKE '_' ORDER BY id
+    FAIL gen-window-01 #21: SELECT id, lead(id, 1) OVER (ORDER BY b, id) FROM g ORDER BY id
+    FAIL gen-window-01 #22: SELECT id, lag(a) OVER (PARTITION BY c IS NULL ORDER BY e, id) FROM g ORDER BY id
+    FAIL gen-window-01 #23: SELECT id, total(a) OVER (PARTITION BY typeof(e) ORDER BY lower(f)) FROM g WHERE f IN ('ap
+    FAIL gen-window-01 #24: SELECT id, lag(a) OVER (ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY id
+    FAIL gen-window-01 #25: SELECT id, lead(id, 2) OVER (PARTITION BY lower(f) ORDER BY lower(f), id) FROM g ORDER BY 
+    FAIL gen-window-01 #26: SELECT id, sum(id) OVER (PARTITION BY c IS NULL ORDER BY id % 7 RANGE BETWEEN 1 PRECEDING 
+    FAIL gen-window-01 #27: SELECT id, lead(e) OVER (PARTITION BY c IS NULL ORDER BY a, id) FROM g ORDER BY id
+    FAIL gen-window-01 #28: SELECT id, row_number() OVER (PARTITION BY lower(f) ORDER BY b DESC NULLS LAST, id) FROM g
+    FAIL gen-window-01 #29: SELECT id, count(*) OVER (PARTITION BY lower(f) ORDER BY b DESC NULLS LAST RANGE BETWEEN C
+    FAIL gen-window-01 #30: SELECT id, dense_rank() OVER (PARTITION BY c IS NULL ORDER BY d) FROM g ORDER BY id
+    FAIL gen-window-01 #31: SELECT id, sum(b) OVER (ORDER BY a) FROM g ORDER BY id
+    FAIL gen-window-01 #32: SELECT id, sum(id) OVER (PARTITION BY lower(f) ORDER BY id % 7 RANGE BETWEEN 2 PRECEDING A
+    FAIL gen-window-01 #33: SELECT id, max(id) OVER () FROM g WHERE a < b ORDER BY id
+    FAIL gen-window-01 #34: SELECT id, last_value(a) OVER (PARTITION BY c IS NULL ORDER BY c, id ROWS BETWEEN UNBOUNDE
+    FAIL gen-window-01 #35: SELECT id, sum(b) OVER (PARTITION BY typeof(e) ORDER BY b, id ROWS BETWEEN UNBOUNDED PRECE
+    FAIL gen-window-01 #36: SELECT id, ntile(3) OVER (PARTITION BY lower(f) ORDER BY c, id) FROM g WHERE f LIKE '_2' O
+    FAIL gen-window-01 #37: SELECT id, row_number() OVER (PARTITION BY lower(f) ORDER BY a DESC, id) FROM g WHERE b !=
+    FAIL gen-window-01 #38: SELECT id, dense_rank() OVER (ORDER BY a DESC) FROM g ORDER BY id
+    FAIL gen-window-01 #39: SELECT id, nth_value(a, 2) OVER (PARTITION BY lower(f) ORDER BY a DESC, id) FROM g ORDER B
+    FAIL gen-window-01 #40: SELECT id, first_value(c) OVER (ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY id
+    FAIL gen-window-02 #1: SELECT id, count(*) OVER (PARTITION BY a % 3 ORDER BY lower(f) RANGE BETWEEN CURRENT ROW A
+    FAIL gen-window-02 #2: SELECT id, nth_value(id, 1) OVER (PARTITION BY c IS NULL ORDER BY a, id) FROM g ORDER BY i
+    FAIL gen-window-02 #3: SELECT id, group_concat(id, ',') OVER (PARTITION BY typeof(e) ORDER BY e, id) FROM g WHERE
+    FAIL gen-window-02 #4: SELECT id, count(*) OVER (ORDER BY a RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FR
+    FAIL gen-window-02 #5: SELECT id, lead(b, 3) OVER (PARTITION BY lower(f) ORDER BY b DESC NULLS LAST, id) FROM g W
+    FAIL gen-window-02 #6: SELECT id, ntile(4) OVER (ORDER BY a, id) FROM g WHERE c != '' ORDER BY id
+    FAIL gen-window-02 #7: SELECT id, lead(b) OVER (PARTITION BY typeof(e) ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-02 #8: SELECT id, dense_rank() OVER (PARTITION BY typeof(e) ORDER BY b) FROM g WHERE a NOT IN ('7
+    FAIL gen-window-02 #9: SELECT id, first_value(c) OVER (ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY id
+    FAIL gen-window-02 #10: SELECT id, lag(a) OVER (PARTITION BY a % 3 ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY
+    FAIL gen-window-02 #11: SELECT id, total(a) OVER (PARTITION BY a % 3 ORDER BY a DESC) FROM g ORDER BY id
+    FAIL gen-window-02 #12: SELECT id, first_value(f) OVER (PARTITION BY c IS NULL ORDER BY a, id) FROM g ORDER BY id
+    FAIL gen-window-02 #13: SELECT id, sum(id) OVER (PARTITION BY lower(f) ORDER BY id % 7 RANGE BETWEEN 2 PRECEDING A
+    FAIL gen-window-02 #14: SELECT id, lead(b, 1) OVER (PARTITION BY a % 3 ORDER BY a DESC, id) FROM g ORDER BY id
+    FAIL gen-window-02 #15: SELECT id, lag(a) OVER (PARTITION BY lower(f) ORDER BY e, id) FROM g ORDER BY id
+    FAIL gen-window-02 #16: SELECT id, row_number() OVER (PARTITION BY lower(f) ORDER BY a DESC, id) FROM g ORDER BY i
+    FAIL gen-window-02 #17: SELECT id, first_value(a) OVER (PARTITION BY lower(f) ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-02 #18: SELECT id, nth_value(id, 1) OVER (PARTITION BY typeof(e) ORDER BY lower(f), id) FROM g WHE
+    FAIL gen-window-02 #19: SELECT id, ntile(3) OVER (PARTITION BY typeof(e) ORDER BY b, id) FROM g ORDER BY id
+    FAIL gen-window-02 #20: SELECT id, dense_rank() OVER (ORDER BY d) FROM g WHERE a <= 10 ORDER BY id
+    FAIL gen-window-02 #21: SELECT id, ntile(2) OVER (PARTITION BY c IS NULL ORDER BY a DESC, id) FROM g WHERE f NOT I
+    FAIL gen-window-02 #22: SELECT id, dense_rank() OVER (PARTITION BY c IS NULL ORDER BY b) FROM g ORDER BY id
+    FAIL gen-window-02 #23: SELECT id, rank() OVER (PARTITION BY lower(f) ORDER BY a) FROM g ORDER BY id
+    FAIL gen-window-02 #24: SELECT id, sum(id) OVER (PARTITION BY lower(f) ORDER BY a DESC, id ROWS BETWEEN 1 PRECEDIN
+    FAIL gen-window-02 #25: SELECT id, max(a) OVER (PARTITION BY c IS NULL) FROM g ORDER BY id
+    FAIL gen-window-02 #26: SELECT id, lag(a, 1, NULL) OVER (PARTITION BY a % 3 ORDER BY lower(f), id) FROM g ORDER BY
+    FAIL gen-window-02 #27: SELECT id, lag(c) OVER (PARTITION BY c IS NULL ORDER BY a, id) FROM g WHERE b <= f ORDER B
+    FAIL gen-window-02 #28: SELECT id, group_concat(id, ',') OVER (PARTITION BY c IS NULL ORDER BY e, id) FROM g ORDER
+    FAIL gen-window-02 #29: SELECT id, ntile(2) OVER (PARTITION BY lower(f) ORDER BY b, id) FROM g ORDER BY id
+    FAIL gen-window-02 #30: SELECT id, dense_rank() OVER (PARTITION BY lower(f) ORDER BY c) FROM g WHERE f IN ('PEAR',
+    FAIL gen-window-02 #31: SELECT id, lag(a, 3, NULL) OVER (PARTITION BY a % 3 ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-02 #32: SELECT id, ntile(3) OVER (ORDER BY b DESC NULLS LAST, id) FROM g WHERE f BETWEEN 'b' AND '
+    FAIL gen-window-02 #33: SELECT id, dense_rank() OVER (PARTITION BY typeof(e) ORDER BY d) FROM g WHERE b < 0 ORDER 
+    FAIL gen-window-02 #34: SELECT id, row_number() OVER (PARTITION BY a % 3 ORDER BY d, id) FROM g WHERE f IS NULL OR
+    FAIL gen-window-02 #35: SELECT id, group_concat(id, ',') OVER (ORDER BY b DESC NULLS LAST, id) FROM g WHERE c NOT 
+    FAIL gen-window-02 #36: SELECT id, rank() OVER (PARTITION BY typeof(e) ORDER BY b) FROM g ORDER BY id
+    FAIL gen-window-02 #37: SELECT id, rank() OVER (ORDER BY b) FROM g ORDER BY id
+    FAIL gen-window-02 #38: SELECT id, lag(a) OVER (PARTITION BY lower(f) ORDER BY b DESC NULLS LAST, id) FROM g ORDER
+    FAIL gen-window-02 #39: SELECT id, first_value(a) OVER (PARTITION BY c IS NULL ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-02 #40: SELECT id, lead(b, 3) OVER (PARTITION BY typeof(e) ORDER BY a DESC, id) FROM g ORDER BY id
+    FAIL gen-window-03 #1: SELECT id, first_value(c) OVER (PARTITION BY lower(f) ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-03 #2: SELECT id, count(b) OVER (PARTITION BY lower(f) ORDER BY a) FROM g ORDER BY id
+    FAIL gen-window-03 #3: SELECT id, lag(c) OVER (ORDER BY b, id) FROM g WHERE b = b ORDER BY id
+    FAIL gen-window-03 #4: SELECT id, first_value(f) OVER (PARTITION BY c IS NULL ORDER BY b DESC NULLS LAST, id) FRO
+    FAIL gen-window-03 #5: SELECT id, sum(a) OVER (ORDER BY id RANGE BETWEEN 4 PRECEDING AND CURRENT ROW) FROM g WHER
+    FAIL gen-window-03 #6: SELECT id, sum(id) OVER (ORDER BY id RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM g WHE
+    FAIL gen-window-03 #7: SELECT id, avg(id) OVER (PARTITION BY c IS NULL ORDER BY b DESC NULLS LAST, id ROWS BETWEE
+    FAIL gen-window-03 #8: SELECT id, count(*) OVER (ORDER BY a DESC RANGE BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWIN
+    FAIL gen-window-03 #9: SELECT id, ntile(2) OVER (ORDER BY a, id) FROM g WHERE f LIKE '_2' ORDER BY id
+    FAIL gen-window-03 #10: SELECT id, ntile(3) OVER (PARTITION BY a % 3 ORDER BY b, id) FROM g ORDER BY id
+    FAIL gen-window-03 #11: SELECT id, row_number() OVER (PARTITION BY typeof(e) ORDER BY lower(f), id) FROM g ORDER B
+    FAIL gen-window-03 #12: SELECT id, max(b) OVER (PARTITION BY typeof(e) ORDER BY a, id ROWS BETWEEN UNBOUNDED PRECE
+    FAIL gen-window-03 #13: SELECT id, group_concat(id, ',') OVER (PARTITION BY c IS NULL ORDER BY a, id) FROM g ORDER
+    FAIL gen-window-03 #14: SELECT id, count(*) OVER (PARTITION BY a % 3 ORDER BY lower(f) RANGE BETWEEN CURRENT ROW A
+    FAIL gen-window-03 #15: SELECT id, rank() OVER (PARTITION BY lower(f) ORDER BY b DESC NULLS LAST) FROM g WHERE d I
+    FAIL gen-window-03 #16: SELECT id, group_concat(id, ',') OVER (ORDER BY lower(f), id) FROM g ORDER BY id
+    FAIL gen-window-03 #17: SELECT id, count(*) OVER (PARTITION BY c IS NULL ORDER BY lower(f) RANGE BETWEEN CURRENT R
+    FAIL gen-window-03 #18: SELECT id, row_number() OVER (ORDER BY lower(f), id) FROM g WHERE f LIKE 'a%c' ORDER BY id
+    FAIL gen-window-03 #19: SELECT id, ntile(4) OVER (PARTITION BY a % 3 ORDER BY a DESC, id) FROM g WHERE d = 1.5 ORD
+    FAIL gen-window-03 #20: SELECT id, rank() OVER (PARTITION BY lower(f) ORDER BY e) FROM g ORDER BY id
+    FAIL gen-window-03 #21: SELECT id, sum(id) OVER (PARTITION BY a % 3 ORDER BY c, id ROWS BETWEEN 1 PRECEDING AND 3 
+    FAIL gen-window-03 #22: SELECT id, avg(b) OVER (PARTITION BY lower(f) ORDER BY d) FROM g ORDER BY id
+    FAIL gen-window-03 #23: SELECT id, dense_rank() OVER (PARTITION BY a % 3 ORDER BY b) FROM g ORDER BY id
+    FAIL gen-window-03 #24: SELECT id, rank() OVER (PARTITION BY typeof(e) ORDER BY c) FROM g WHERE b IS NOT NULL ORDE
+    FAIL gen-window-03 #25: SELECT id, lag(c) OVER (ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY id
+    FAIL gen-window-03 #26: SELECT id, nth_value(a, 3) OVER (ORDER BY b DESC NULLS LAST, id) FROM g ORDER BY id
+    FAIL gen-window-03 #27: SELECT id, lag(a) OVER (PARTITION BY c IS NULL ORDER BY lower(f), id) FROM g ORDER BY id
+    FAIL gen-window-03 #28: SELECT id, sum(a) OVER (ORDER BY id RANGE BETWEEN 2 PRECEDING AND 4 FOLLOWING) FROM g ORDE
+    FAIL gen-window-03 #29: SELECT id, count(id) OVER (PARTITION BY lower(f) ORDER BY a DESC) FROM g ORDER BY id
+    FAIL gen-window-03 #30: SELECT id, row_number() OVER (ORDER BY lower(f), id) FROM g ORDER BY id
+    FAIL gen-window-03 #31: SELECT id, row_number() OVER (PARTITION BY a % 3 ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-03 #32: SELECT id, rank() OVER (PARTITION BY lower(f) ORDER BY d) FROM g WHERE c LIKE 'a%c' ORDER 
+    FAIL gen-window-03 #33: SELECT id, dense_rank() OVER (ORDER BY c) FROM g WHERE c NOT LIKE 'h%o' ORDER BY id
+    FAIL gen-window-03 #34: SELECT id, lag(id) OVER (ORDER BY b, id) FROM g ORDER BY id
+    FAIL gen-window-03 #35: SELECT id, first_value(a) OVER (PARTITION BY lower(f) ORDER BY e, id) FROM g ORDER BY id
+    FAIL gen-window-03 #36: SELECT id, first_value(c) OVER (ORDER BY d, id) FROM g WHERE a BETWEEN '2' AND -3 ORDER BY
+    FAIL gen-window-03 #37: SELECT id, nth_value(a, 3) OVER (PARTITION BY c IS NULL ORDER BY b DESC NULLS LAST, id) FR
+    FAIL gen-window-03 #38: SELECT id, dense_rank() OVER (PARTITION BY lower(f) ORDER BY lower(f)) FROM g ORDER BY id
+    FAIL gen-window-03 #39: SELECT id, first_value(a) OVER (ORDER BY c, id) FROM g ORDER BY id
+    FAIL gen-window-03 #40: SELECT id, sum(id) OVER (PARTITION BY c IS NULL ORDER BY id RANGE BETWEEN 1 PRECEDING AND 
+    FAIL gen-scale #1: SELECT count(*), sum(v), min(v), max(v), count(DISTINCT k) FROM big_a
+    FAIL gen-scale #2: SELECT count(*) FROM big_a a JOIN big_b b ON a.k = b.k
+    FAIL gen-scale #3: SELECT count(*), sum(a.v * b.w) FROM big_a a JOIN big_b b ON b.id = a.k
+    FAIL gen-scale #4: SELECT count(*) FROM big_a a LEFT JOIN big_b b ON a.k = b.k WHERE b.id IS NULL
+    FAIL gen-scale #5: SELECT a.id, b.id FROM big_a a JOIN big_b b ON a.k = b.k ORDER BY a.v DESC, a.id, b.id LIM
+    FAIL gen-scale #6: SELECT count(*) FROM big_a a JOIN big_b b ON a.k = b.k JOIN big_a c ON c.k = b.id
+    FAIL gen-scale #7: SELECT k % 100, count(*), sum(v) FROM big_a GROUP BY k % 100 ORDER BY 1 LIMIT 10
+    FAIL gen-scale #8: SELECT s, count(*) FROM big_a GROUP BY s ORDER BY 2 DESC, 1 LIMIT 5
+    FAIL gen-scale #9: SELECT id, v FROM big_a ORDER BY v DESC, id LIMIT 5
+    FAIL gen-scale #10: SELECT id, s FROM big_a ORDER BY s, id DESC LIMIT 3 OFFSET 100
+    FAIL gen-scale #11: SELECT count(*) FROM (SELECT DISTINCT k, v % 10 FROM big_a)
+    FAIL gen-scale #12: SELECT max(rn), count(*) FROM (SELECT row_number() OVER (PARTITION BY k % 10 ORDER BY id) 
+    FAIL gen-scale #13: SELECT sum(x), count(x) FROM (SELECT v - lag(v) OVER (ORDER BY id) AS x FROM big_a)
+    FAIL gen-scale #14: SELECT count(*) FROM big_a WHERE v BETWEEN 100 AND 200 AND s LIKE 'n1%'
+    FAIL gen-scale #15: SELECT count(*) FROM (SELECT k FROM big_a UNION SELECT k FROM big_b)
+    FAIL gen-scale #16: SELECT count(*) FROM (SELECT k FROM big_a INTERSECT SELECT k FROM big_b)
+    FAIL gen-scale #17: UPDATE big_a SET v = v + 1 WHERE k % 2 = 0
+    FAIL gen-scale #18: SELECT sum(v) FROM big_a
+    FAIL gen-scale #19: DELETE FROM big_b WHERE w < 50
+    FAIL gen-scale #20: SELECT count(*) FROM big_a a JOIN big_b b ON a.k = b.k

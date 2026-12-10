@@ -8,7 +8,7 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const { execFile } = require('child_process');
-const { denied, connectHost, proxy, bridge } = require('../lib/egress');
+const { DENY, denied, denyList, connectHost, proxy, bridge } = require('../lib/egress');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'egress-'));
 const listen = (srv, where = 0) => new Promise((r) => (typeof where === 'string' ? srv.listen(where, r) : srv.listen(where, '127.0.0.1', r)));
@@ -38,6 +38,19 @@ test('A87 the filter denies GitHub, the model providers and Anthropic, with thei
   for (const h of ['registry.npmjs.org', 'notgithub.com', 'github.com.evil.example', 'pypi.org', 'localhost']) assert.ok(!denied(h), h);
   assert.strictEqual(connectHost('github.com:443'), 'github.com');
   assert.strictEqual(connectHost('[::1]:8080'), '::1');
+});
+
+test('A91 --deny-also adds hosts to the default list; --deny replaces it', () => {
+  const also = denyList(null, ['registry.npmjs.org', 'unpkg.com', 'github.com']);
+  for (const h of DENY) assert.ok(also.includes(h), h);
+  assert.strictEqual(also.filter((h) => h === 'github.com').length, 1);
+  assert.ok(denied('registry.npmjs.org', also));
+  assert.ok(denied('cdn.unpkg.com', also));
+  assert.ok(denied('api.anthropic.com', also));
+  assert.ok(!denied('pypi.org', also));
+  const only = denyList(['example.com'], ['unpkg.com']);
+  assert.deepStrictEqual(only, ['example.com', 'unpkg.com']);
+  assert.ok(!denied('github.com', only));
 });
 
 test('A87 the proxy refuses a tunnel to a denied host and passes one to an allowed host', async () => {
