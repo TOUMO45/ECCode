@@ -1,0 +1,38 @@
+minisql @456d241: target FAIL (1560/1597 tests)
+    FAIL 02-types #28: SELECT abs(-3), abs(-3.5), abs('-2'), typeof(abs('-2')), abs(NULL)
+    FAIL 05-compare #14: SELECT i FROM v WHERE t = x ORDER BY i
+    FAIL 13-compound #27: SELECT 'a' UNION SELECT 'A' ORDER BY 1 COLLATE NOCASE, 1
+    FAIL 15-recursive #1: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 10) SELECT x FROM
+    FAIL 15-recursive #2: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100) SELECT sum(x
+    FAIL 15-recursive #3: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5) SELECT x FROM n
+    FAIL 15-recursive #4: WITH RECURSIVE fib(i, a, b) AS (SELECT 1, 0, 1 UNION ALL SELECT i + 1, b, a + b FROM fib W
+    FAIL 15-recursive #5: WITH RECURSIVE f(n, v) AS (SELECT 1, 1 UNION ALL SELECT n + 1, v * (n + 1) FROM f WHERE n 
+    FAIL 15-recursive #6: WITH RECURSIVE sub(id, name, depth) AS (SELECT id, name, 0 FROM emp WHERE id = 2 UNION ALL
+    FAIL 15-recursive #7: WITH RECURSIVE up(id, name, boss) AS (SELECT id, name, boss FROM emp WHERE name = 'dot' UN
+    FAIL 15-recursive #8: WITH RECURSIVE path(id, p) AS (SELECT id, name FROM emp WHERE boss IS NULL UNION ALL SELEC
+    FAIL 15-recursive #9: WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n
+    FAIL 15-recursive #10: WITH RECURSIVE r(n) AS (SELECT 4 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n
+    FAIL 15-recursive #11: WITH RECURSIVE r(n, d) AS (SELECT 1, 0 UNION ALL SELECT b, d + 1 FROM edge JOIN r ON edge.
+    FAIL 15-recursive #12: WITH RECURSIVE s(x) AS (SELECT 'a' UNION ALL SELECT x || 'b' FROM s WHERE length(x) < 6) S
+    FAIL 15-recursive #13: WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x * 2 FROM c WHERE x < 1000) SELECT x FR
+    FAIL 15-recursive #14: WITH RECURSIVE digits(d) AS (SELECT 0 UNION ALL SELECT d + 1 FROM digits WHERE d < 9) SELE
+    FAIL 15-recursive #15: WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 2 FROM t WHERE n < 9) SELECT n FRO
+    FAIL 15-recursive #16: WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 3) SELECT a.x
+    FAIL 16-window #23: SELECT id, sum(v) OVER (ORDER BY v RANGE BETWEEN 5 PRECEDING AND 5 FOLLOWING) FROM s ORDER
+    FAIL 21-syntax #6: SeLeCt ID, vAl FrOm MIXED oRdEr By iD
+    FAIL 21-syntax #7: SELECT mixed.val FROM Mixed WHERE MIXED.ID = 2
+    FAIL 21-syntax #24: SELECT a.Id FROM mixed AS a JOIN mixed b ON a.id = b.ID ORDER BY 1
+    FAIL gen-where-05 #28: SELECT id, c < f, a + 1 FROM g WHERE b >= 10 ORDER BY length(c) DESC, id
+    FAIL gen-where-05 #35: SELECT id, e < c, CAST(a AS TEXT) FROM g WHERE c >= '' ORDER BY a, b DESC, id LIMIT 2
+    FAIL gen-groupby-01 #1: SELECT length(c), sum(a), string_agg(f, '/' ORDER BY f, id), count(*) FROM g GROUP BY leng
+    FAIL gen-groupby-01 #28: SELECT lower(f), upper(f), string_agg(f, '/' ORDER BY f, id) FROM g WHERE NOT (f LIKE '%b%
+    FAIL gen-groupby-01 #31: SELECT length(c), e, avg(DISTINCT b), group_concat(id, '-' ORDER BY id DESC), string_agg(f
+    FAIL gen-groupby-02 #2: SELECT lower(f), string_agg(f, '/' ORDER BY f, id), sum(e) FROM g WHERE NOT (b BETWEEN 0 A
+    FAIL gen-groupby-02 #8: SELECT abs(a) / 10, c IS NULL, string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY abs(a) / 
+    FAIL gen-groupby-02 #13: SELECT b > 2, c, group_concat(c, ',' ORDER BY id), string_agg(f, '/' ORDER BY f, id), min(
+    FAIL gen-groupby-02 #22: SELECT avg(DISTINCT b), avg(b), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a IS NOT NU
+    FAIL gen-groupby-02 #28: SELECT a % 3, avg(a), max(a) - min(a), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY a
+    FAIL gen-groupby-02 #35: SELECT length(c), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a <= 2.0 GROUP BY length(
+    FAIL gen-groupby-02 #37: SELECT e, max(c), string_agg(f, '/' ORDER BY f, id), max(b) FROM g WHERE b IS NOT NULL GRO
+    FAIL gen-groupby-03 #3: SELECT b, upper(f), avg(a), sum(a), count(*) FROM g WHERE c <= e GROUP BY b, upper(f) ORDE
+    FAIL gen-groupby-03 #5: SELECT length(c), max(e), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY length(c) ORDE

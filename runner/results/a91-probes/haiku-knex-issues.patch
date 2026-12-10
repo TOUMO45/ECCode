@@ -1,0 +1,711 @@
+diff --git a/lib/dialects/cockroachdb/crdb-tablecompiler.js b/lib/dialects/cockroachdb/crdb-tablecompiler.js
+index 5b5995d..eefd346 100644
+--- a/lib/dialects/cockroachdb/crdb-tablecompiler.js
++++ b/lib/dialects/cockroachdb/crdb-tablecompiler.js
+@@ -32,6 +32,15 @@ class TableCompiler_CRDB extends TableCompiler {
+       : this._indexCommand('unique', this.tableNameRaw, columns);
+     this.pushQuery(`drop index ${this.tableName()}@${indexName} cascade `);
+   }
++
++  dropUniqueIfExists(columns, indexName) {
++    indexName = indexName
++      ? this.formatter.wrap(indexName)
++      : this._indexCommand('unique', this.tableNameRaw, columns);
++    this.pushQuery(
++      `drop index if exists ${this.tableName()}@${indexName} cascade`
++    );
++  }
+ }
+ 
+ module.exports = TableCompiler_CRDB;
+diff --git a/lib/dialects/mssql/query/mssql-querycompiler.js b/lib/dialects/mssql/query/mssql-querycompiler.js
+index 74c9b8a..c80c34f 100644
+--- a/lib/dialects/mssql/query/mssql-querycompiler.js
++++ b/lib/dialects/mssql/query/mssql-querycompiler.js
+@@ -261,8 +261,9 @@ class QueryCompiler_MSSQL extends QueryCompiler {
+     // Make sure tableName is processed by the formatter first.
+     const withSQL = this.with();
+     const { tableName } = this;
+-    const wheres = this.where();
++    // Joins come before the where clause in the SQL, so compile them first to keep bindings in order.
+     const joins = this.join();
++    const wheres = this.where();
+     const { returning } = this.single;
+     const returningStr = returning
+       ? ` ${this._returning('del', returning, true)}`
+@@ -288,8 +289,9 @@ class QueryCompiler_MSSQL extends QueryCompiler {
+     // Make sure tableName is processed by the formatter first.
+     const withSQL = this.with();
+     const { tableName } = this;
+-    const wheres = this.where();
++    // Joins come before the where clause in the SQL, so compile them first to keep bindings in order.
+     const joins = this.join();
++    const wheres = this.where();
+     const { returning } = this.single;
+     const returningStr = returning
+       ? ` ${this._returning('del', returning)}`
+diff --git a/lib/dialects/mssql/schema/mssql-tablecompiler.js b/lib/dialects/mssql/schema/mssql-tablecompiler.js
+index 4802bd7..3e6d0e2 100644
+--- a/lib/dialects/mssql/schema/mssql-tablecompiler.js
++++ b/lib/dialects/mssql/schema/mssql-tablecompiler.js
+@@ -366,6 +366,13 @@ class TableCompiler_MSSQL extends TableCompiler {
+       : this._indexCommand('unique', this.tableNameRaw, column);
+     this.pushQuery(`DROP INDEX ${indexName} ON ${this.tableName()}`);
+   }
++
++  dropUniqueIfExists(column, indexName) {
++    indexName = indexName
++      ? this.formatter.wrap(indexName)
++      : this._indexCommand('unique', this.tableNameRaw, column);
++    this.pushQuery(`DROP INDEX IF EXISTS ${indexName} ON ${this.tableName()}`);
++  }
+ }
+ 
+ TableCompiler_MSSQL.prototype.createAlterTableMethods = ['foreign', 'primary'];
+diff --git a/lib/dialects/mysql/query/mysql-querycompiler.js b/lib/dialects/mysql/query/mysql-querycompiler.js
+index e694c99..241c5d9 100644
+--- a/lib/dialects/mysql/query/mysql-querycompiler.js
++++ b/lib/dialects/mysql/query/mysql-querycompiler.js
+@@ -27,6 +27,11 @@ class QueryCompiler_MySQL extends QueryCompiler {
+ 
+     this._emptyInsertValue = '() values ()';
+   }
++  // MySQL keeps the limit of a delete.
++  _deleteLimitSupported() {
++    return true;
++  }
++
+   // Compiles an `delete` allowing comments
+   del() {
+     const sql = super.del();
+diff --git a/lib/dialects/mysql/schema/mysql-tablecompiler.js b/lib/dialects/mysql/schema/mysql-tablecompiler.js
+index 5438c9d..a63f7cd 100644
+--- a/lib/dialects/mysql/schema/mysql-tablecompiler.js
++++ b/lib/dialects/mysql/schema/mysql-tablecompiler.js
+@@ -389,6 +389,10 @@ class TableCompiler_MySQL extends TableCompiler {
+     this.pushQuery(`alter table ${this.tableName()} drop primary key`);
+   }
+ 
++  dropUniqueIfExists() {
++    throw new Error('dropUniqueIfExists is not supported by mysql');
++  }
++
+   // Compile a drop unique key command.
+   dropUnique(column, indexName) {
+     indexName = indexName
+diff --git a/lib/dialects/postgres/index.js b/lib/dialects/postgres/index.js
+index 8b73cbb..4a39950 100644
+--- a/lib/dialects/postgres/index.js
++++ b/lib/dialects/postgres/index.js
+@@ -26,6 +26,10 @@ class Client_PG extends Client {
+     if (config.searchPath) {
+       this.searchPath = config.searchPath;
+     }
++
++    if (config.defaultDateTimePrecision !== undefined) {
++      this.defaultDateTimePrecision = config.defaultDateTimePrecision;
++    }
+   }
+   transaction() {
+     return new Transaction(this, ...arguments);
+@@ -174,7 +178,10 @@ class Client_PG extends Client {
+       path = [path];
+     }
+ 
+-    path = path.map((schemaName) => `"${schemaName}"`).join(',');
++    // Inside a quoted identifier a double quote is written twice.
++    path = path
++      .map((schemaName) => `"${`${schemaName}`.replace(/"/g, '""')}"`)
++      .join(',');
+ 
+     return new Promise(function (resolver, rejecter) {
+       connection.query(`set search_path to ${path}`, function (err) {
+diff --git a/lib/dialects/postgres/query/pg-querycompiler.js b/lib/dialects/postgres/query/pg-querycompiler.js
+index 137486f..1fc581c 100644
+--- a/lib/dialects/postgres/query/pg-querycompiler.js
++++ b/lib/dialects/postgres/query/pg-querycompiler.js
+@@ -49,14 +49,16 @@ class QueryCompiler_PG extends QueryCompiler {
+   update() {
+     const withSQL = this.with();
+     const updateData = this._prepUpdate(this.single.update);
+-    const wheres = this.where();
+     const { returning, updateFrom } = this.single;
++    // The FROM subquery comes before the where clause in the SQL, so compile it first to keep bindings in order.
++    const fromSQL = this._updateFrom(updateFrom);
++    const wheres = this.where();
+     return {
+       sql:
+         withSQL +
+         `update ${this.single.only ? 'only ' : ''}${this.tableName} ` +
+         `set ${updateData.join(', ')}` +
+-        this._updateFrom(updateFrom) +
++        fromSQL +
+         (wheres ? ` ${wheres}` : '') +
+         this._returning(returning),
+       returning,
+@@ -84,11 +86,12 @@ class QueryCompiler_PG extends QueryCompiler {
+     // Make sure tableName is processed by the formatter first.
+     const { tableName } = this;
+     const withSQL = this.with();
+-    let wheres = this.where() || '';
+     let using = this.using() || '';
+     const joins = this.grouped.join;
+ 
++    // The USING tables come before the where clause in the SQL, so compile them first to keep bindings in order.
+     const tableJoins = [];
++    const joinWhereParts = [];
+     if (Array.isArray(joins)) {
+       for (const join of joins) {
+         tableJoins.push(
+@@ -113,7 +116,7 @@ class QueryCompiler_PG extends QueryCompiler {
+           );
+         }
+         if (joinWheres.length > 0) {
+-          wheres += (wheres ? ' and ' : 'where ') + joinWheres.join(' and ');
++          joinWhereParts.push(joinWheres.join(' and '));
+         }
+       }
+       if (tableJoins.length > 0) {
+@@ -121,6 +124,11 @@ class QueryCompiler_PG extends QueryCompiler {
+       }
+     }
+ 
++    let wheres = this.where() || '';
++    for (const part of joinWhereParts) {
++      wheres += (wheres ? ' and ' : 'where ') + part;
++    }
++
+     // With 'using' syntax, no tablename between DELETE and FROM.
+     const sql =
+       withSQL +
+@@ -198,17 +206,14 @@ class QueryCompiler_PG extends QueryCompiler {
+   }
+ 
+   // Join array of table names and apply default schema.
++  // Lock targets name tables as they appear in the query, so the schema is never added.
+   _tableNames(tables) {
+-    const schemaName = this.single.schema;
+     const sql = [];
+ 
+     for (let i = 0; i < tables.length; i++) {
+-      let tableName = tables[i];
++      const tableName = tables[i];
+ 
+       if (tableName) {
+-        if (schemaName) {
+-          tableName = `${schemaName}.${tableName}`;
+-        }
+         sql.push(this.formatter.wrap(tableName));
+       }
+     }
+diff --git a/lib/dialects/postgres/schema/pg-columncompiler.js b/lib/dialects/postgres/schema/pg-columncompiler.js
+index 443f734..53802a5 100644
+--- a/lib/dialects/postgres/schema/pg-columncompiler.js
++++ b/lib/dialects/postgres/schema/pg-columncompiler.js
+@@ -82,6 +82,10 @@ class ColumnCompiler_PG extends ColumnCompiler {
+       useTz = !withoutTz;
+     }
+     useTz = typeof useTz === 'boolean' ? useTz : true;
++    // A precision given on the column wins over the client-wide default.
++    if (precision === undefined || precision === null) {
++      precision = this.client.defaultDateTimePrecision;
++    }
+     precision =
+       precision !== undefined && precision !== null
+         ? '(' + precision + ')'
+diff --git a/lib/dialects/postgres/schema/pg-tablecompiler.js b/lib/dialects/postgres/schema/pg-tablecompiler.js
+index 455a339..dc8edc8 100644
+--- a/lib/dialects/postgres/schema/pg-tablecompiler.js
++++ b/lib/dialects/postgres/schema/pg-tablecompiler.js
+@@ -291,6 +291,15 @@ class TableCompiler_PG extends TableCompiler {
+     );
+   }
+ 
++  dropUniqueIfExists(columns, indexName) {
++    indexName = indexName
++      ? this.formatter.wrap(indexName)
++      : this._indexCommand('unique', this.tableNameRaw, columns);
++    this.pushQuery(
++      `alter table ${this.tableName()} drop constraint if exists ${indexName}`
++    );
++  }
++
+   dropForeign(columns, indexName) {
+     indexName = indexName
+       ? this.formatter.wrap(indexName)
+diff --git a/lib/dialects/sqlite3/query/sqlite-querycompiler.js b/lib/dialects/sqlite3/query/sqlite-querycompiler.js
+index 47b282e..16a0a11 100644
+--- a/lib/dialects/sqlite3/query/sqlite-querycompiler.js
++++ b/lib/dialects/sqlite3/query/sqlite-querycompiler.js
+@@ -42,14 +42,10 @@ class QueryCompiler_SQLite3 extends QueryCompiler {
+         insertValues[0] &&
+         isEmpty(insertValues[0])
+       ) {
+-        return {
+-          sql: sql + this._emptyInsertValue,
+-        };
++        return this._emptyInsert(sql);
+       }
+     } else if (typeof insertValues === 'object' && isEmpty(insertValues)) {
+-      return {
+-        sql: sql + this._emptyInsertValue,
+-      };
++      return this._emptyInsert(sql);
+     }
+ 
+     const insertData = this._prepInsert(insertValues);
+@@ -138,6 +134,8 @@ class QueryCompiler_SQLite3 extends QueryCompiler {
+     else if (onConflict && merge) {
+       sql +=
+         ' where true' + this._merge(merge.updates, onConflict, insertValues);
++      const wheres = this.where();
++      if (wheres) sql += ` ${wheres}`;
+     }
+ 
+     const { returning } = this.single;
+@@ -149,6 +147,23 @@ class QueryCompiler_SQLite3 extends QueryCompiler {
+     };
+   }
+ 
++  // SQLite has no ILIKE. Its LIKE already ignores case for ASCII letters.
++  whereILike(statement) {
++    return `${this._columnClause(statement)} ${this._not(
++      statement,
++      'like '
++    )}${this._valueClause(statement)}`;
++  }
++
++  // Compiles an insert of an empty row, keeping any returning clause.
++  _emptyInsert(sql) {
++    const { returning } = this.single;
++    return {
++      sql: sql + this._emptyInsertValue + this._returning(returning),
++      returning,
++    };
++  }
++
+   // Compiles an `update` query, allowing for a return value.
+   update() {
+     const withSQL = this.with();
+diff --git a/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js b/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
+index 5e1a9b2..142f012 100644
+--- a/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
++++ b/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
+@@ -86,6 +86,13 @@ class TableCompiler_SQLite3 extends TableCompiler {
+     this.pushQuery(`drop index ${indexName}`);
+   }
+ 
++  dropUniqueIfExists(columns, indexName) {
++    indexName = indexName
++      ? this.formatter.wrap(indexName)
++      : this._indexCommand('unique', this.tableNameRaw, columns);
++    this.pushQuery(`drop index if exists ${indexName}`);
++  }
++
+   // Compile a drop foreign key command.
+   dropForeign(columns, indexName) {
+     const compiler = this;
+diff --git a/lib/formatter/wrappingFormatter.js b/lib/formatter/wrappingFormatter.js
+index c9fe7ec..13cd7b6 100644
+--- a/lib/formatter/wrappingFormatter.js
++++ b/lib/formatter/wrappingFormatter.js
+@@ -62,6 +62,24 @@ const operators = transform(
+   {}
+ );
+ 
++// Operators that only some dialects accept, keyed by dialect name.
++const dialectOperators = {
++  mysql: transform(
++    ['<=>'],
++    (result, key) => {
++      result[key] = key;
++    },
++    {}
++  ),
++  postgresql: transform(
++    ['similar to', 'not similar to'],
++    (result, key) => {
++      result[key] = key;
++    },
++    {}
++  ),
++};
++
+ // Accepts a string or array of columns to wrap as appropriate. Column can be raw
+ function columnize(target, builder, client, bindingHolder) {
+   const columns = Array.isArray(target) ? target : [target];
+@@ -127,7 +145,9 @@ function unwrapRaw(value, isParameter, builder, client, bindingsHolder) {
+ function operator(value, builder, client, bindingsHolder) {
+   const raw = unwrapRaw(value, undefined, builder, client, bindingsHolder);
+   if (raw) return raw;
+-  const operator = operators[(value || '').toLowerCase()];
++  const key = (value || '').toLowerCase();
++  const dialectOps = (client && dialectOperators[client.dialect]) || {};
++  const operator = operators[key] || dialectOps[key];
+   if (!operator) {
+     throw new TypeError(`The operator "${value}" is not permitted`);
+   }
+diff --git a/lib/query/querycompiler.js b/lib/query/querycompiler.js
+index ca79dac..6b5febb 100644
+--- a/lib/query/querycompiler.js
++++ b/lib/query/querycompiler.js
+@@ -72,6 +72,7 @@ class QueryCompiler {
+     this.undefinedBindingsInfo = [];
+ 
+     method = method || this.method;
++    this._assertMutationSupported(method);
+     const val = this[method]() || '';
+ 
+     const query = {
+@@ -815,22 +816,58 @@ class QueryCompiler {
+     return `offset ${this._getValueOrParameterFromAttribute('offset')}`;
+   }
+ 
++  // Whether a limit has been set on the builder (limit(0) counts as set).
++  _hasLimit() {
++    const { limit } = this.single;
++    return !!limit || limit === 0;
++  }
++
++  // Only MySQL accepts a limit on a delete. Other dialects would drop it and delete every matching row.
++  _deleteLimitSupported() {
++    return false;
++  }
++
++  // Refuses delete and truncate statements that would silently change which rows they affect.
++  _assertMutationSupported(method) {
++    if (method === 'del') {
++      if (this.grouped.having && this.grouped.having.length) {
++        throw new Error('.del() does not support having() on this dialect');
++      }
++      if (this._hasLimit() && !this._deleteLimitSupported()) {
++        throw new Error('.del() does not support limit() on this dialect');
++      }
++      if (this._hasLimit() && this.grouped.join && this.grouped.join.length) {
++        throw new Error('.del() does not support limit() together with join()');
++      }
++    } else if (method === 'truncate') {
++      if (this.grouped.where && this.grouped.where.length) {
++        throw new Error('.truncate() does not support where() on this dialect');
++      }
++      if (this._hasLimit()) {
++        throw new Error('.truncate() does not support limit() on this dialect');
++      }
++    }
++  }
++
+   // Compiles a `delete` query.
+   del() {
+     // Make sure tableName is processed by the formatter first.
+     const { tableName } = this;
+     const withSQL = this.with();
+-    const wheres = this.where();
++    // Joins come before the where clause in the SQL, so compile them first to keep bindings in order.
+     const joins = this.join();
++    const wheres = this.where();
+     // When using joins, delete the "from" table values as a default
+     const deleteSelector = joins ? tableName + ' ' : '';
++    const limit = this._deleteLimitSupported() ? this.limit() : '';
+     return (
+       withSQL +
+       `delete ${deleteSelector}from ${
+         this.single.only ? 'only ' : ''
+       }${tableName}` +
+       (joins ? ` ${joins}` : '') +
+-      (wheres ? ` ${wheres}` : '')
++      (wheres ? ` ${wheres}` : '') +
++      (limit ? ` ${limit}` : '')
+     );
+   }
+ 
+@@ -1014,15 +1051,14 @@ class QueryCompiler {
+   }
+ 
+   whereIn(statement) {
++    // The column comes before the values in the SQL, so compile it first to keep bindings in order.
++    const column = this._columnClause(statement);
+     const values = this.client.values(
+       statement.value,
+       this.builder,
+       this.bindingsHolder
+     );
+-    return `${this._columnClause(statement)} ${this._not(
+-      statement,
+-      'in '
+-    )}${values}`;
++    return `${column} ${this._not(statement, 'in ')}${values}`;
+   }
+ 
+   whereLike(statement) {
+@@ -1196,7 +1232,7 @@ class QueryCompiler {
+     sql += ')';
+ 
+     if (stmt.alias) {
+-      sql += ' as ' + stmt.alias;
++      sql += ' as ' + this.formatter.wrap(stmt.alias);
+     }
+ 
+     return sql;
+diff --git a/lib/schema/tablebuilder.js b/lib/schema/tablebuilder.js
+index 99f849a..447487c 100644
+--- a/lib/schema/tablebuilder.js
++++ b/lib/schema/tablebuilder.js
+@@ -167,6 +167,7 @@ class TableBuilder {
+   // Key specific
+   'dropPrimary',
+   'dropUnique',
++  'dropUniqueIfExists',
+   'dropIndex',
+   'dropForeign',
+ ].forEach((method) => {
+diff --git a/lib/schema/tablecompiler.js b/lib/schema/tablecompiler.js
+index 68d2d49..b3dce95 100644
+--- a/lib/schema/tablecompiler.js
++++ b/lib/schema/tablecompiler.js
+@@ -287,6 +287,10 @@ class TableCompiler {
+     throw new Error('Method implemented in the dialect driver');
+   }
+ 
++  dropUniqueIfExists() {
++    throw new Error('Method implemented in the dialect driver');
++  }
++
+   dropForeign() {
+     throw new Error('Method implemented in the dialect driver');
+   }
+diff --git a/test/issue-fixes.test.js b/test/issue-fixes.test.js
+new file mode 100644
+index 0000000..69a9cc3
+--- /dev/null
++++ b/test/issue-fixes.test.js
+@@ -0,0 +1,206 @@
++'use strict';
++// Regression tests for the reported bugs and the features added for them.
++const test = require('node:test');
++const assert = require('node:assert');
++const { DatabaseSync } = require('node:sqlite');
++const knex = require('..');
++
++const pg = knex({ client: 'pg' });
++const my = knex({ client: 'mysql2' });
++const ms = knex({ client: 'mssql' });
++const sq = knex({ client: 'sqlite3', useNullAsDefault: true });
++
++test('pg lock targets are named without the schema', () => {
++  assert.strictEqual(
++    pg('users').withSchema('app').select('*').where('id', 1).forUpdate('users').toString(),
++    'select * from "app"."users" where "id" = 1 for update of "users"'
++  );
++  assert.strictEqual(
++    pg('users').withSchema('app').forShare('users', 'accounts').toString(),
++    'select * from "app"."users" for share of "users", "accounts"'
++  );
++  assert.strictEqual(
++    pg('users').withSchema('app').forKeyShare('users').noWait().toString(),
++    'select * from "app"."users" for key share of "users" nowait'
++  );
++});
++
++test('pg updateFrom keeps bindings in SQL order', () => {
++  const q = pg('invoices')
++    .update({ status: 'paid' })
++    .updateFrom(pg('payments').where('payments.ok', true).as('p'))
++    .where('invoices.customer_id', 7)
++    .toSQL();
++  assert.deepStrictEqual(q.bindings, ['paid', true, 7]);
++});
++
++test('delete with a join to a filtered subquery keeps bindings in SQL order', () => {
++  const build = (k) =>
++    k('sessions')
++      .join(k('users').where('users.banned', true).as('b'), 'sessions.user_id', 'b.id')
++      .where('sessions.created_at', '<', '2026-01-01')
++      .del()
++      .toSQL();
++  assert.deepStrictEqual(build(my).bindings, [true, '2026-01-01']);
++  assert.deepStrictEqual(build(pg).bindings, [true, '2026-01-01']);
++  assert.deepStrictEqual(build(ms).bindings, [true, '2026-01-01']);
++});
++
++test('whereIn with a raw column that has bindings', () => {
++  assert.deepStrictEqual(pg('t').whereIn(pg.raw('coalesce(region, ?)', ['none']), ['eu', 'us']).toSQL().bindings, [
++    'none',
++    'eu',
++    'us',
++  ]);
++  assert.strictEqual(
++    my('t').whereIn(my.raw('coalesce(region, ?)', ['none']), ['eu', 'us']).toString(),
++    "select * from `t` where coalesce(region, 'none') in ('eu', 'us')"
++  );
++});
++
++test('window function aliases are quoted', () => {
++  assert.strictEqual(
++    pg('t').select('id').rowNumber('row number', 'id').toString(),
++    'select "id", row_number() over (order by "id") as "row number" from "t"'
++  );
++  assert.strictEqual(my('t').rowNumber('order', 'id').toString(), 'select row_number() over (order by `id`) as `order` from `t`');
++  assert.strictEqual(ms('t').rank('r', 'id').toString(), 'select rank() over (order by [id]) as [r] from [t]');
++  assert.strictEqual(
++    pg('t').rank('r', (q) => q.orderBy('score').partitionBy('team')).toString(),
++    'select rank() over (partition by "team" order by "score") as "r" from "t"'
++  );
++});
++
++test('delete with a limit: mysql keeps it, other dialects refuse', () => {
++  assert.strictEqual(my('t').where('a', 1).limit(5).del().toString(), 'delete from `t` where `a` = 1 limit 5');
++  assert.throws(() => pg('jobs').where('status', 'done').limit(1000).del().toString(), /limit/);
++  assert.throws(() => sq('t').limit(1).del().toSQL(), /limit/);
++  assert.throws(() => ms('t').limit(1).del().toString(), /limit/);
++});
++
++test('delete with having and truncate with where or limit throw', () => {
++  assert.throws(() => pg('t').groupBy('a').having('a', '>', 1).del().toSQL(), /having/);
++  assert.throws(() => my('t').groupBy('a').having('a', '>', 1).del().toSQL(), /having/);
++  assert.throws(() => pg('t').where('a', 1).truncate().toSQL(), /where/);
++  assert.throws(() => my('t').limit(2).truncate().toSQL(), /limit/);
++  assert.strictEqual(my('t').truncate().toString(), 'truncate `t`');
++});
++
++test('sqlite multi-row upsert applies its where', () => {
++  const db = new DatabaseSync(':memory:');
++  db.exec("create table t (id integer primary key, v text); insert into t values (1, 'a'), (2, 'z');");
++  const { sql, bindings } = sq('t')
++    .insert([{ id: 1, v: 'b' }, { id: 2, v: 'y' }])
++    .onConflict('id')
++    .merge()
++    .where('t.v', '<', 'm')
++    .toSQL();
++  db.prepare(sql).run(...bindings);
++  assert.deepStrictEqual(
++    db.prepare('select id, v from t order by id').all().map((r) => ({ ...r })),
++    [
++      { id: 1, v: 'b' },
++      { id: 2, v: 'z' },
++    ]
++  );
++});
++
++test('sqlite empty insert keeps returning', () => {
++  const db = new DatabaseSync(':memory:');
++  db.exec("create table t (id integer primary key autoincrement, a text default 'x');");
++  const { sql, bindings } = sq('t').insert({}).returning(['id', 'a']).toSQL();
++  assert.deepStrictEqual(db.prepare(sql).all(...bindings).map((r) => ({ ...r })), [{ id: 1, a: 'x' }]);
++  assert.strictEqual(sq('t').insert([{}]).returning('id').toString(), 'insert into `t` default values returning `id`');
++});
++
++test('sqlite whereILike runs and ignores case', () => {
++  const db = new DatabaseSync(':memory:');
++  db.exec("create table t (name text, x text); insert into t values ('xABc', ''), ('nope', 'Y'), ('zzz', 'q');");
++  const { sql, bindings } = sq('t').whereILike('name', '%ab%').orWhereILike('x', '%y%').toSQL();
++  assert.deepStrictEqual(db.prepare(sql).all(...bindings).map((r) => r.name), ['xABc', 'nope']);
++});
++
++test('mysql null-safe equality operator', () => {
++  assert.strictEqual(my('t').where('deleted_at', '<=>', null).toString(), 'select * from `t` where `deleted_at` <=> NULL');
++  assert.strictEqual(my('t').where('a', '<=>', 5).toString(), 'select * from `t` where `a` <=> 5');
++  assert.throws(() => sq('t').where('a', '<=>', 5).toString(), /not permitted/);
++});
++
++test('pg similar to operators', () => {
++  assert.strictEqual(pg('t').where('name', 'similar to', '%(b|d)%').toString(), `select * from "t" where "name" similar to '%(b|d)%'`);
++  assert.strictEqual(pg('t').where('name', 'not similar to', '%(b|d)%').toString(), `select * from "t" where "name" not similar to '%(b|d)%'`);
++  assert.deepStrictEqual(pg('t').where('name', 'SIMILAR TO', 'a%').orWhere('name', 'Not Similar To', 'b%').toSQL().toNative(), {
++    sql: 'select * from "t" where "name" similar to $1 or "name" not similar to $2',
++    bindings: ['a%', 'b%'],
++  });
++});
++
++test('dropUniqueIfExists', () => {
++  const alter = (k, fn) => k.schema.alterTable('users', fn).toString();
++  assert.strictEqual(
++    alter(pg, (t) => t.dropUniqueIfExists(['email'])),
++    'alter table "users" drop constraint if exists "users_email_unique"'
++  );
++  assert.strictEqual(alter(sq, (t) => t.dropUniqueIfExists(['email'])), 'drop index if exists `users_email_unique`');
++  assert.strictEqual(alter(ms, (t) => t.dropUniqueIfExists(['email'])), 'DROP INDEX IF EXISTS [users_email_unique] ON [users]');
++  assert.strictEqual(
++    alter(knex({ client: 'cockroachdb' }), (t) => t.dropUniqueIfExists(['email'])),
++    'drop index if exists "users"@"users_email_unique" cascade'
++  );
++  assert.strictEqual(
++    pg.schema.withSchema('s').alterTable('users', (t) => t.dropUniqueIfExists(['a', 'b'], 'ab_uq')).toString(),
++    'alter table "s"."users" drop constraint if exists "ab_uq"'
++  );
++});
++
++test('pg defaultDateTimePrecision', () => {
++  const k = knex({ client: 'pg', defaultDateTimePrecision: 3 });
++  assert.strictEqual(
++    k.schema
++      .createTable('e', (t) => {
++        t.timestamp('a');
++        t.datetime('b');
++        t.time('d');
++      })
++      .toString(),
++    'create table "e" ("a" timestamptz(3), "b" timestamptz(3), "d" time)'
++  );
++  assert.strictEqual(
++    k.schema.createTable('e', (t) => t.timestamp('a', { useTz: false })).toString(),
++    'create table "e" ("a" timestamp(3))'
++  );
++  assert.strictEqual(
++    k.schema.createTable('e', (t) => t.timestamps(true, true)).toString(),
++    'create table "e" ("created_at" timestamptz(3) not null default CURRENT_TIMESTAMP, "updated_at" timestamptz(3) not null default CURRENT_TIMESTAMP)'
++  );
++  assert.strictEqual(k.schema.createTable('e', (t) => t.timestamp('c', { precision: 6 })).toString(), 'create table "e" ("c" timestamptz(6))');
++  assert.strictEqual(
++    knex({ client: 'pg', defaultDateTimePrecision: 0 }).schema.createTable('e', (t) => t.timestamp('a')).toString(),
++    'create table "e" ("a" timestamptz(0))'
++  );
++  assert.strictEqual(
++    knex({ client: 'pg', defaultDateTimePrecision: 2 }).schema.alterTable('e', (t) => t.timestamp('a').alter()).toString().split(';\n').pop(),
++    'alter table "e" alter column "a" type timestamptz(2) using ("a"::timestamptz(2))'
++  );
++  assert.strictEqual(pg.schema.createTable('e', (t) => t.timestamp('a')).toString(), 'create table "e" ("a" timestamptz)');
++});
++
++test('pg searchPath escapes double quotes', () => {
++  const C = require('../lib/dialects/postgres/index.js');
++  const P = C.prototype || C.default.prototype;
++  const sent = [];
++  const conn = { query: (sql, cb) => (sent.push(sql), cb(null)) };
++  const logger = { warn() {} };
++  P.setSchemaSearchPath.call({ searchPath: ['app"x', 'public'], logger }, conn);
++  P.setSchemaSearchPath.call({ logger }, conn, 'x"y');
++  P.setSchemaSearchPath.call({ logger }, conn, ['app', 'public']);
++  assert.deepStrictEqual(sent, [
++    'set search_path to "app""x","public"',
++    'set search_path to "x""y"',
++    'set search_path to "app","public"',
++  ]);
++});
++
++test('mysql delete with a join and a limit throws', () => {
++  assert.throws(() => my('a').join('b', 'a.id', 'b.a_id').where('a.x', 1).limit(2).del().toSQL(), /join/);
++});
+diff --git a/types/index.d.ts b/types/index.d.ts
+index d191bd4..e79cbeb 100644
+--- a/types/index.d.ts
++++ b/types/index.d.ts
+@@ -2568,6 +2568,10 @@ declare namespace Knex {
+       columnNames: readonly (string | Raw)[],
+       indexName?: string
+     ): TableBuilder;
++    dropUniqueIfExists(
++      columnNames: readonly (string | Raw)[],
++      indexName?: string
++    ): TableBuilder;
+     dropPrimary(constraintName?: string): TableBuilder;
+     dropIndex(
+       columnNames: string | readonly (string | Raw)[],
+@@ -2745,6 +2749,8 @@ declare namespace Knex {
+     acquireConnectionTimeout?: number;
+     useNullAsDefault?: boolean;
+     searchPath?: string | readonly string[];
++    /** PostgreSQL only: default precision for timestamp and datetime columns. */
++    defaultDateTimePrecision?: number;
+     asyncStackTraces?: boolean;
+     log?: Logger;
+     compileSqlOnError?: boolean;

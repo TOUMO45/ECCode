@@ -1,0 +1,4385 @@
+diff --git a/cli.js b/cli.js
+new file mode 100644
+index 0000000..5d198ff
+--- /dev/null
++++ b/cli.js
+@@ -0,0 +1,44 @@
++#!/usr/bin/env node
++'use strict';
++// minisql: reads a SQL script on standard input, runs it against an empty in-memory database,
++// and prints one JSON line per statement that produces output.
++const { Database } = require('./src/engine');
++const { splitStatements } = require('./src/lexer');
++const { jsonValue } = require('./src/values');
++
++function format(res) {
++  if (res.rows) {
++    return '{"rows": [' + res.rows.map((r) => '[' + r.map(jsonValue).join(', ') + ']').join(', ') + ']}';
++  }
++  return `{"changes": ${res.changes}}`;
++}
++
++function runScript(text) {
++  const db = new Database();
++  const lines = [];
++  for (const stmt of splitStatements(text)) {
++    let line;
++    try {
++      const res = db.execute(stmt);
++      if (res === null) continue;
++      line = format(res);
++    } catch (e) {
++      line = JSON.stringify({ error: e && e.message ? String(e.message) : String(e) });
++    }
++    lines.push(line);
++  }
++  return lines;
++}
++
++function main() {
++  const chunks = [];
++  process.stdin.on('data', (c) => chunks.push(c));
++  process.stdin.on('end', () => {
++    const lines = runScript(Buffer.concat(chunks).toString('utf8'));
++    process.stdout.write(lines.map((l) => l + '\n').join(''));
++  });
++}
++
++if (require.main === module) main();
++
++module.exports = { runScript };
+diff --git a/src/engine.js b/src/engine.js
+new file mode 100644
+index 0000000..bc4a5ce
+--- /dev/null
++++ b/src/engine.js
+@@ -0,0 +1,1525 @@
++'use strict';
++const V = require('./values');
++const { fail, truth, cmpVals, keyOf, applyAff, affinityOf, NONE, TEXT, INTEGER, REAL, NUMERIC, MIN64, MAX64, jsonValue, toNumArith } = V;
++const F = require('./functions');
++const { parseStatement } = require('./parser');
++const { tokenize } = require('./lexer');
++const { ExprCompiler, E, prepCmp, bool } = require('./expr');
++
++const EMPTY = [];
++const nullRow = (n) => new Array(n).fill(null);
++
++function splitAnd(ast) {
++  if (ast.t === 'bin' && ast.op === 'AND') return splitAnd(ast.l).concat(splitAnd(ast.r));
++  return [ast];
++}
++
++function toIntNum(v) {
++  const n = toNumArith(v);
++  return typeof n === 'bigint' ? Number(n) : Math.trunc(n);
++}
++
++function rowKey(row, nocaseCols) {
++  return JSON.stringify(row.map((v, i) => keyOf(v, nocaseCols ? nocaseCols[i] : false)));
++}
++
++function cmpOrd(a, b, t) {
++  if (a === null || b === null) {
++    if (a === null && b === null) return 0;
++    const nf = t.nulls === null || t.nulls === undefined ? !t.desc : t.nulls;
++    if (a === null) return nf ? -1 : 1;
++    return nf ? 1 : -1;
++  }
++  const c = cmpVals(a, b, t.nocase);
++  return t.desc ? -c : c;
++}
++
++function cmpKeys(ka, kb, terms) {
++  for (let i = 0; i < terms.length; i++) {
++    const r = cmpOrd(ka[i], kb[i], terms[i]);
++    if (r !== 0) return r;
++  }
++  return 0;
++}
++
++function eqFromSides(sides, j) {
++  if (!sides) return null;
++  const [A, B] = sides;
++  const lowOnly = (s) => s.refs !== 'all' && [...s.refs].every((x) => x < j);
++  const onlyJ = (s) => s.refs !== 'all' && s.refs.size > 0 && [...s.refs].every((x) => x === j);
++  let lhs;
++  let rhs;
++  if (lowOnly(A) && onlyJ(B)) {
++    lhs = A.E;
++    rhs = B.E;
++  } else if (lowOnly(B) && onlyJ(A)) {
++    lhs = B.E;
++    rhs = A.E;
++  } else return null;
++  return { lf: lhs.f, rf: rhs.f, p: prepCmp(lhs, rhs) };
++}
++
++// Runtime join of the accumulated combinations with one more source.
++function joinStep(combs, R, st, pctx) {
++  const j = st.j;
++  const eqs = st.eqs;
++  const hasEq = eqs.length > 0;
++  let buckets = null;
++  if (hasEq) {
++    buckets = new Map();
++    for (let k = 0; k < R.length; k++) {
++      const key = rightKey(R[k], st, pctx);
++      if (key === null) continue;
++      let b = buckets.get(key);
++      if (!b) {
++        b = [];
++        buckets.set(key, b);
++      }
++      b.push(k);
++    }
++  }
++  const matchedR = st.keepRight ? new Uint8Array(R.length) : null;
++  const out = [];
++  const filters = st.filters;
++  const nf = filters.length;
++  for (const c of combs) {
++    let matched = false;
++    let cands = null;
++    if (hasEq) {
++      const key = leftKey(c, st, pctx);
++      cands = key === null ? EMPTY : buckets.get(key) || EMPTY;
++    }
++    const n = hasEq ? cands.length : R.length;
++    for (let t = 0; t < n; t++) {
++      const k = hasEq ? cands[t] : t;
++      const nc = c.concat([R[k]]);
++      let ok = true;
++      if (nf) {
++        const ctx = { v: nc, p: pctx };
++        for (let q = 0; q < nf; q++) {
++          if (!filters[q](ctx)) {
++            ok = false;
++            break;
++          }
++        }
++      }
++      if (ok) {
++        matched = true;
++        if (matchedR) matchedR[k] = 1;
++        out.push(nc);
++      }
++    }
++    if (!matched && st.keepLeft) out.push(c.concat([st.nullRight]));
++  }
++  if (matchedR) {
++    for (let k = 0; k < R.length; k++) {
++      if (!matchedR[k]) out.push(st.leftNulls.concat([R[k]]));
++    }
++  }
++  return out;
++}
++
++function rightKey(r, st, pctx) {
++  const tmp = new Array(st.j + 1);
++  tmp[st.j] = r;
++  const ctx = { v: tmp, p: pctx };
++  return keyFrom(st.eqs, ctx, true);
++}
++
++function leftKey(c, st, pctx) {
++  return keyFrom(st.eqs, { v: c, p: pctx }, false);
++}
++
++function keyFrom(eqs, ctx, right) {
++  if (eqs.length === 1) {
++    const eq = eqs[0];
++    const val = right ? eq.rf(ctx) : eq.lf(ctx);
++    if (val === null) return null;
++    const x = right ? (eq.p.cr ? eq.p.cr(val) : val) : eq.p.cl ? eq.p.cl(val) : val;
++    return keyOf(x, eq.p.nocase);
++  }
++  const parts = [];
++  for (const eq of eqs) {
++    const val = right ? eq.rf(ctx) : eq.lf(ctx);
++    if (val === null) return null;
++    const x = right ? (eq.p.cr ? eq.p.cr(val) : val) : eq.p.cl ? eq.p.cl(val) : val;
++    parts.push(keyOf(x, eq.p.nocase));
++  }
++  return JSON.stringify(parts);
++}
++
++function runFrom(steps, rowsArr, pctx, finals) {
++  const f0 = steps[0].filters;
++  let rows0 = rowsArr[0];
++  if (f0.length) {
++    rows0 = rows0.filter((r) => {
++      const ctx = { v: [r], p: pctx };
++      for (const f of f0) if (!f(ctx)) return false;
++      return true;
++    });
++  }
++  let combs = rows0.map((r) => [r]);
++  for (let j = 1; j < steps.length; j++) combs = joinStep(combs, rowsArr[j], steps[j], pctx);
++  if (finals.length) {
++    combs = combs.filter((c) => {
++      const ctx = { v: c, p: pctx };
++      for (const f of finals) if (!f(ctx)) return false;
++      return true;
++    });
++  }
++  return combs;
++}
++
++function colE(si, ci, col) {
++  if (col.coalesce) {
++    const si2 = col.coalesce.si;
++    const ci2 = col.coalesce.ci;
++    return E((ctx) => {
++      const a = ctx.v[si][ci];
++      return a !== null ? a : ctx.v[si2][ci2];
++    }, col.aff, col.coll);
++  }
++  return E((ctx) => ctx.v[si][ci], col.aff, col.coll);
++}
++
++function computeAgg(spec, members) {
++  const acc = F.makeAggregate(spec.name, spec.distinct, spec.star, spec.nocase);
++  let list = members;
++  if (spec.orderBy) {
++    list = members.map((m) => ({ m, k: spec.orderBy.map((o) => o.f(m)) }));
++    list.sort((a, b) => cmpKeys(a.k, b.k, spec.orderBy) || 0);
++    list = list.map((x) => x.m);
++  }
++  for (const m of list) {
++    if (spec.filter && truth(spec.filter(m)) !== true) continue;
++    acc.add(spec.star ? [] : spec.args.map((a) => a(m)));
++  }
++  return acc.result();
++}
++
++function aggregateCtxs(ctxs, pctx, groupF, aggSpecs, nullV) {
++  let groups;
++  if (!groupF.length) {
++    groups = [{ rep: ctxs.length ? ctxs[0] : null, members: ctxs }];
++  } else {
++    const map = new Map();
++    groups = [];
++    for (const c of ctxs) {
++      const key = JSON.stringify(groupF.map((g) => keyOf(g.f(c), g.nocase)));
++      let gr = map.get(key);
++      if (!gr) {
++        gr = { rep: c, members: [] };
++        map.set(key, gr);
++        groups.push(gr);
++      }
++      gr.members.push(c);
++    }
++  }
++  return groups.map((gr) => ({
++    v: gr.rep ? gr.rep.v : nullV,
++    p: pctx,
++    g: aggSpecs.map((spec) => computeAgg(spec, gr.members)),
++    w: null,
++  }));
++}
++
++function computeWindows(ctxs, wins) {
++  const n = ctxs.length;
++  for (const ws of wins) {
++    const argv = new Array(n);
++    const pk = new Array(n);
++    const ok = new Array(n);
++    for (let i = 0; i < n; i++) {
++      argv[i] = ws.star ? [] : ws.args.map((a) => a(ctxs[i]));
++      pk[i] = ws.partition.length ? JSON.stringify(ws.partition.map((p) => keyOf(p.f(ctxs[i]), p.nocase))) : '';
++      ok[i] = ws.order.map((o) => o.f(ctxs[i]));
++    }
++    const parts = new Map();
++    for (let i = 0; i < n; i++) {
++      let a = parts.get(pk[i]);
++      if (!a) {
++        a = [];
++        parts.set(pk[i], a);
++      }
++      a.push(i);
++    }
++    for (const P0 of parts.values()) {
++      const P = ws.order.length ? P0.slice().sort((a, b) => cmpKeys(ok[a], ok[b], ws.order) || a - b) : P0;
++      const m = P.length;
++      const pStart = new Array(m);
++      const pEnd = new Array(m);
++      const dense = new Array(m);
++      let d = 0;
++      for (let q = 0; q < m; q++) {
++        if (q > 0 && cmpKeys(ok[P[q]], ok[P[q - 1]], ws.order) === 0) {
++          pStart[q] = pStart[q - 1];
++          dense[q] = dense[q - 1];
++        } else {
++          pStart[q] = q;
++          d++;
++          dense[q] = d;
++        }
++      }
++      for (let q = m - 1; q >= 0; q--) pEnd[q] = q < m - 1 && pStart[q + 1] === pStart[q] ? pEnd[q + 1] : q;
++      const frames = frameList(ws, P, m, ctxs, ok, pStart, pEnd);
++      const setW = (i, v) => {
++        const c = ctxs[i];
++        if (!c.w) c.w = [];
++        c.w[ws.idx] = v;
++      };
++      switch (ws.name) {
++        case 'row_number':
++          for (let p = 0; p < m; p++) setW(P[p], BigInt(p + 1));
++          break;
++        case 'rank':
++          for (let p = 0; p < m; p++) setW(P[p], BigInt(pStart[p] + 1));
++          break;
++        case 'dense_rank':
++          for (let p = 0; p < m; p++) setW(P[p], BigInt(dense[p]));
++          break;
++        case 'ntile':
++          for (let p = 0; p < m; p++) {
++            const nt = toIntNum(argv[P[p]][0]);
++            if (nt <= 0) fail('argument of ntile must be positive');
++            const q = Math.floor(m / nt);
++            const r = m % nt;
++            let bucket;
++            if (q === 0) bucket = p + 1;
++            else if (p < r * (q + 1)) bucket = Math.floor(p / (q + 1)) + 1;
++            else bucket = r + Math.floor((p - r * (q + 1)) / q) + 1;
++            setW(P[p], BigInt(bucket));
++          }
++          break;
++        case 'lag':
++        case 'lead':
++          for (let p = 0; p < m; p++) {
++            const av = argv[P[p]];
++            const off = av.length > 1 && av[1] !== null ? toIntNum(av[1]) : 1;
++            const t = ws.name === 'lag' ? p - off : p + off;
++            let v;
++            if (t >= 0 && t < m) v = argv[P[t]][0];
++            else v = av.length > 2 ? av[2] : null;
++            setW(P[p], v === undefined ? null : v);
++          }
++          break;
++        case 'first_value':
++        case 'last_value':
++          for (let p = 0; p < m; p++) {
++            const [lo, hi] = frames[p];
++            if (lo > hi) setW(P[p], null);
++            else setW(P[p], argv[P[ws.name === 'first_value' ? lo : hi]][0]);
++          }
++          break;
++        case 'nth_value':
++          for (let p = 0; p < m; p++) {
++            const [lo, hi] = frames[p];
++            const k = toIntNum(argv[P[p]][1]);
++            if (k < 1) fail('second argument to nth_value must be a positive integer');
++            const pos = lo + k - 1;
++            setW(P[p], pos <= hi && lo <= hi ? argv[P[pos]][0] : null);
++          }
++          break;
++        default: {
++          const addRow = (acc, i) => {
++            if (ws.filter && truth(ws.filter(ctxs[i])) !== true) return;
++            acc.add(ws.star ? [] : argv[i]);
++          };
++          let incr = true;
++          let lastHi = -1;
++          for (let p = 0; p < m && incr; p++) {
++            if (frames[p][0] !== 0 || frames[p][1] < lastHi) incr = false;
++            lastHi = frames[p][1];
++          }
++          if (incr) {
++            const acc = F.makeAggregate(ws.name, ws.distinct, ws.star, ws.nocaseArg0);
++            let ptr = -1;
++            for (let p = 0; p < m; p++) {
++              while (ptr < frames[p][1]) {
++                ptr++;
++                addRow(acc, P[ptr]);
++              }
++              setW(P[p], acc.result());
++            }
++          } else {
++            for (let p = 0; p < m; p++) {
++              const acc = F.makeAggregate(ws.name, ws.distinct, ws.star, ws.nocaseArg0);
++              const [lo, hi] = frames[p];
++              for (let q = lo; q <= hi; q++) addRow(acc, P[q]);
++              setW(P[p], acc.result());
++            }
++          }
++        }
++      }
++    }
++  }
++}
++
++function frameList(ws, P, m, ctxs, ok, pStart, pEnd) {
++  const out = new Array(m);
++  const fr = ws.frame;
++  const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
++  const desc = ws.order.length ? ws.order[0].desc : false;
++  const keyNum = (q) => Number(ok[P[q]][0]);
++  for (let p = 0; p < m; p++) {
++    if (!fr) {
++      out[p] = [0, ws.order.length ? pEnd[p] : m - 1];
++      continue;
++    }
++    const rng = fr.units === 'RANGE';
++    const nval = (b) => toIntNum(b.f(ctxs[P[p]]));
++    // Binary search over the partition's ordering keys (which are monotone in position).
++    const rangeBound = (delta, isStart) => {
++      const kp = keyNum(p);
++      const target = desc ? kp - delta : kp + delta;
++      // the predicate is true from some index onward (start) or up to some index (end)
++      let lo = 0;
++      let hi = m;
++      while (lo < hi) {
++        const mid = (lo + hi) >> 1;
++        const kq = keyNum(mid);
++        const beyond = desc ? (isStart ? kq <= target : kq >= target) : isStart ? kq >= target : kq <= target;
++        if (isStart) {
++          if (beyond) hi = mid;
++          else lo = mid + 1;
++        } else if (beyond) lo = mid + 1;
++        else hi = mid;
++      }
++      return isStart ? lo : lo - 1;
++    };
++    const startOf = (b) => {
++      switch (b.t) {
++        case 'UP': return 0;
++        case 'UF': return m;
++        case 'CR': return rng ? pStart[p] : p;
++        case 'NP': return rng ? rangeBound(-nval(b), true) : p - nval(b);
++        default: return rng ? rangeBound(nval(b), true) : p + nval(b);
++      }
++    };
++    const endOf = (b) => {
++      switch (b.t) {
++        case 'UP': return -1;
++        case 'UF': return m - 1;
++        case 'CR': return rng ? pEnd[p] : p;
++        case 'NP': return rng ? rangeBound(-nval(b), false) : p - nval(b);
++        default: return rng ? rangeBound(nval(b), false) : p + nval(b);
++      }
++    };
++    out[p] = [clamp(startOf(fr.start), 0, m), clamp(endOf(fr.end), -1, m - 1)];
++  }
++  return out;
++}
++
++// Transaction state for INSERT / UPDATE / DELETE. Changes are staged and applied on commit.
++class Txn {
++  constructor(t) {
++    this.t = t;
++    this.removed = new Set();
++    this.recs = [];
++    this.oldToRec = new Map();
++    this.pend = t.uniques.map(() => new Map());
++  }
++
++  uKey(u, row) {
++    const parts = [];
++    for (let k = 0; k < u.cols.length; k++) {
++      const v = row[u.cols[k]];
++      if (v === null) return null;
++      parts.push(keyOf(v, u.nocase[k]));
++    }
++    return JSON.stringify(parts);
++  }
++
++  owners(row, exceptRow) {
++    const out = [];
++    this.t.uniques.forEach((u, c) => {
++      const k = this.uKey(u, row);
++      if (k === null) return;
++      const pr = this.pend[c].get(k);
++      if (pr && !pr.dead && !out.some((o) => o.rec === pr)) out.push({ rec: pr });
++      const br = u.map.get(k);
++      if (br !== undefined && !this.removed.has(br) && br !== exceptRow && !out.some((o) => o.base === br)) out.push({ base: br });
++    });
++    return out;
++  }
++
++  unpend(rec) {
++    rec.keys.forEach((k, c) => {
++      if (k !== null && this.pend[c].get(k) === rec) this.pend[c].delete(k);
++    });
++  }
++
++  kill(o) {
++    if (o.base) {
++      this.removed.add(o.base);
++      const rec = this.oldToRec.get(o.base);
++      if (rec && !rec.dead) {
++        rec.dead = true;
++        this.unpend(rec);
++      }
++    } else {
++      const rec = o.rec;
++      if (!rec.dead) {
++        rec.dead = true;
++        this.unpend(rec);
++      }
++      if (rec.old) this.removed.add(rec.old);
++    }
++  }
++
++  resolve(row, exceptRow, conflict, what) {
++    for (let guard = 0; guard < 1000; guard++) {
++      const owners = this.owners(row, exceptRow);
++      if (!owners.length) return true;
++      if (conflict === 'IGNORE') return false;
++      if (conflict !== 'REPLACE') fail(`UNIQUE constraint failed: ${this.t.name}.${what}`);
++      owners.forEach((o) => this.kill(o));
++    }
++    return fail('constraint resolution failed');
++  }
++
++  stage(rec) {
++    rec.keys = this.t.uniques.map((u) => this.uKey(u, rec.row));
++    rec.keys.forEach((k, c) => {
++      if (k !== null) this.pend[c].set(k, rec);
++    });
++    this.recs.push(rec);
++  }
++
++  insert(row, conflict) {
++    if (!this.resolve(row, null, conflict, 'key')) return false;
++    this.stage({ row, old: null, dead: false, keys: null });
++    return true;
++  }
++
++  update(oldRow, newRow, conflict) {
++    this.removed.add(oldRow);
++    if (!this.resolve(newRow, oldRow, conflict, 'key')) {
++      this.removed.delete(oldRow);
++      return false;
++    }
++    const rec = { row: newRow, old: oldRow, dead: false, keys: null };
++    this.stage(rec);
++    this.oldToRec.set(oldRow, rec);
++    return true;
++  }
++
++  delete(oldRow) {
++    this.removed.add(oldRow);
++  }
++
++  commit() {
++    const t = this.t;
++    const newRows = [];
++    for (const r of t.rows) {
++      const rec = this.oldToRec.get(r);
++      if (rec) {
++        if (!rec.dead) newRows.push(rec.row);
++        continue;
++      }
++      if (this.removed.has(r)) continue;
++      newRows.push(r);
++    }
++    let inserted = 0;
++    for (const rec of this.recs) {
++      if (rec.old === null && !rec.dead) {
++        newRows.push(rec.row);
++        inserted++;
++      }
++    }
++    // Keep the unique maps in step with the stored rows.
++    for (const r of this.removed) {
++      t.uniques.forEach((u) => {
++        const k = this.uKey(u, r);
++        if (k !== null && u.map.get(k) === r) u.map.delete(k);
++      });
++    }
++    for (const rec of this.recs) {
++      if (rec.dead) continue;
++      t.uniques.forEach((u, c) => {
++        const k = rec.keys[c];
++        if (k !== null) u.map.set(k, rec.row);
++      });
++    }
++    if (this.removed.size > 0) t.maxInt = null;
++    else if (inserted > 0 && t.maxInt !== null && t.intPk >= 0) {
++      for (const rec of this.recs) {
++        if (rec.old === null && !rec.dead) {
++          const v = rec.row[t.intPk];
++          if (v > t.maxInt) t.maxInt = v;
++        }
++      }
++    }
++    if (t.intPk >= 0) {
++      // Rows of a table with an INTEGER PRIMARY KEY stay in rowid order, as SQLite stores them.
++      const pk = t.intPk;
++      for (let i = 1; i < newRows.length; i++) {
++        if (newRows[i][pk] < newRows[i - 1][pk]) {
++          newRows.sort((a, b) => (a[pk] < b[pk] ? -1 : a[pk] > b[pk] ? 1 : 0));
++          break;
++        }
++      }
++    }
++    t.rows = newRows;
++    return inserted;
++  }
++}
++
++class Database {
++  constructor() {
++    this.tables = new Map();
++    this.indexes = new Map();
++    this.exprc = new ExprCompiler(this);
++  }
++
++  // ---- names ----
++
++  resolveColumn(n, cx) {
++    const lname = n.name.toLowerCase();
++    const ltab = n.table ? n.table.toLowerCase() : null;
++    let s = cx.scope;
++    let depth = 0;
++    while (s) {
++      let hit = null;
++      let count = 0;
++      for (let si = 0; si < s.sources.length; si++) {
++        const src = s.sources[si];
++        if (ltab !== null && src.lalias !== ltab) continue;
++        const cols = src.cols;
++        for (let ci = 0; ci < cols.length; ci++) {
++          const c = cols[ci];
++          if (c.lname !== lname) continue;
++          if (ltab === null && c.hidden) continue;
++          count++;
++          if (!hit) hit = { si, ci, c };
++        }
++      }
++      if (count > 1 && ltab === null) fail(`ambiguous column name: ${n.name}`);
++      if (hit) return this.colGetter(hit, depth, cx);
++      s.usesOuter = true;
++      s = s.parent;
++      depth++;
++    }
++    if (ltab === null && cx.aliases && cx.aliases.has(lname) && !(cx.aliasStack && cx.aliasStack.has(lname))) {
++      const stack = new Set(cx.aliasStack || []);
++      stack.add(lname);
++      return this.exprc.compile(cx.aliases.get(lname), Object.assign({}, cx, { aliasStack: stack }));
++    }
++    return null;
++  }
++
++  colGetter(hit, depth, cx) {
++    const { si, ci, c } = hit;
++    if (depth > 0 && cx.track) cx.track.outer = true;
++    if (depth === 0 && cx.track) {
++      cx.track.refs.add(si);
++      if (c.coalesce) cx.track.refs.add(c.coalesce.si);
++    }
++    const fetch = (ctx, s, i) => {
++      let x = ctx;
++      for (let d = 0; d < depth; d++) x = x.p;
++      return x.v[s][i];
++    };
++    if (!c.coalesce) {
++      if (depth === 0) return E((ctx) => ctx.v[si][ci], c.aff, c.coll);
++      if (depth === 1) return E((ctx) => ctx.p.v[si][ci], c.aff, c.coll);
++      return E((ctx) => fetch(ctx, si, ci), c.aff, c.coll);
++    }
++    const si2 = c.coalesce.si;
++    const ci2 = c.coalesce.ci;
++    return E((ctx) => {
++      const a = fetch(ctx, si, ci);
++      return a !== null ? a : fetch(ctx, si2, ci2);
++    }, c.aff, c.coll);
++  }
++
++  // ---- tables and CTEs ----
++
++  findCte(ctes, lname) {
++    for (let e = ctes; e; e = e.parent) if (e.lname === lname) return e.obj;
++    return null;
++  }
++
++  rowsOf(src, pctx) {
++    if (src.kind === 'table') return src.obj.rows;
++    if (src.kind === 'cte') {
++      const cte = src.obj;
++      if (cte.binding) return cte.binding;
++      return cte.getRows(pctx);
++    }
++    return src.obj.run(pctx);
++  }
++
++  buildFrom(from, cx, env) {
++    const sources = cx.scope.sources;
++    const addSource = (item) => {
++      if (item.t === 'tbl') {
++        const lname = item.name.toLowerCase();
++        const cte = this.findCte(env.ctes, lname);
++        if (cte) {
++          return {
++            kind: 'cte',
++            obj: cte,
++            alias: item.alias || item.name,
++            cols: cte.names.map((nm, i) => ({ name: nm, lname: nm.toLowerCase(), aff: cte.infos[i].aff, coll: cte.infos[i].coll, hidden: false, coalesce: null })),
++          };
++        }
++        const t = this.tables.get(lname);
++        if (!t) fail(`no such table: ${item.name}`);
++        return {
++          kind: 'table',
++          obj: t,
++          alias: item.alias || item.name,
++          cols: t.cols.map((c) => ({ name: c.name, lname: c.lname, aff: c.aff, coll: c.coll, hidden: false, coalesce: null })),
++        };
++      }
++      const c = this.compileSelect(item.sel, { scope: env.scope, ctes: env.ctes, recursive: env.recursive });
++      return {
++        kind: 'sub',
++        obj: c,
++        alias: item.alias || '',
++        cols: c.names.map((nm, i) => ({ name: nm, lname: nm.toLowerCase(), aff: c.infos[i].aff, coll: c.infos[i].coll, hidden: false, coalesce: null })),
++      };
++    };
++    const place = (src) => {
++      src.lalias = src.alias.toLowerCase();
++      sources.push(src);
++    };
++    place(addSource(from.first));
++    const steps = [{ j: 0, filters: [], eqs: [], keepLeft: false, keepRight: false }];
++    for (const jn of from.joins) {
++      const j = sources.length;
++      place(addSource(jn.src));
++      const src = sources[j];
++      let usingNames = null;
++      if (jn.natural) {
++        usingNames = src.cols.filter((c) => !c.hidden && sources.slice(0, j).some((s) => s.cols.some((x) => !x.hidden && x.lname === c.lname))).map((c) => c.name);
++      } else if (jn.using) {
++        usingNames = jn.using;
++      }
++      const extra = [];
++      if (usingNames) {
++        for (const name of usingNames) {
++          const ln = name.toLowerCase();
++          let lsi = -1;
++          let lci = -1;
++          for (let si = 0; si < j && lsi < 0; si++) {
++            const ci = sources[si].cols.findIndex((x) => !x.hidden && x.lname === ln);
++            if (ci >= 0) {
++              lsi = si;
++              lci = ci;
++            }
++          }
++          const rci = src.cols.findIndex((x) => x.lname === ln);
++          if (lsi < 0 || rci < 0) fail(`cannot join using column ${name}`);
++          const lc = sources[lsi].cols[lci];
++          const rc = src.cols[rci];
++          rc.hidden = true;
++          if (jn.type === 'right' || jn.type === 'full') lc.coalesce = { si: j, ci: rci };
++          extra.push({
++            t: 'bin',
++            op: '=',
++            l: { t: 'col', table: sources[lsi].alias, name, dq: false },
++            r: { t: 'col', table: src.alias, name, dq: false },
++          });
++        }
++      }
++      const onAsts = (jn.on ? splitAnd(jn.on) : []).concat(extra);
++      const filters = [];
++      const eqs = [];
++      for (const a of onAsts) {
++        const an = this.analyzeConj(a, cx);
++        filters.push(an.f);
++        const eq = eqFromSides(an.sides, j);
++        if (eq) eqs.push(eq);
++      }
++      steps.push({
++        j,
++        filters,
++        eqs,
++        keepLeft: jn.type === 'left' || jn.type === 'full',
++        keepRight: jn.type === 'right' || jn.type === 'full',
++        nullRight: nullRow(src.cols.length),
++        leftNulls: sources.slice(0, j).map((s) => nullRow(s.cols.length)),
++      });
++    }
++    return steps;
++  }
++
++  analyzeConj(ast, cx) {
++    const tr = { refs: new Set(), all: false };
++    const saved = cx.track;
++    cx.track = tr;
++    let e;
++    try {
++      e = this.exprc.compile(ast, cx);
++    } finally {
++      cx.track = saved;
++    }
++    const refs = tr.all ? 'all' : tr.refs;
++    let sides = null;
++    if (ast.t === 'bin' && ast.op === '=') {
++      const side = (n) => {
++        const t2 = { refs: new Set(), all: false, outer: false };
++        const s2 = cx.track;
++        cx.track = t2;
++        try {
++          return { E: this.exprc.compile(n, cx), refs: t2.all ? 'all' : t2.refs, outer: t2.outer };
++        } finally {
++          cx.track = s2;
++        }
++      };
++      sides = [side(ast.l), side(ast.r)];
++    }
++    return { f: (ctx) => truth(e.f(ctx)) === true, refs, sides };
++  }
++
++  buildCtes(node, env) {
++    let e = env;
++    for (const item of node.list) {
++      const lname = item.name.toLowerCase();
++      const cte = { name: item.name, lname, names: null, infos: null, binding: null, cache: null, getRows: null };
++      const selfRef = node.recursive && refersTo(item.sel, lname);
++      if (selfRef) {
++        const init = this.compileParts(item.sel.core, e);
++        cte.names = item.cols || init.names;
++        cte.infos = init.infos;
++        const recEnv = Object.assign({}, e, { ctes: { lname, obj: cte, parent: e.ctes }, recursive: true });
++        const recs = item.sel.compounds.map((c) => this.compileParts(c.core, recEnv));
++        const unionAll = item.sel.compounds.every((c) => c.all);
++        cte.getRows = () => {
++          if (cte.cache) return cte.cache;
++          const first = init.run(null);
++          const seen = new Set();
++          let all = [];
++          for (const r of first) {
++            if (unionAll) all.push(r);
++            else {
++              const k = rowKey(r, null);
++              if (!seen.has(k)) {
++                seen.add(k);
++                all.push(r);
++              }
++            }
++          }
++          let queue = all.slice();
++          while (queue.length) {
++            cte.binding = queue;
++            let produced = [];
++            try {
++              for (const rc of recs) produced = produced.concat(rc.run(null));
++            } finally {
++              cte.binding = null;
++            }
++            const fresh = [];
++            for (const r of produced) {
++              if (unionAll) fresh.push(r);
++              else {
++                const k = rowKey(r, null);
++                if (!seen.has(k)) {
++                  seen.add(k);
++                  fresh.push(r);
++                }
++              }
++            }
++            for (const r of fresh) all.push(r);
++            queue = fresh;
++          }
++          cte.cache = all;
++          return all;
++        };
++        e = { scope: e.scope, ctes: { lname, obj: cte, parent: e.ctes }, recursive: e.recursive };
++      } else {
++        const c = this.compileSelect(item.sel, e);
++        cte.names = item.cols || c.names;
++        cte.infos = c.infos;
++        cte.getRows = (pctx) => {
++          if (cte.cache === null) cte.cache = c.run(pctx);
++          return cte.cache;
++        };
++        e = { scope: e.scope, ctes: { lname, obj: cte, parent: e.ctes }, recursive: e.recursive };
++      }
++    }
++    return e;
++  }
++
++  // ---- SELECT ----
++
++  compileSelect(node, env) {
++    let e = env;
++    if (node.ctes) e = this.buildCtes(node.ctes, env);
++    if (!node.compounds.length && node.core.t === 'core') {
++      return this.compileCore(node.core, e, node.order, node.limit, node.offset);
++    }
++    if (!node.compounds.length && !node.order && !node.limit) return this.compileParts(node.core, e);
++    const parts = [this.compileParts(node.core, e)];
++    for (const c of node.compounds) parts.push(this.compileParts(c.core, e));
++    for (const p of parts) {
++      if (p.ncols !== parts[0].ncols) fail('SELECTs to the left and right of a compound operator do not have the same number of result columns');
++    }
++    return this.finishCompound(parts, node.compounds, node.order, node.limit, node.offset, e);
++  }
++
++  compileParts(core, e) {
++    if (core.t === 'core') return this.compileCore(core, e, null, null, null);
++    if (core.t === 'values') return this.compileValues(core, e);
++    return this.compileSelect(core.sel, e);
++  }
++
++  compileValues(core, e) {
++    const scope = { sources: [], parent: e.scope, usesOuter: false };
++    const cx = { scope, ctes: e.ctes, recursive: e.recursive, aggs: null, wins: null, noAgg: false, track: null, aliases: null };
++    const n = core.rows[0].length;
++    for (const r of core.rows) if (r.length !== n) fail('all VALUES must have the same number of terms');
++    const fns = core.rows.map((r) => r.map((x) => this.exprc.compile(x, cx).f));
++    const names = Array.from({ length: n }, (_, i) => `column${i + 1}`);
++    const infos = Array.from({ length: n }, () => ({ aff: NONE, coll: null }));
++    return {
++      names,
++      infos,
++      ncols: n,
++      get correlated() {
++        return scope.usesOuter;
++      },
++      run(pctx) {
++        return fns.map((fs) => fs.map((f) => f({ v: [], p: pctx, g: null, w: null })));
++      },
++    };
++  }
++
++  constCompile(node, e) {
++    const scope = { sources: [], parent: e.scope, usesOuter: false };
++    const cx = { scope, ctes: e.ctes, recursive: e.recursive, aggs: null, wins: null, noAgg: true, track: null, aliases: null };
++    return this.exprc.compile(node, cx).f;
++  }
++
++  finishCompound(parts, compounds, order, limitNode, offsetNode, e) {
++    const names = parts[0].names;
++    const orderTerms = (order || []).map((t) => {
++      const x = t.e;
++      let idx = -1;
++      if (x.t === 'lit' && typeof x.v === 'bigint') {
++        idx = Number(x.v) - 1;
++        if (idx < 0 || idx >= names.length) fail('ORDER BY term out of range');
++      } else if (x.t === 'col' && !x.table) {
++        idx = names.findIndex((nm) => nm.toLowerCase() === x.name.toLowerCase());
++        if (idx < 0) fail('1st ORDER BY term does not match any column in the result set');
++      } else fail('1st ORDER BY term does not match any column in the result set');
++      return { idx, desc: t.desc, nulls: t.nulls, nocase: false };
++    });
++    const limitF = limitNode ? this.constCompile(limitNode, e) : null;
++    const offsetF = offsetNode ? this.constCompile(offsetNode, e) : null;
++    const scopes = parts;
++    const nocaseCols = parts[0].infos.map((i) => i.coll === 'NOCASE');
++    return {
++      names,
++      infos: parts[0].infos,
++      ncols: names.length,
++      get correlated() {
++        return scopes.some((p) => p.correlated);
++      },
++      run(pctx) {
++        let rows = parts[0].run(pctx);
++        for (let k = 0; k < compounds.length; k++) {
++          const right = parts[k + 1].run(pctx);
++          rows = combine(rows, right, compounds[k], nocaseCols);
++        }
++        if (orderTerms.length) {
++          rows.sort((a, b) => {
++            for (const t of orderTerms) {
++              const r = cmpOrd(a[t.idx], b[t.idx], t);
++              if (r !== 0) return r;
++            }
++            return 0;
++          });
++        }
++        return applyLimit(rows, limitF, offsetF, pctx);
++      },
++    };
++  }
++
++  compileCore(core, env, order, limitNode, offsetNode) {
++    const scope = { sources: [], parent: env.scope, usesOuter: false };
++    const cx = {
++      scope,
++      ctes: env.ctes,
++      recursive: env.recursive,
++      aggs: null,
++      wins: null,
++      noAgg: false,
++      track: null,
++      aliases: null,
++      aliasStack: null,
++      namedWins: core.windows || null,
++    };
++    const steps = core.from ? this.buildFrom(core.from, cx, env) : [];
++    const sources = scope.sources;
++    if (!core.from && core.cols.some((c) => c.star || c.tstar)) fail('no tables specified');
++    // Result items.
++    const items = [];
++    for (const c of core.cols) {
++      if (c.star || c.tstar) {
++        sources.forEach((src, si) => {
++          if (c.tstar && src.lalias !== c.tstar.toLowerCase()) return;
++          src.cols.forEach((col, ci) => {
++            if (col.hidden && c.star) return;
++            items.push({
++              star: { si, ci, col },
++              ast: { t: 'col', table: src.alias, name: col.name, dq: false },
++              name: col.name,
++            });
++          });
++        });
++        if (c.tstar && !items.length) fail(`no such table: ${c.tstar}`);
++      } else {
++        items.push({ ast: c.e, alias: c.alias, name: c.alias || null });
++      }
++    }
++    const aliasMap = new Map();
++    const aliasIdx = new Map();
++    items.forEach((it, i) => {
++      if (it.alias) {
++        const ln = it.alias.toLowerCase();
++        if (!aliasMap.has(ln)) aliasMap.set(ln, it.ast);
++        if (!aliasIdx.has(ln)) aliasIdx.set(ln, i);
++      }
++    });
++    cx.aliases = aliasMap;
++    // WHERE
++    cx.noAgg = true;
++    const whereAn = core.where ? splitAnd(core.where).map((a) => this.analyzeConj(a, cx)) : [];
++    // Pushdown of WHERE conjuncts into the join steps when every join is inner.
++    const allInner = !core.from || core.from.joins.every((j) => j.type === 'inner' || j.type === 'cross');
++    const finals = [];
++    if (!core.from) {
++      finals.push(...whereAn.map((w) => w.f));
++    } else if (allInner) {
++      for (const w of whereAn) {
++        let idx;
++        if (w.refs === 'all') idx = -1;
++        else idx = w.refs.size ? Math.max(...w.refs) : 0;
++        if (idx < 0) finals.push(w.f);
++        else {
++          steps[idx].filters.push(w.f);
++          if (idx > 0) {
++            const eq = eqFromSides(w.sides, idx);
++            if (eq) steps[idx].eqs.push(eq);
++          }
++        }
++      }
++    } else {
++      finals.push(...whereAn.map((w) => w.f));
++    }
++    // Correlated single-table subqueries: index the table on an inner column so that each outer row
++    // probes a bucket instead of scanning every row.
++    let indexPlan = null;
++    if (core.from && core.from.joins.length === 0 && env.scope && sources[0].kind === 'table') {
++      for (const w of whereAn) {
++        if (!w.sides) continue;
++        const pairs = [[w.sides[0], w.sides[1]], [w.sides[1], w.sides[0]]];
++        for (const [A, B] of pairs) {
++          if (A.refs !== 'all' && A.refs.size === 1 && A.refs.has(0) && !A.outer
++            && B.refs !== 'all' && B.refs.size === 0 && B.outer) {
++            indexPlan = { A: A.E, B: B.E, p: prepCmp(A.E, B.E), built: null, table: sources[0].obj };
++            break;
++          }
++        }
++        if (indexPlan) break;
++      }
++    }
++    // GROUP BY
++    const groupF = [];
++    if (core.groupBy) {
++      for (const g of core.groupBy) {
++        let ast = g;
++        if (g.t === 'lit' && typeof g.v === 'bigint') {
++          const k = Number(g.v);
++          if (k < 1 || k > items.length) fail('GROUP BY term out of range');
++          ast = items[k - 1].ast;
++        }
++        const ce = this.exprc.compile(ast, cx);
++        groupF.push({ f: ce.f, nocase: ce.coll === 'NOCASE' });
++      }
++    }
++    cx.noAgg = false;
++    cx.aggs = [];
++    cx.wins = [];
++    const resF = items.map((it) => {
++      if (it.star) return colE(it.star.si, it.star.ci, it.star.col);
++      return this.exprc.compile(it.ast, cx);
++    });
++    let havingF = null;
++    if (core.having) {
++      const h = this.exprc.compile(core.having, cx).f;
++      havingF = (ctx) => truth(h(ctx)) === true;
++    }
++    const orderTerms = (order || []).map((term) => {
++      const x = term.e;
++      if (x.t === 'lit' && typeof x.v === 'bigint') {
++        const k = Number(x.v);
++        if (k < 1 || k > items.length) fail('ORDER BY term out of range');
++        return { out: k - 1, desc: term.desc, nulls: term.nulls, nocase: false };
++      }
++      if (x.t === 'col' && !x.table && aliasIdx.has(x.name.toLowerCase())) {
++        const idx = aliasIdx.get(x.name.toLowerCase());
++        return { out: idx, desc: term.desc, nulls: term.nulls, nocase: resF[idx].coll === 'NOCASE' };
++      }
++      const ce = this.exprc.compile(x, cx);
++      return { f: ce.f, desc: term.desc, nulls: term.nulls, nocase: ce.coll === 'NOCASE' };
++    });
++    const aggSpecs = cx.aggs;
++    const winSpecs = cx.wins;
++    const isAgg = !!core.groupBy || aggSpecs.length > 0 || !!core.having;
++    const names = items.map((it, i) => it.name || (it.ast && it.ast.t === 'col' ? it.ast.name : `expr${i + 1}`));
++    const infos = resF.map((e) => ({ aff: e.aff, coll: e.coll }));
++    const resFns = resF.map((e) => e.f);
++    const limitF = limitNode ? this.constCompile(limitNode, env) : null;
++    const offsetF = offsetNode ? this.constCompile(offsetNode, env) : null;
++    const distinct = core.distinct;
++    const nocaseCols = resF.map((e) => e.coll === 'NOCASE');
++    const rowsFor = (pctx) => {
++      if (!core.from) {
++        const rows = [[]];
++        return finals.length ? rows.filter((r) => finals.every((f) => f({ v: r, p: pctx }))) : rows;
++      }
++      if (indexPlan) {
++        return runFrom(steps, [probeIndex(indexPlan, pctx)], pctx, finals);
++      }
++      const rowsArr = sources.map((s) => this.rowsOf(s, pctx));
++      return runFrom(steps, rowsArr, pctx, finals);
++    };
++    return {
++      names,
++      infos,
++      ncols: items.length,
++      get correlated() {
++        return scope.usesOuter;
++      },
++      run(pctx) {
++        const combs = rowsFor(pctx);
++        let ctxs = combs.map((v) => ({ v, p: pctx, g: null, w: null }));
++        if (isAgg) {
++          const nullV = sources.map((s) => nullRow(s.cols.length));
++          ctxs = aggregateCtxs(ctxs, pctx, groupF, aggSpecs, nullV);
++          if (havingF) ctxs = ctxs.filter((c) => havingF(c));
++        }
++        if (winSpecs.length) computeWindows(ctxs, winSpecs);
++        let recs = ctxs.map((c) => {
++          const out = resFns.map((f) => f(c));
++          const keys = orderTerms.map((t) => (t.f ? t.f(c) : out[t.out]));
++          return { out, keys };
++        });
++        if (distinct) {
++          const seen = new Set();
++          recs = recs.filter((r) => {
++            const k = rowKey(r.out, nocaseCols);
++            if (seen.has(k)) return false;
++            seen.add(k);
++            return true;
++          });
++        }
++        if (orderTerms.length) {
++          recs.sort((a, b) => {
++            for (let i = 0; i < orderTerms.length; i++) {
++              const r = cmpOrd(a.keys[i], b.keys[i], orderTerms[i]);
++              if (r !== 0) return r;
++            }
++            return 0;
++          });
++        }
++        return applyLimit(recs.map((r) => r.out), limitF, offsetF, pctx);
++      },
++    };
++  }
++
++  // ---- statements ----
++
++  execute(text) {
++    const toks = tokenize(text);
++    if (toks.length === 1) return null;
++    const st = parseStatement(text);
++    return this.run(st);
++  }
++
++  run(st) {
++    switch (st.t) {
++      case 'select': {
++        const c = this.compileSelect(st, { scope: null, ctes: null, recursive: false });
++        return { rows: c.run(null) };
++      }
++      case 'insert':
++        return { changes: this.insert(st) };
++      case 'update':
++        return { changes: this.update(st) };
++      case 'delete':
++        return { changes: this.delete(st) };
++      case 'createTable':
++        this.createTable(st);
++        return { changes: 0 };
++      case 'createIndex':
++        this.createIndex(st);
++        return { changes: 0 };
++      case 'dropTable':
++        this.dropTable(st);
++        return { changes: 0 };
++      case 'dropIndex':
++        this.dropIndex(st);
++        return { changes: 0 };
++      default:
++        return fail('unsupported statement');
++    }
++  }
++
++  getTable(name) {
++    const t = this.tables.get(name.toLowerCase());
++    if (!t) fail(`no such table: ${name}`);
++    return t;
++  }
++
++  tableScope(t) {
++    return { sources: [{ alias: t.name, lalias: t.lname, cols: t.cols }], parent: null, usesOuter: false };
++  }
++
++  // Evaluates a DEFAULT for a column, applying its affinity.
++  defaultValue(col) {
++    if (!col.defF) return null;
++    return applyAff(col.defF(), col.aff);
++  }
++
++  // Returns null when the row must be skipped (IGNORE), otherwise the final row.
++  checkRow(t, row, conflict, tx) {
++    for (let i = 0; i < t.cols.length; i++) {
++      if (row[i] !== null || !t.cols[i].notnull) continue;
++      if (conflict === 'IGNORE') return null;
++      if (conflict === 'REPLACE' && t.cols[i].defF) {
++        row[i] = this.defaultValue(t.cols[i]);
++        if (row[i] !== null) continue;
++      }
++      fail(`NOT NULL constraint failed: ${t.name}.${t.cols[i].name}`);
++    }
++    for (const ck of t.checks) {
++      const v = ck({ v: [row], p: null, g: null, w: null });
++      if (truth(v) === false) {
++        if (conflict === 'IGNORE') return null;
++        fail(`CHECK constraint failed: ${t.name}`);
++      }
++    }
++    return row;
++  }
++
++  insert(st) {
++    const t = this.getTable(st.table);
++    let targets = t.cols.map((_, i) => i);
++    if (!st.sel) targets = [];
++    else if (st.cols) {
++      targets = st.cols.map((c) => {
++        const i = t.cols.findIndex((x) => x.lname === c.toLowerCase());
++        if (i < 0) fail(`table ${t.name} has no column named ${c}`);
++        return i;
++      });
++    }
++    let srcRows;
++    if (!st.sel) {
++      srcRows = [[]];
++    } else {
++      const c = this.compileSelect(st.sel, { scope: null, ctes: null, recursive: false });
++      if (c.ncols !== targets.length) fail(`${c.ncols} values for ${targets.length} columns`);
++      srcRows = c.run(null);
++    }
++    const conflict = st.conflict === 'REPLACE' ? 'REPLACE' : st.conflict === 'IGNORE' ? 'IGNORE' : null;
++    const tx = new Txn(t);
++    if (t.intPk >= 0 && t.maxInt === null) t.maxInt = this.computeMaxInt(t);
++    let cur = t.intPk >= 0 ? t.maxInt : null;
++    let changes = 0;
++    for (const sr of srcRows) {
++      const row = new Array(t.cols.length).fill(null);
++      const given = new Array(t.cols.length).fill(false);
++      targets.forEach((ci, k) => {
++        row[ci] = applyAff(sr[k], t.cols[ci].aff);
++        given[ci] = true;
++      });
++      for (let i = 0; i < t.cols.length; i++) if (!given[i]) row[i] = i === t.intPk ? null : this.defaultValue(t.cols[i]);
++      let auto = null;
++      if (t.intPk >= 0) {
++        const i = t.intPk;
++        if (row[i] === null) {
++          auto = (cur === null ? 0n : cur) + 1n;
++          row[i] = auto;
++        } else if (typeof row[i] !== 'bigint') {
++          fail('datatype mismatch');
++        }
++      }
++      const fin = this.checkRow(t, row, conflict, tx);
++      if (fin === null) continue;
++      if (tx.insert(fin, conflict)) {
++        changes++;
++        if (t.intPk >= 0 && (cur === null || fin[t.intPk] > cur)) cur = fin[t.intPk];
++      }
++    }
++    const n = tx.commit();
++    if (t.intPk >= 0) t.maxInt = tx.removed.size > 0 ? null : cur;
++    return n;
++  }
++
++  computeMaxInt(t) {
++    let m = null;
++    for (const r of t.rows) {
++      const v = r[t.intPk];
++      if (typeof v === 'bigint' && (m === null || v > m)) m = v;
++    }
++    return m;
++  }
++
++  delete(st) {
++    const t = this.getTable(st.table);
++    const cx = { scope: this.tableScope(t), ctes: null, recursive: false, aggs: null, wins: null, noAgg: true, track: null, aliases: null };
++    const where = st.where ? this.exprc.compile(st.where, cx).f : null;
++    const tx = new Txn(t);
++    let changes = 0;
++    for (const r of t.rows) {
++      if (where && truth(where({ v: [r], p: null, g: null, w: null })) !== true) continue;
++      tx.delete(r);
++      changes++;
++    }
++    tx.commit();
++    return changes;
++  }
++
++  update(st) {
++    const t = this.getTable(st.table);
++    const cx = { scope: this.tableScope(t), ctes: null, recursive: false, aggs: null, wins: null, noAgg: true, track: null, aliases: null };
++    const where = st.where ? this.exprc.compile(st.where, cx).f : null;
++    const sets = st.sets.map((s) => {
++      const ci = t.cols.findIndex((c) => c.lname === s.col.toLowerCase());
++      if (ci < 0) fail(`no such column: ${s.col}`);
++      return { ci, f: this.exprc.compile(s.e, cx).f };
++    });
++    const conflict = st.conflict === 'REPLACE' ? 'REPLACE' : st.conflict === 'IGNORE' ? 'IGNORE' : null;
++    const tx = new Txn(t);
++    let changes = 0;
++    const snapshot = t.rows.slice();
++    for (const r of snapshot) {
++      if (tx.removed.has(r)) continue;
++      const ctx = { v: [r], p: null, g: null, w: null };
++      if (where && truth(where(ctx)) !== true) continue;
++      const nr = r.slice();
++      for (const s of sets) nr[s.ci] = applyAff(s.f(ctx), t.cols[s.ci].aff);
++      if (t.intPk >= 0 && nr[t.intPk] !== null && typeof nr[t.intPk] !== 'bigint') fail('datatype mismatch');
++      if (t.intPk >= 0 && nr[t.intPk] === null) fail('datatype mismatch');
++      const fin = this.checkRow(t, nr, conflict, tx);
++      if (fin === null) continue;
++      if (tx.update(r, fin, conflict)) changes++;
++    }
++    tx.commit();
++    t.maxInt = null;
++    return changes;
++  }
++
++  createTable(st) {
++    const lname = st.name.toLowerCase();
++    if (this.tables.has(lname)) {
++      if (st.ifNotExists) return;
++      fail(`table ${st.name} already exists`);
++    }
++    if (!st.cols.length) fail('table must have at least one column');
++    const t = { name: st.name, lname, cols: [], rows: [], uniques: [], checks: [], intPk: -1, maxInt: null };
++    for (const d of st.cols) {
++      const ln = d.name.toLowerCase();
++      if (t.cols.some((c) => c.lname === ln)) fail(`duplicate column name: ${d.name}`);
++      t.cols.push({
++        name: d.name,
++        lname: ln,
++        decl: d.type,
++        aff: affinityOf(d.type),
++        coll: d.coll === 'NOCASE' ? 'NOCASE' : null,
++        notnull: d.notnull,
++        defF: null,
++      });
++    }
++    const colIdx = (names) =>
++      names.map((n) => {
++        const i = t.cols.findIndex((c) => c.lname === n.toLowerCase());
++        if (i < 0) fail(`no such column: ${n}`);
++        return i;
++      });
++    const pkCols = [];
++    const uniqueSets = [];
++    st.cols.forEach((d, i) => {
++      if (d.pk) pkCols.push([i]);
++      if (d.unique) uniqueSets.push([i]);
++      if (d.def) {
++        const col = t.cols[i];
++        const ex = d.def.expr;
++        if (ex.t === 'lit') {
++          const v = ex.v;
++          col.defF = () => v;
++        } else {
++          const cx = { scope: { sources: [], parent: null, usesOuter: false }, ctes: null, recursive: false, aggs: null, wins: null, noAgg: true, track: null, aliases: null };
++          const f = this.exprc.compile(ex, cx).f;
++          col.defF = () => f({ v: [], p: null, g: null, w: null });
++        }
++      }
++      for (const c of d.check) t.checks.push(this.checkFn(t, c));
++    });
++    for (const tc of st.tcons) {
++      if (tc.t === 'pk') pkCols.push(colIdx(tc.cols));
++      else if (tc.t === 'unique') uniqueSets.push(colIdx(tc.cols));
++      else if (tc.t === 'check') t.checks.push(this.checkFn(t, tc.e));
++    }
++    if (pkCols.length > 1) fail('table has more than one primary key');
++    if (pkCols.length === 1) {
++      uniqueSets.push(pkCols[0]);
++      for (const i of pkCols[0]) t.cols[i].notnull = t.cols[i].notnull || false;
++      if (pkCols[0].length === 1 && t.cols[pkCols[0][0]].decl === 'INTEGER' && st.cols.some((d) => d.pk)) {
++        t.intPk = pkCols[0][0];
++        uniqueSets.pop();
++        uniqueSets.push(pkCols[0]);
++      }
++    }
++    for (const cols of uniqueSets) {
++      t.uniques.push({ cols, nocase: cols.map((i) => t.cols[i].coll === 'NOCASE'), map: new Map(), index: null });
++    }
++    this.tables.set(lname, t);
++  }
++
++  checkFn(t, expr) {
++    const cx = { scope: this.tableScope(t), ctes: null, recursive: false, aggs: null, wins: null, noAgg: true, track: null, aliases: null };
++    const f = this.exprc.compile(expr, cx).f;
++    return (ctx) => f(ctx);
++  }
++
++  createIndex(st) {
++    const lname = st.name.toLowerCase();
++    if (this.indexes.has(lname)) {
++      if (st.ifNotExists) return;
++      fail(`index ${st.name} already exists`);
++    }
++    const t = this.getTable(st.table);
++    const cols = st.cols.map((n) => {
++      const i = t.cols.findIndex((c) => c.lname === n.toLowerCase());
++      if (i < 0) fail(`no such column: ${n}`);
++      return i;
++    });
++    const idx = { name: st.name, table: t, unique: null };
++    if (st.unique) {
++      const u = { cols, nocase: cols.map((i) => t.cols[i].coll === 'NOCASE'), map: new Map(), index: idx };
++      for (const r of t.rows) {
++        const parts = [];
++        let skip = false;
++        cols.forEach((ci, k) => {
++          if (r[ci] === null) skip = true;
++          else parts.push(keyOf(r[ci], u.nocase[k]));
++        });
++        if (skip) continue;
++        const key = JSON.stringify(parts);
++        if (u.map.has(key)) fail('UNIQUE constraint failed');
++        u.map.set(key, r);
++      }
++      t.uniques.push(u);
++      idx.unique = u;
++    }
++    this.indexes.set(lname, idx);
++  }
++
++  dropTable(st) {
++    const lname = st.name.toLowerCase();
++    const t = this.tables.get(lname);
++    if (!t) {
++      if (st.ifExists) return;
++      fail(`no such table: ${st.name}`);
++    }
++    this.tables.delete(lname);
++    for (const [k, idx] of [...this.indexes]) if (idx.table === t) this.indexes.delete(k);
++  }
++
++  dropIndex(st) {
++    const lname = st.name.toLowerCase();
++    const idx = this.indexes.get(lname);
++    if (!idx) {
++      if (st.ifExists) return;
++      fail(`no such index: ${st.name}`);
++    }
++    if (idx.unique) idx.table.uniques = idx.table.uniques.filter((u) => u !== idx.unique);
++    this.indexes.delete(lname);
++  }
++}
++
++// Rows of a single table whose indexed column equals the outer value; the index is built once per statement.
++function probeIndex(plan, pctx) {
++  const p = plan.p;
++  if (!plan.built) {
++    const map = new Map();
++    for (const r of plan.table.rows) {
++      const a = plan.A.f({ v: [r], p: null, g: null, w: null });
++      if (a === null) continue;
++      const k = keyOf(p.cl ? p.cl(a) : a, p.nocase);
++      let b = map.get(k);
++      if (!b) {
++        b = [];
++        map.set(k, b);
++      }
++      b.push(r);
++    }
++    plan.built = map;
++  }
++  const b = plan.B.f({ v: [], p: pctx, g: null, w: null });
++  if (b === null) return EMPTY;
++  return plan.built.get(keyOf(p.cr ? p.cr(b) : b, p.nocase)) || EMPTY;
++}
++
++function refersTo(sel, lname) {
++  const inCore = (core) => {
++    if (!core) return false;
++    if (core.t === 'core') {
++      const fromHas = (from) => {
++        if (!from) return false;
++        const srcHas = (s) => (s.t === 'tbl' ? s.name.toLowerCase() === lname : refersTo(s.sel, lname));
++        return srcHas(from.first) || from.joins.some((j) => srcHas(j.src));
++      };
++      return fromHas(core.from);
++    }
++    if (core.t === 'paren') return refersTo(core.sel, lname);
++    return false;
++  };
++  return inCore(sel.core) || sel.compounds.some((c) => inCore(c.core));
++}
++
++function combine(left, right, c, nocaseCols) {
++  const key = (r) => rowKey(r, nocaseCols);
++  if (c.op === 'UNION') {
++    if (c.all) return left.concat(right);
++    return dedupe(left.concat(right), nocaseCols);
++  }
++  if (c.op === 'INTERSECT') {
++    const set = new Set(right.map(key));
++    return dedupe(left.filter((r) => set.has(key(r))), nocaseCols);
++  }
++  const set = new Set(right.map(key));
++  return dedupe(left.filter((r) => !set.has(key(r))), nocaseCols);
++}
++
++function dedupe(rows, nocaseCols) {
++  const seen = new Set();
++  const out = [];
++  for (const r of rows) {
++    const k = rowKey(r, nocaseCols);
++    if (seen.has(k)) continue;
++    seen.add(k);
++    out.push(r);
++  }
++  return out;
++}
++
++function applyLimit(rows, limitF, offsetF, pctx) {
++  const ctx = { v: [], p: pctx, g: null, w: null };
++  let off = 0;
++  let lim = -1;
++  if (offsetF) off = Math.max(0, toIntNum(offsetF(ctx)));
++  if (limitF) {
++    const v = limitF(ctx);
++    if (v !== null) lim = toIntNum(v);
++  }
++  if (lim < 0) return off ? rows.slice(off) : rows;
++  return rows.slice(off, off + lim);
++}
++
++module.exports = { Database, MIN64, MAX64, jsonValue, INTEGER, REAL, NUMERIC, TEXT, bool };
+diff --git a/src/expr.js b/src/expr.js
+new file mode 100644
+index 0000000..be4cc54
+--- /dev/null
++++ b/src/expr.js
+@@ -0,0 +1,688 @@
++'use strict';
++// Expression compiler: AST -> closures. A compiled expression is {f, aff, coll, cex}; f(ctx) returns a SQL value.
++// ctx = {v: [rowValues per source], p: parent ctx, g: group results, w: window results}.
++const V = require('./values');
++const { fail, truth, cmpVals, toNumArith, textOf, affinityOf, MIN64, MAX64, NONE, TEXT, INTEGER, REAL, NUMERIC } = V;
++const F = require('./functions');
++
++const ONE = 1n;
++const ZERO = 0n;
++const bool = (b) => (b ? ONE : ZERO);
++
++function E(f, aff = NONE, coll = null, cex = false) {
++  return { f, aff, coll, cex };
++}
++
++const isNumAff = (a) => a === INTEGER || a === REAL || a === NUMERIC;
++
++function pickColl(l, r) {
++  if (l.cex) return l.coll;
++  if (r.cex) return r.coll;
++  return l.coll || r.coll || null;
++}
++
++// Affinity conversions applied to the two sides of a comparison (SQLite rules).
++function prepCmp(l, r) {
++  let cl = null;
++  let cr = null;
++  const la = l.aff;
++  const ra = r.aff;
++  if (isNumAff(la) && (ra === TEXT || ra === NONE)) cr = V.toNumericAff;
++  else if (isNumAff(ra) && (la === TEXT || la === NONE)) cl = V.toNumericAff;
++  else if (la === TEXT && ra === NONE) cr = V.toTextAff;
++  else if (ra === TEXT && la === NONE) cl = V.toTextAff;
++  return { cl, cr, nocase: pickColl(l, r) === 'NOCASE' };
++}
++
++function cmpWith(p, a, b) {
++  if (p.cl) a = p.cl(a);
++  if (p.cr) b = p.cr(b);
++  return cmpVals(a, b, p.nocase);
++}
++
++function arith(op, a, b) {
++  let x = toNumArith(a);
++  let y = toNumArith(b);
++  if (typeof x === 'bigint' && typeof y === 'bigint') {
++    let r;
++    switch (op) {
++      case '+': r = x + y; break;
++      case '-': r = x - y; break;
++      case '*': r = x * y; break;
++      case '/':
++        if (y === ZERO) return null;
++        if (x === MIN64 && y === -ONE) return -Number(x);
++        return x / y;
++      case '%':
++        if (y === ZERO) return null;
++        return x % y;
++      default: fail('bad operator');
++    }
++    if (r < MIN64 || r > MAX64) {
++      const fx = Number(x);
++      const fy = Number(y);
++      return op === '+' ? fx + fy : op === '-' ? fx - fy : fx * fy;
++    }
++    return r;
++  }
++  x = Number(x);
++  y = Number(y);
++  switch (op) {
++    case '+': return x + y;
++    case '-': return x - y;
++    case '*': return x * y;
++    case '/': return y === 0 ? null : x / y;
++    case '%': {
++      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
++      const ty = Math.trunc(y);
++      if (ty === 0) return null;
++      return Math.trunc(x) % ty;
++    }
++    default: fail('bad operator');
++  }
++  return null;
++}
++
++function toBits(v) {
++  if (v === null) return null;
++  const n = toNumArith(v);
++  if (typeof n === 'bigint') return n;
++  if (!Number.isFinite(n)) return n > 0 ? MAX64 : MIN64;
++  return BigInt(Math.trunc(n));
++}
++
++function shiftLeft(a, s) {
++  const k = Number(s);
++  if (k >= 64) return ZERO;
++  if (k <= -64) return a < ZERO ? -ONE : ZERO;
++  if (k >= 0) return BigInt.asIntN(64, a << BigInt(k));
++  return a >> BigInt(-k);
++}
++
++// CAST(x AS INTEGER) takes the leading integer of text.
++function castInteger(v) {
++  if (typeof v === 'string') {
++    const m = /^[ \t\n\r\f\v]*([+-]?\d+)/.exec(v);
++    if (!m) return ZERO;
++    const b = BigInt(m[1]);
++    if (b < MIN64) return MIN64;
++    if (b > MAX64) return MAX64;
++    return b;
++  }
++  if (typeof v === 'bigint') return v;
++  if (!Number.isFinite(v)) return v > 0 ? MAX64 : v < 0 ? MIN64 : ZERO;
++  const t = Math.trunc(v);
++  if (t >= V.I64_HI) return MAX64;
++  if (t < V.I64_LO) return MIN64;
++  return BigInt(t);
++}
++
++function castValue(v, aff) {
++  if (v === null) return null;
++  switch (aff) {
++    case INTEGER:
++      return castInteger(v);
++    case REAL:
++      if (typeof v === 'string') return Number(V.parseNumericPrefix(v));
++      return Number(v);
++    case TEXT:
++      return textOf(v);
++    case NUMERIC:
++      if (typeof v === 'string') return V.intify(V.parseNumericPrefix(v));
++      return v;
++    default:
++      return v;
++  }
++}
++
++function like(op, pat, str, esc) {
++  // Returns true/false; the pattern and string are arrays of code points.
++  if (op === 'GLOB') return globMatch(pat, 0, str, 0);
++  return likeMatch(pat, 0, str, 0, esc);
++}
++
++function asciiFold(c) {
++  return c >= 65 && c <= 90 ? c + 32 : c;
++}
++
++function likeMatch(p, pi, s, si, esc) {
++  // p and s are arrays of code points; esc is a code point or -1.
++  const memo = new Map();
++  const rec = (pi, si) => {
++    const key = pi * (s.length + 1) + si;
++    if (memo.has(key)) return memo.get(key);
++    let res;
++    if (pi === p.length) {
++      res = si === s.length;
++    } else {
++      let c = p[pi];
++      if (esc !== -1 && c === esc) {
++        if (pi + 1 >= p.length) res = false;
++        else res = si < s.length && asciiFold(s[si]) === asciiFold(p[pi + 1]) && rec(pi + 2, si + 1);
++      } else if (c === 37) { // %
++        res = false;
++        for (let k = si; k <= s.length && !res; k++) res = rec(pi + 1, k);
++      } else if (c === 95) { // _
++        res = si < s.length && rec(pi + 1, si + 1);
++      } else {
++        res = si < s.length && asciiFold(c) === asciiFold(s[si]) && rec(pi + 1, si + 1);
++      }
++    }
++    memo.set(key, res);
++    return res;
++  };
++  return rec(pi, si);
++}
++
++function globMatch(p, pi, s, si) {
++  const memo = new Map();
++  const classMatch = (pi, ch) => {
++    // p[pi] === '[' ; returns [matched, nextIndex]
++    let j = pi + 1;
++    let neg = false;
++    if (p[j] === 94) { neg = true; j++; }
++    let found = false;
++    let first = true;
++    while (j < p.length && (p[j] !== 93 || first)) {
++      first = false;
++      if (p[j + 1] === 45 && j + 2 < p.length && p[j + 2] !== 93) {
++        if (ch >= p[j] && ch <= p[j + 2]) found = true;
++        j += 3;
++      } else {
++        if (ch === p[j]) found = true;
++        j++;
++      }
++    }
++    if (j >= p.length) return null;
++    return [found !== neg, j + 1];
++  };
++  const rec = (pi, si) => {
++    const key = pi * (s.length + 1) + si;
++    if (memo.has(key)) return memo.get(key);
++    let res;
++    if (pi === p.length) res = si === s.length;
++    else if (p[pi] === 42) { // *
++      res = false;
++      for (let k = si; k <= s.length && !res; k++) res = rec(pi + 1, k);
++    } else if (si >= s.length) res = false;
++    else if (p[pi] === 63) res = rec(pi + 1, si + 1); // ?
++    else if (p[pi] === 91) {
++      const r = classMatch(pi, s[si]);
++      if (r === null) res = s[si] === 91 && rec(pi + 1, si + 1);
++      else res = r[0] && rec(r[1], si + 1);
++    } else res = p[pi] === s[si] && rec(pi + 1, si + 1);
++    memo.set(key, res);
++    return res;
++  };
++  return rec(pi, si);
++}
++
++function and3(a, b) {
++  if (a === false || b === false) return ZERO;
++  if (a === null || b === null) return null;
++  return ONE;
++}
++
++function or3(a, b) {
++  if (a === true || b === true) return ONE;
++  if (a === null || b === null) return null;
++  return ZERO;
++}
++
++// Helpers for the compiler that need the engine (subqueries, function bodies).
++class ExprCompiler {
++  constructor(engine) {
++    this.eng = engine;
++  }
++
++  compile(n, cx) {
++    switch (n.t) {
++      case 'lit': {
++        const v = n.v;
++        return E(() => v);
++      }
++      case 'col':
++        return this.col(n, cx);
++      case 'un':
++        return this.unary(n, cx);
++      case 'bin':
++        return this.binary(n, cx);
++      case 'nullsafe':
++        return this.cmp(n.l, n.r, n.op, cx, true);
++      case 'isnull': {
++        const e = this.compile(n.e, cx).f;
++        const neg = n.neg;
++        return E((ctx) => bool((e(ctx) === null) !== neg));
++      }
++      case 'between': {
++        const ge = this.cmp(n.e, n.lo, '>=', cx, false).f;
++        const le = this.cmp(n.e, n.hi, '<=', cx, false).f;
++        const neg = n.neg;
++        return E((ctx) => {
++          const v = and3(truth(ge(ctx)), truth(le(ctx)));
++          if (v === null) return null;
++          return bool(neg ? v === ZERO : v === ONE);
++        });
++      }
++      case 'in':
++        return this.inExpr(n, cx);
++      case 'like':
++        return this.likeExpr(n, cx);
++      case 'exists': {
++        const sub = this.sub(n.sel, cx);
++        const neg = n.neg;
++        return E((ctx) => {
++          const rows = sub.rows(ctx);
++          return bool((rows.length > 0) !== neg);
++        });
++      }
++      case 'sub': {
++        const sub = this.sub(n.sel, cx, 1);
++        return E((ctx) => {
++          const rows = sub.rows(ctx);
++          return rows.length ? rows[0][0] : null;
++        });
++      }
++      case 'call':
++        return this.call(n, cx);
++      case 'cast': {
++        const e = this.compile(n.e, cx);
++        const aff = affinityOf(n.type);
++        const f = e.f;
++        return E((ctx) => castValue(f(ctx), aff), aff);
++      }
++      case 'case':
++        return this.caseExpr(n, cx);
++      case 'coll': {
++        const e = this.compile(n.e, cx);
++        if (n.name !== 'NOCASE' && n.name !== 'BINARY' && n.name !== 'RTRIM') fail(`no such collation sequence: ${n.name}`);
++        return E(e.f, e.aff, n.name === 'NOCASE' ? 'NOCASE' : null, true);
++      }
++      default:
++        return fail('unsupported expression');
++    }
++  }
++
++  // Marks the enclosing WHERE/ON analysis as depending on every source.
++  markAll(cx) {
++    if (cx.track) cx.track.all = true;
++  }
++
++  col(n, cx) {
++    const r = this.eng.resolveColumn(n, cx);
++    if (r) return r;
++    return fail(`no such column: ${n.table ? n.table + '.' : ''}${n.name}`);
++  }
++
++  unary(n, cx) {
++    const e = this.compile(n.e, cx).f;
++    switch (n.op) {
++      case 'NOT':
++        return E((ctx) => {
++          const t = truth(e(ctx));
++          return t === null ? null : bool(!t);
++        });
++      case '-':
++        return E((ctx) => {
++          const v = e(ctx);
++          if (v === null) return null;
++          const x = toNumArith(v);
++          if (typeof x === 'bigint') return x === MIN64 ? -Number(x) : -x;
++          return -x;
++        });
++      case '+':
++        return E((ctx) => e(ctx));
++      case '~':
++        return E((ctx) => {
++          const v = toBits(e(ctx));
++          return v === null ? null : ~v;
++        });
++      default:
++        return fail('bad unary operator');
++    }
++  }
++
++  binary(n, cx) {
++    const op = n.op;
++    if (op === '=' || op === '<>' || op === '<' || op === '<=' || op === '>' || op === '>=') {
++      return this.cmp(n.l, n.r, op, cx, false);
++    }
++    const L = this.compile(n.l, cx);
++    const R = this.compile(n.r, cx);
++    const lf = L.f;
++    const rf = R.f;
++    switch (op) {
++      case 'AND':
++        return E((ctx) => and3(truth(lf(ctx)), truth(rf(ctx))));
++      case 'OR':
++        return E((ctx) => or3(truth(lf(ctx)), truth(rf(ctx))));
++      case '||':
++        return E((ctx) => {
++          const a = lf(ctx);
++          const b = rf(ctx);
++          if (a === null || b === null) return null;
++          return textOf(a) + textOf(b);
++        });
++      case '+':
++      case '-':
++      case '*':
++      case '/':
++      case '%':
++        return E((ctx) => {
++          const a = lf(ctx);
++          const b = rf(ctx);
++          if (a === null || b === null) return null;
++          return arith(op, a, b);
++        });
++      case '&':
++      case '|':
++      case '<<':
++      case '>>':
++        return E((ctx) => {
++          const a = toBits(lf(ctx));
++          const b = toBits(rf(ctx));
++          if (a === null || b === null) return null;
++          if (op === '&') return a & b;
++          if (op === '|') return a | b;
++          return op === '<<' ? shiftLeft(a, b) : shiftLeft(a, -b);
++        });
++      default:
++        return fail('bad operator');
++    }
++  }
++
++  cmp(ln, rn, op, cx, nullsafe) {
++    const L = this.compile(ln, cx);
++    const R = this.compile(rn, cx);
++    const p = prepCmp(L, R);
++    const lf = L.f;
++    const rf = R.f;
++    const test = (c) => {
++      switch (op) {
++        case '=': return c === 0;
++        case '<>': return c !== 0;
++        case '<': return c < 0;
++        case '<=': return c <= 0;
++        case '>': return c > 0;
++        default: return c >= 0;
++      }
++    };
++    if (nullsafe) {
++      return E((ctx) => {
++        const a = lf(ctx);
++        const b = rf(ctx);
++        if (a === null || b === null) {
++          const eq = a === null && b === null;
++          return bool(op === '=' ? eq : !eq);
++        }
++        return bool(test(cmpWith(p, a, b)));
++      });
++    }
++    return E((ctx) => {
++      const a = lf(ctx);
++      const b = rf(ctx);
++      if (a === null || b === null) return null;
++      return bool(test(cmpWith(p, a, b)));
++    });
++  }
++
++  inExpr(n, cx) {
++    const X = this.compile(n.e, cx);
++    const xf = X.f;
++    const neg = n.neg;
++    if (n.sel) {
++      this.markAll(cx);
++      const sub = this.sub(n.sel, cx, 1);
++      const info = sub.infos[0] || { aff: NONE, coll: null };
++      const p = prepCmp(X, { aff: info.aff, coll: info.coll, cex: false });
++      const nocase = p.nocase;
++      let set = null;
++      let hasNull = false;
++      return E((ctx) => {
++        const x = xf(ctx);
++        const rows = sub.rows(ctx);
++        if (!rows.length) return bool(neg);
++        if (x === null) return null;
++        let found = false;
++        let sawNull = false;
++        if (sub.cacheable) {
++          if (set === null) {
++            set = new Set();
++            for (const r of rows) {
++              const y = r[0];
++              if (y === null) hasNull = true;
++              else set.add(V.keyOf(p.cr ? p.cr(y) : y, nocase));
++            }
++          }
++          found = set.has(V.keyOf(p.cl ? p.cl(x) : x, nocase));
++          sawNull = hasNull;
++        } else {
++          for (const r of rows) {
++            const y = r[0];
++            if (y === null) {
++              sawNull = true;
++              continue;
++            }
++            if (cmpWith(p, x, y) === 0) {
++              found = true;
++              break;
++            }
++          }
++        }
++        if (found) return bool(!neg);
++        if (sawNull) return null;
++        return bool(neg);
++      });
++    }
++    const items = n.list.map((it) => this.compile(it, cx));
++    const preps = items.map((it) => prepCmp(X, it));
++    const fs = items.map((it) => it.f);
++    return E((ctx) => {
++      if (!fs.length) return bool(neg);
++      const x = xf(ctx);
++      let sawNull = false;
++      for (let i = 0; i < fs.length; i++) {
++        const y = fs[i](ctx);
++        if (y === null) {
++          sawNull = true;
++          continue;
++        }
++        if (x === null) continue;
++        if (cmpWith(preps[i], x, y) === 0) return bool(!neg);
++      }
++      if (x === null || sawNull) return null;
++      return bool(neg);
++    });
++  }
++
++  likeExpr(n, cx) {
++    const X = this.compile(n.e, cx).f;
++    const P = this.compile(n.pat, cx).f;
++    const Esc = n.esc ? this.compile(n.esc, cx).f : null;
++    const op = n.op;
++    const neg = n.neg;
++    if (op !== 'LIKE' && op !== 'GLOB') fail('unsupported operator');
++    return E((ctx) => {
++      const x = X(ctx);
++      const pv = P(ctx);
++      let ev = null;
++      if (Esc) {
++        ev = Esc(ctx);
++        if (ev === null) return null;
++      }
++      if (x === null || pv === null) return null;
++      let escCp = -1;
++      if (ev !== null) {
++        const ecs = Array.from(textOf(ev));
++        if (ecs.length !== 1) fail('ESCAPE expression must be a single character');
++        escCp = ecs[0].codePointAt(0);
++      }
++      const pat = Array.from(textOf(pv));
++      const str = Array.from(textOf(x));
++      let pcps = pat;
++      if (op === 'LIKE') pcps = pat.map((c) => c.codePointAt(0));
++      const scps = str.map((c) => c.codePointAt(0));
++      const pc = op === 'LIKE' ? pcps : pat.map((c) => c.codePointAt(0));
++      const res = op === 'LIKE' ? likeMatch(pc, 0, scps, 0, escCp) : globMatch(pc, 0, scps, 0);
++      return bool(res !== neg);
++    });
++  }
++
++  caseExpr(n, cx) {
++    const base = n.base ? this.compile(n.base, cx) : null;
++    const whens = n.whens.map((w) => ({
++      w: this.compile(w.w, cx),
++      th: this.compile(w.th, cx).f,
++    }));
++    const els = n.els ? this.compile(n.els, cx).f : null;
++    if (base) {
++      const bf = base.f;
++      const preps = whens.map((w) => prepCmp(base, w.w));
++      return E((ctx) => {
++        const bv = bf(ctx);
++        for (let i = 0; i < whens.length; i++) {
++          const wv = whens[i].w.f(ctx);
++          if (bv !== null && wv !== null && cmpWith(preps[i], bv, wv) === 0) return whens[i].th(ctx);
++        }
++        return els ? els(ctx) : null;
++      });
++    }
++    return E((ctx) => {
++      for (const w of whens) {
++        if (truth(w.w.f(ctx)) === true) return w.th(ctx);
++      }
++      return els ? els(ctx) : null;
++    });
++  }
++
++  sub(sel, cx, want) {
++    this.markAll(cx);
++    const c = this.eng.compileSelect(sel, { scope: cx.scope, ctes: cx.ctes, recursive: cx.recursive });
++    if (want !== undefined && c.infos && c.infos.length !== want) fail(`sub-select returns ${c.infos.length} columns - expected ${want}`);
++    const cacheable = !c.correlated && !cx.recursive;
++    let cached = null;
++    return {
++      infos: c.infos,
++      cacheable,
++      rows(ctx) {
++        if (cacheable) {
++          if (cached === null) cached = c.run(ctx);
++          return cached;
++        }
++        return c.run(ctx);
++      },
++    };
++  }
++
++  call(n, cx) {
++    const name = n.name;
++    if (n.over) return this.windowCall(n, cx);
++    if (F.WINDOW_ONLY.has(name)) fail(`misuse of window function ${name}()`);
++    const isAgg = F.AGGREGATES.has(name) && !(name === 'min' || name === 'max' ? n.args.length >= 2 : false);
++    if (isAgg) return this.aggregateCall(n, cx);
++    if (name === 'nullif' && n.args.length === 2 && !n.star && !n.distinct) {
++      const A = this.compile(n.args[0], cx);
++      const B = this.compile(n.args[1], cx);
++      const p = prepCmp(A, B);
++      return E((ctx) => {
++        const a = A.f(ctx);
++        const b = B.f(ctx);
++        if (a === null || b === null) return a;
++        return cmpWith(p, a, b) === 0 ? null : a;
++      }, A.aff, A.coll, A.cex);
++    }
++    const sc = F.SCALARS[name];
++    if (!sc) fail(`no such function: ${name}`);
++    if (n.star || n.distinct) fail(`misuse of aggregate: ${name}()`);
++    const [lo, hi, fn] = sc;
++    if (n.args.length < lo || n.args.length > hi) fail(`wrong number of arguments to function ${name}()`);
++    const args = n.args.map((a) => this.compile(a, cx).f);
++    if (args.length === 1) {
++      const a0 = args[0];
++      return E((ctx) => fn([a0(ctx)]));
++    }
++    return E((ctx) => fn(args.map((a) => a(ctx))));
++  }
++
++  aggregateCall(n, cx) {
++    const name = n.name;
++    if (!cx.aggs || cx.noAgg) fail(`misuse of aggregate: ${name}()`);
++    const okArgs = name === 'count' ? (n.star || n.args.length === 1) : name === 'group_concat' ? (n.args.length === 1 || n.args.length === 2) : name === 'string_agg' ? n.args.length === 2 : n.args.length === 1;
++    if (!okArgs) fail(`wrong number of arguments to function ${name}()`);
++    if (n.star && name !== 'count') fail(`wrong number of arguments to function ${name}()`);
++    const inner = Object.assign({}, cx, { noAgg: true, aggs: null, wins: null, track: cx.track });
++    const args = n.args.map((a) => this.compile(a, inner));
++    const filter = n.filter ? this.compile(n.filter, inner).f : null;
++    const orderBy = n.orderBy ? n.orderBy.map((o) => ({ f: this.compile(o.e, inner).f, desc: o.desc, nulls: o.nulls })) : null;
++    const idx = cx.aggs.length;
++    cx.aggs.push({
++      name,
++      distinct: n.distinct,
++      star: n.star,
++      args: args.map((a) => a.f),
++      filter,
++      orderBy,
++      nocase: args.length && args[0].coll === 'NOCASE',
++    });
++    return E((ctx) => ctx.g[idx]);
++  }
++
++  windowCall(n, cx) {
++    if (!cx.wins) fail(`misuse of window function ${n.name}()`);
++    const name = n.name;
++    const isWindowOnly = F.WINDOW_ONLY.has(name);
++    if (!isWindowOnly && !(F.AGGREGATES.has(name) && n.args.length <= 1 + (name === 'group_concat' ? 1 : 0) && !(name === 'min' || name === 'max' ? n.args.length !== 1 : false))) {
++      fail(`no such window function: ${name}`);
++    }
++    let spec = n.over;
++    if (spec.name) {
++      const def = cx.namedWins && cx.namedWins.get(spec.name.toLowerCase());
++      if (!def) fail(`no such window: ${spec.name}`);
++      spec = def;
++    } else if (spec.base) {
++      const def = cx.namedWins && cx.namedWins.get(spec.base.toLowerCase());
++      if (!def) fail(`no such window: ${spec.base}`);
++      spec = Object.assign({}, def, {
++        partition: spec.partition || def.partition,
++        order: spec.order || def.order,
++        frame: spec.frame || def.frame,
++      });
++    }
++    const inner = Object.assign({}, cx, { wins: null, noAgg: false });
++    const args = n.args.map((a) => this.compile(a, inner).f);
++    const argsColl = n.args.length ? this.compile(n.args[0], inner).coll === 'NOCASE' : false;
++    const partition = (spec.partition || []).map((e) => {
++      const c = this.compile(e, inner);
++      return { f: c.f, nocase: c.coll === 'NOCASE' };
++    });
++    const order = (spec.order || []).map((o) => {
++      const c = this.compile(o.e, inner);
++      return { f: c.f, desc: o.desc, nulls: o.nulls, nocase: c.coll === 'NOCASE' };
++    });
++    let frame = null;
++    if (spec.frame) {
++      const bound = (b) => {
++        if (b.t === 'NP' || b.t === 'NF') return { t: b.t, f: this.compile(b.e, inner).f };
++        return { t: b.t };
++      };
++      frame = { units: spec.frame.units, start: bound(spec.frame.start), end: bound(spec.frame.end) };
++    }
++    const idx = cx.wins.length;
++    cx.wins.push({
++      name,
++      star: n.star,
++      distinct: n.distinct,
++      filter: n.filter ? this.compile(n.filter, inner).f : null,
++      args,
++      nocaseArg0: argsColl,
++      partition,
++      order,
++      frame,
++      isAgg: !isWindowOnly,
++      idx,
++    });
++    return E((ctx) => (ctx.w ? ctx.w[idx] : null));
++  }
++}
++
++module.exports = { ExprCompiler, E, prepCmp, cmpWith, pickColl, bool, ONE, ZERO, arith, castValue, and3, or3 };
+diff --git a/src/functions.js b/src/functions.js
+new file mode 100644
+index 0000000..320ffac
+--- /dev/null
++++ b/src/functions.js
+@@ -0,0 +1,260 @@
++'use strict';
++const V = require('./values');
++const { fail, MIN64, MAX64, textOf, toNumArith, cmpVals, keyOf, foldAscii, cpLength } = V;
++
++const AGGREGATES = new Set(['count', 'sum', 'total', 'avg', 'min', 'max', 'group_concat', 'string_agg']);
++const WINDOW_ONLY = new Set(['row_number', 'rank', 'dense_rank', 'ntile', 'lag', 'lead', 'first_value', 'last_value', 'nth_value']);
++
++function typeName(v) {
++  if (v === null) return 'null';
++  if (typeof v === 'bigint') return 'integer';
++  if (typeof v === 'number') return 'real';
++  return 'text';
++}
++
++function toIntNum(v) {
++  const n = toNumArith(v);
++  return typeof n === 'bigint' ? Number(n) : Math.trunc(n);
++}
++
++function checkInt(b) {
++  if (b < MIN64 || b > MAX64) fail('integer overflow');
++  return b;
++}
++
++function substr(x, st, ln) {
++  if (x === null || st === null || ln === null) return null;
++  const cps = Array.from(textOf(x));
++  const n = cps.length;
++  let p1 = toIntNum(st);
++  let p2 = ln === undefined ? 1e15 : toIntNum(ln);
++  if (p1 < 0) {
++    p1 += n;
++    if (p1 < 0) {
++      p2 += p1;
++      if (p2 < 0) p2 = 0;
++      p1 = 0;
++    }
++  } else if (p1 > 0) {
++    p1--;
++  } else if (p2 > 0) {
++    p2--;
++  }
++  if (p2 < 0) {
++    p2 = -p2;
++    p1 -= p2;
++    if (p1 < 0) {
++      p2 += p1;
++      if (p2 < 0) p2 = 0;
++      p1 = 0;
++    }
++  }
++  if (p1 >= n || p2 <= 0) return '';
++  return cps.slice(p1, Math.min(n, p1 + p2)).join('');
++}
++
++function trimmer(mode) {
++  return (args) => {
++    const [x, chars] = args;
++    if (x === null || (chars !== undefined && chars === null)) return null;
++    const s = textOf(x);
++    const set = new Set(Array.from(chars === undefined ? ' ' : textOf(chars)));
++    const cps = Array.from(s);
++    let a = 0;
++    let b = cps.length;
++    if (mode !== 'r') while (a < b && set.has(cps[a])) a++;
++    if (mode !== 'l') while (b > a && set.has(cps[b - 1])) b--;
++    return cps.slice(a, b).join('');
++  };
++}
++
++function roundTo(x, n) {
++  if (!Number.isFinite(x) || Math.abs(x) >= 1e15) return x;
++  if (n < 0) n = 0;
++  if (n > 30) n = 30;
++  const neg = x < 0;
++  const r = Number(Math.abs(x).toFixed(n));
++  return neg ? -r : r;
++}
++
++// Scalar functions: name -> [minArgs, maxArgs, fn(args)]
++const SCALARS = {
++  abs: [1, 1, ([x]) => {
++    if (x === null) return null;
++    const n = toNumArith(x);
++    if (typeof n === 'bigint') return n < 0n ? checkInt(-n) : n;
++    return Math.abs(n);
++  }],
++  coalesce: [2, Infinity, (args) => {
++    for (const a of args) if (a !== null) return a;
++    return null;
++  }],
++  ifnull: [2, 2, ([a, b]) => (a !== null ? a : b)],
++  nullif: [2, 2, ([a, b]) => (a !== null && b !== null && cmpVals(a, b, false) === 0 ? null : a)],
++  iif: [3, 3, ([c, a, b]) => (V.truth(c) === true ? a : b)],
++  instr: [2, 2, ([x, y]) => {
++    if (x === null || y === null) return null;
++    const s = textOf(x);
++    const t = textOf(y);
++    if (t === '') return 1n;
++    const idx = s.indexOf(t);
++    if (idx < 0) return 0n;
++    return BigInt(cpLength(s.slice(0, idx)) + 1);
++  }],
++  length: [1, 1, ([x]) => {
++    if (x === null) return null;
++    return BigInt(cpLength(textOf(x)));
++  }],
++  lower: [1, 1, ([x]) => (x === null ? null : foldAscii(textOf(x)))],
++  upper: [1, 1, ([x]) => (x === null ? null : textOf(x).replace(/[a-z]+/g, (m) => m.toUpperCase()))],
++  ltrim: [1, 2, trimmer('l')],
++  rtrim: [1, 2, trimmer('r')],
++  trim: [1, 2, trimmer('b')],
++  max: [2, Infinity, (args) => {
++    if (args.some((a) => a === null)) return null;
++    let best = args[0];
++    for (const a of args) if (cmpVals(a, best, false) > 0) best = a;
++    return best;
++  }],
++  min: [2, Infinity, (args) => {
++    if (args.some((a) => a === null)) return null;
++    let best = args[0];
++    for (const a of args) if (cmpVals(a, best, false) < 0) best = a;
++    return best;
++  }],
++  replace: [3, 3, ([x, y, z]) => {
++    if (x === null || y === null || z === null) return null;
++    const s = textOf(x);
++    const f = textOf(y);
++    if (f === '') return s;
++    return s.split(f).join(textOf(z));
++  }],
++  round: [1, 2, ([x, n]) => {
++    if (x === null || (n !== undefined && n === null)) return null;
++    const v = toNumArith(x);
++    const digits = n === undefined ? 0 : toIntNum(n);
++    return roundTo(Number(v), digits);
++  }],
++  sign: [1, 1, ([x]) => {
++    if (x === null) return null;
++    let n;
++    if (typeof x === 'string') {
++      n = V.parseNumericFull(x);
++      if (n === null) return null;
++    } else n = x;
++    if (typeof n === 'bigint') return BigInt(n > 0n ? 1 : n < 0n ? -1 : 0);
++    return BigInt(n > 0 ? 1 : n < 0 ? -1 : 0);
++  }],
++  substr: [2, 3, ([x, st, ln]) => substr(x, st, ln)],
++  substring: [2, 3, ([x, st, ln]) => substr(x, st, ln)],
++  typeof: [1, 1, ([x]) => typeName(x)],
++};
++SCALARS.substr = [2, 3, (a) => substr(a[0], a[1], a[2])];
++
++// Accumulator for an aggregate. add(vals) receives the evaluated arguments; result() gives the value.
++function makeAggregate(name, distinct, star, nocase) {
++  const seen = distinct ? new Set() : null;
++  let acc;
++  switch (name) {
++    case 'count': {
++      let n = 0;
++      acc = {
++        add(vals) {
++          if (star || vals[0] !== null) n++;
++        },
++        result: () => BigInt(n),
++      };
++      break;
++    }
++    case 'sum':
++    case 'total': {
++      let isum = 0n;
++      let rsum = 0;
++      let anyReal = false;
++      let any = false;
++      acc = {
++        add(vals) {
++          const v = vals[0];
++          if (v === null) return;
++          const n = toNumArith(v);
++          any = true;
++          if (typeof n === 'bigint') {
++            if (name === 'total') rsum += Number(n);
++            else isum = checkInt(isum + n);
++          } else {
++            anyReal = true;
++            rsum += n;
++          }
++        },
++        result() {
++          if (name === 'total') return rsum;
++          if (!any) return null;
++          if (anyReal) return Number(isum) + rsum;
++          return isum;
++        },
++      };
++      break;
++    }
++    case 'avg': {
++      let sum = 0;
++      let cnt = 0;
++      acc = {
++        add(vals) {
++          const v = vals[0];
++          if (v === null) return;
++          sum += Number(toNumArith(v));
++          cnt++;
++        },
++        result: () => (cnt ? sum / cnt : null),
++      };
++      break;
++    }
++    case 'min':
++    case 'max': {
++      let best = null;
++      const sign = name === 'min' ? -1 : 1;
++      acc = {
++        add(vals) {
++          const v = vals[0];
++          if (v === null) return;
++          if (best === null || cmpVals(v, best, nocase) * sign > 0) best = v;
++        },
++        result: () => best,
++      };
++      break;
++    }
++    case 'group_concat':
++    case 'string_agg': {
++      const parts = [];
++      let sep = null;
++      acc = {
++        add(vals) {
++          if (sep === null) sep = vals.length > 1 ? (vals[1] === null ? null : textOf(vals[1])) : ',';
++          const v = vals[0];
++          if (v === null) return;
++          parts.push(textOf(v));
++        },
++        result() {
++          if (!parts.length) return null;
++          return parts.join(sep === null ? '' : sep);
++        },
++      };
++      break;
++    }
++    default:
++      fail(`no such function: ${name}`);
++  }
++  if (!distinct) return acc;
++  return {
++    add(vals) {
++      if (vals[0] === null && !star) return;
++      const k = star ? '*' : keyOf(vals[0], nocase);
++      if (seen.has(k)) return;
++      seen.add(k);
++      acc.add(vals);
++    },
++    result: () => acc.result(),
++  };
++}
++
++module.exports = { SCALARS, AGGREGATES, WINDOW_ONLY, makeAggregate, typeName };
+diff --git a/src/lexer.js b/src/lexer.js
+new file mode 100644
+index 0000000..b7f56fa
+--- /dev/null
++++ b/src/lexer.js
+@@ -0,0 +1,162 @@
++'use strict';
++const { fail, MAX64 } = require('./values');
++const V = require('./values');
++
++const OPS2 = new Set(['<=', '>=', '<>', '!=', '==', '||', '<<', '>>']);
++const OPS1 = new Set(['(', ')', ',', '.', '*', '+', '-', '/', '%', '=', '<', '>', '~', '&', '|', ';']);
++const NUM_RE = /(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/y;
++const WORD_START = /[A-Za-z_\u0080-￿]/;
++const WORD_RE = /[A-Za-z0-9_$\u0080-￿]*/y;
++
++// Splits a script into statement texts at ';' that are outside strings, quoted names and comments.
++function splitStatements(src) {
++  const out = [];
++  const n = src.length;
++  let start = 0;
++  let i = 0;
++  while (i < n) {
++    const c = src[i];
++    if (c === "'" || c === '"' || c === '`') {
++      i = skipQuoted(src, i, c);
++      continue;
++    }
++    if (c === '[') {
++      const e = src.indexOf(']', i + 1);
++      i = e < 0 ? n : e + 1;
++      continue;
++    }
++    if (c === '-' && src[i + 1] === '-') {
++      const e = src.indexOf('\n', i + 2);
++      i = e < 0 ? n : e + 1;
++      continue;
++    }
++    if (c === '/' && src[i + 1] === '*') {
++      const e = src.indexOf('*/', i + 2);
++      i = e < 0 ? n : e + 2;
++      continue;
++    }
++    if (c === ';') {
++      out.push(src.slice(start, i));
++      start = i + 1;
++    }
++    i++;
++  }
++  if (start < n) out.push(src.slice(start));
++  return out;
++}
++
++function skipQuoted(src, i, q) {
++  const n = src.length;
++  let j = i + 1;
++  while (j < n) {
++    if (src[j] === q) {
++      if (src[j + 1] === q) {
++        j += 2;
++        continue;
++      }
++      return j + 1;
++    }
++    j++;
++  }
++  return n;
++}
++
++function readQuoted(src, i, q) {
++  let j = i + 1;
++  let s = '';
++  for (;;) {
++    if (j >= src.length) fail('unterminated string');
++    if (src[j] === q) {
++      if (src[j + 1] === q) {
++        s += q;
++        j += 2;
++        continue;
++      }
++      return { text: s, end: j + 1 };
++    }
++    s += src[j];
++    j++;
++  }
++}
++
++function numberToken(text) {
++  if (/[.eE]/.test(text)) return Number(text);
++  const b = BigInt(text);
++  return b > MAX64 ? Number(text) : b;
++}
++
++function tokenize(src) {
++  const toks = [];
++  const n = src.length;
++  let i = 0;
++  for (;;) {
++    while (i < n) {
++      const c = src[i];
++      if (c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\v') {
++        i++;
++      } else if (c === '-' && src[i + 1] === '-') {
++        const e = src.indexOf('\n', i + 2);
++        i = e < 0 ? n : e + 1;
++      } else if (c === '/' && src[i + 1] === '*') {
++        const e = src.indexOf('*/', i + 2);
++        i = e < 0 ? n : e + 2;
++      } else {
++        break;
++      }
++    }
++    if (i >= n) break;
++    const c = src[i];
++    const start = i;
++    if (c === "'") {
++      const r = readQuoted(src, i, "'");
++      toks.push({ k: 'str', v: r.text, pos: start });
++      i = r.end;
++    } else if (c === '"' || c === '`') {
++      const r = readQuoted(src, i, c);
++      toks.push({ k: 'id', v: r.text, up: r.text.toUpperCase(), q: true, pos: start });
++      i = r.end;
++    } else if (c === '[') {
++      const e = src.indexOf(']', i + 1);
++      if (e < 0) fail('unterminated identifier');
++      const t = src.slice(i + 1, e);
++      toks.push({ k: 'id', v: t, up: t.toUpperCase(), q: true, pos: start });
++      i = e + 1;
++    } else if (WORD_START.test(c)) {
++      WORD_RE.lastIndex = i + 1;
++      WORD_RE.exec(src);
++      const word = src.slice(i, WORD_RE.lastIndex);
++      toks.push({ k: 'id', v: word, up: word.toUpperCase(), q: false, pos: start });
++      i = WORD_RE.lastIndex;
++    } else if ((c >= '0' && c <= '9') || (c === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
++      if (c === '0' && (src[i + 1] === 'x' || src[i + 1] === 'X') && /[0-9a-fA-F]/.test(src[i + 2] || '')) {
++        let j = i + 2;
++        while (j < n && /[0-9a-fA-F]/.test(src[j])) j++;
++        let b = BigInt('0x' + src.slice(i + 2, j));
++        if (b > MAX64) b = BigInt.asIntN(64, b);
++        toks.push({ k: 'num', v: b, pos: start });
++        i = j;
++      } else {
++        NUM_RE.lastIndex = i;
++        NUM_RE.exec(src);
++        const text = src.slice(i, NUM_RE.lastIndex);
++        toks.push({ k: 'num', v: numberToken(text), pos: start });
++        i = NUM_RE.lastIndex;
++      }
++    } else {
++      const two = src.substr(i, 2);
++      if (OPS2.has(two)) {
++        toks.push({ k: 'op', v: two === '==' ? '=' : two === '!=' ? '<>' : two, pos: start });
++        i += 2;
++      } else if (OPS1.has(c)) {
++        toks.push({ k: 'op', v: c, pos: start });
++        i++;
++      } else {
++        fail(`unrecognized token: "${c}"`);
++      }
++    }
++  }
++  toks.push({ k: 'eof', pos: n });
++  return toks;
++}
++
++module.exports = { splitStatements, tokenize, V };
+diff --git a/src/parser.js b/src/parser.js
+new file mode 100644
+index 0000000..3092d36
+--- /dev/null
++++ b/src/parser.js
+@@ -0,0 +1,872 @@
++'use strict';
++const { fail } = require('./values');
++const { tokenize } = require('./lexer');
++
++// Words that cannot be a bare alias after an expression or a table name.
++const ALIAS_STOP = new Set([
++  'FROM', 'WHERE', 'GROUP', 'HAVING', 'WINDOW', 'ORDER', 'LIMIT', 'UNION', 'INTERSECT', 'EXCEPT',
++  'ON', 'USING', 'JOIN', 'LEFT', 'RIGHT', 'FULL', 'INNER', 'CROSS', 'NATURAL', 'OFFSET', 'SET',
++  'VALUES', 'SELECT', 'RETURNING',
++]);
++
++const COL_CONSTRAINT_WORDS = new Set([
++  'CONSTRAINT', 'PRIMARY', 'NOT', 'NULL', 'UNIQUE', 'CHECK', 'DEFAULT', 'COLLATE', 'REFERENCES', 'GENERATED', 'AS',
++]);
++
++const CMP_OPS = new Set(['<', '<=', '>', '>=']);
++const BIT_OPS = new Set(['&', '|', '<<', '>>']);
++
++class Parser {
++  constructor(sql) {
++    this.toks = tokenize(sql);
++    this.p = 0;
++  }
++
++  peek(o = 0) {
++    return this.toks[Math.min(this.p + o, this.toks.length - 1)];
++  }
++
++  advance() {
++    const t = this.toks[this.p];
++    if (t.k !== 'eof') this.p++;
++    return t;
++  }
++
++  kw(w, o = 0) {
++    const t = this.peek(o);
++    return t.k === 'id' && !t.q && t.up === w;
++  }
++
++  acceptKw(w) {
++    if (this.kw(w)) {
++      this.p++;
++      return true;
++    }
++    return false;
++  }
++
++  expectKw(w) {
++    if (!this.acceptKw(w)) this.syntax();
++  }
++
++  isOp(v, o = 0) {
++    const t = this.peek(o);
++    return t.k === 'op' && t.v === v;
++  }
++
++  acceptOp(v) {
++    if (this.isOp(v)) {
++      this.p++;
++      return true;
++    }
++    return false;
++  }
++
++  expectOp(v) {
++    if (!this.acceptOp(v)) this.syntax();
++  }
++
++  syntax() {
++    const t = this.peek();
++    const near = t.k === 'eof' ? 'end of input' : t.k === 'str' ? `'${t.v}'` : String(t.v);
++    fail(`near "${near}": syntax error`);
++  }
++
++  ident() {
++    const t = this.peek();
++    if (t.k === 'id' || t.k === 'str') {
++      this.p++;
++      return t.v;
++    }
++    return this.syntax();
++  }
++
++  identList() {
++    this.expectOp('(');
++    const out = [this.ident()];
++    while (this.acceptOp(',')) out.push(this.ident());
++    this.expectOp(')');
++    return out;
++  }
++
++  alias(allowAny) {
++    if (this.acceptKw('AS')) return this.ident();
++    const t = this.peek();
++    if (t.k === 'id' && (t.q || !ALIAS_STOP.has(t.up))) {
++      this.p++;
++      return t.v;
++    }
++    if (allowAny && t.k === 'str') {
++      this.p++;
++      return t.v;
++    }
++    return null;
++  }
++
++  // ---- statements ----
++
++  parseStatement() {
++    let st;
++    if (this.kw('SELECT') || this.kw('VALUES') || this.kw('WITH') || this.isOp('(')) {
++      st = this.parseSelect();
++    } else if (this.kw('INSERT') || this.kw('REPLACE')) {
++      st = this.parseInsert();
++    } else if (this.kw('UPDATE')) {
++      st = this.parseUpdate();
++    } else if (this.kw('DELETE')) {
++      st = this.parseDelete();
++    } else if (this.kw('CREATE')) {
++      st = this.parseCreate();
++    } else if (this.kw('DROP')) {
++      st = this.parseDrop();
++    } else {
++      this.syntax();
++    }
++    if (this.peek().k !== 'eof') this.syntax();
++    return st;
++  }
++
++  parseSelect() {
++    let ctes = null;
++    if (this.kw('WITH')) ctes = this.parseWith();
++    const core = this.parseCore();
++    const compounds = [];
++    while (this.kw('UNION') || this.kw('INTERSECT') || this.kw('EXCEPT')) {
++      const op = this.advance().up;
++      let all = false;
++      if (op === 'UNION' && this.acceptKw('ALL')) all = true;
++      else this.acceptKw('DISTINCT');
++      compounds.push({ op, all, core: this.parseCore() });
++    }
++    let order = null;
++    let limit = null;
++    let offset = null;
++    if (this.acceptKw('ORDER')) {
++      this.expectKw('BY');
++      order = this.parseOrderList();
++    }
++    if (this.acceptKw('LIMIT')) {
++      limit = this.parseExpr();
++      if (this.acceptKw('OFFSET')) offset = this.parseExpr();
++      else if (this.acceptOp(',')) {
++        offset = limit;
++        limit = this.parseExpr();
++      }
++    }
++    return { t: 'select', ctes, core, compounds, order, limit, offset };
++  }
++
++  parseWith() {
++    this.expectKw('WITH');
++    const recursive = this.acceptKw('RECURSIVE');
++    const list = [];
++    do {
++      const name = this.ident();
++      const cols = this.isOp('(') ? this.identList() : null;
++      this.expectKw('AS');
++      this.expectOp('(');
++      const sel = this.parseSelect();
++      this.expectOp(')');
++      list.push({ name, cols, sel });
++    } while (this.acceptOp(','));
++    return { recursive, list };
++  }
++
++  parseCore() {
++    if (this.acceptKw('VALUES')) {
++      const rows = [];
++      do {
++        this.expectOp('(');
++        rows.push(this.parseExprList());
++        this.expectOp(')');
++      } while (this.acceptOp(','));
++      return { t: 'values', rows };
++    }
++    if (this.isOp('(')) {
++      this.advance();
++      const sel = this.parseSelect();
++      this.expectOp(')');
++      return { t: 'paren', sel };
++    }
++    this.expectKw('SELECT');
++    let distinct = false;
++    if (this.acceptKw('DISTINCT')) distinct = true;
++    else this.acceptKw('ALL');
++    const cols = [];
++    do {
++      if (this.isOp('*')) {
++        this.advance();
++        cols.push({ star: true });
++      } else if (this.peek().k === 'id' && this.isOp('.', 1) && this.isOp('*', 2)) {
++        const table = this.advance().v;
++        this.advance();
++        this.advance();
++        cols.push({ tstar: table });
++      } else {
++        const e = this.parseExpr();
++        cols.push({ e, alias: this.alias(true) });
++      }
++    } while (this.acceptOp(','));
++    let from = null;
++    if (this.acceptKw('FROM')) from = this.parseFrom();
++    const where = this.acceptKw('WHERE') ? this.parseExpr() : null;
++    let groupBy = null;
++    if (this.acceptKw('GROUP')) {
++      this.expectKw('BY');
++      groupBy = this.parseExprList();
++    }
++    const having = this.acceptKw('HAVING') ? this.parseExpr() : null;
++    let windows = null;
++    if (this.acceptKw('WINDOW')) {
++      windows = new Map();
++      do {
++        const name = this.ident();
++        this.expectKw('AS');
++        this.expectOp('(');
++        windows.set(name.toLowerCase(), this.parseWindowSpec());
++      } while (this.acceptOp(','));
++    }
++    return { t: 'core', distinct, cols, from, where, groupBy, having, windows };
++  }
++
++  parseFrom() {
++    const first = this.parseSourceItem();
++    const joins = [];
++    for (;;) {
++      if (this.acceptOp(',')) {
++        joins.push({ type: 'cross', src: this.parseSourceItem(), on: null, using: null, natural: false });
++        continue;
++      }
++      let natural = false;
++      let type = null;
++      if (this.kw('NATURAL')) {
++        this.advance();
++        natural = true;
++      }
++      if (this.acceptKw('LEFT')) {
++        this.acceptKw('OUTER');
++        type = 'left';
++      } else if (this.acceptKw('RIGHT')) {
++        this.acceptKw('OUTER');
++        type = 'right';
++      } else if (this.acceptKw('FULL')) {
++        this.acceptKw('OUTER');
++        type = 'full';
++      } else if (this.acceptKw('INNER')) {
++        type = 'inner';
++      } else if (this.acceptKw('CROSS')) {
++        type = 'cross';
++      }
++      if (!this.kw('JOIN')) {
++        if (natural || type) this.syntax();
++        break;
++      }
++      this.advance();
++      const src = this.parseSourceItem();
++      let on = null;
++      let using = null;
++      if (this.acceptKw('ON')) on = this.parseExpr();
++      else if (this.acceptKw('USING')) using = this.identList();
++      joins.push({ type: type || 'inner', src, on, using, natural });
++    }
++    return { first, joins };
++  }
++
++  parseSourceItem() {
++    if (this.isOp('(')) {
++      this.advance();
++      const sel = this.parseSelect();
++      this.expectOp(')');
++      return { t: 'subsrc', sel, alias: this.alias(false) };
++    }
++    let name = this.ident();
++    if (this.acceptOp('.')) name = this.ident();
++    return { t: 'tbl', name, alias: this.alias(false) };
++  }
++
++  parseOrderList() {
++    const items = [];
++    do {
++      const e = this.parseExpr();
++      let desc = false;
++      if (this.acceptKw('DESC')) desc = true;
++      else this.acceptKw('ASC');
++      let nulls = null;
++      if (this.acceptKw('NULLS')) {
++        if (this.acceptKw('FIRST')) nulls = true;
++        else {
++          this.expectKw('LAST');
++          nulls = false;
++        }
++      }
++      items.push({ e, desc, nulls });
++    } while (this.acceptOp(','));
++    return items;
++  }
++
++  parseWindowSpec() {
++    let base = null;
++    if (this.peek().k === 'id' && !['PARTITION', 'ORDER', 'ROWS', 'RANGE', 'GROUPS'].includes(this.peek().up)) {
++      base = this.ident();
++    }
++    let partition = null;
++    if (this.acceptKw('PARTITION')) {
++      this.expectKw('BY');
++      partition = this.parseExprList();
++    }
++    let order = null;
++    if (this.acceptKw('ORDER')) {
++      this.expectKw('BY');
++      order = this.parseOrderList();
++    }
++    let frame = null;
++    if (this.kw('ROWS') || this.kw('RANGE') || this.kw('GROUPS')) {
++      const units = this.advance().up;
++      if (units === 'GROUPS') fail('GROUPS frames are not supported');
++      let start;
++      let end = { t: 'CR' };
++      if (this.acceptKw('BETWEEN')) {
++        start = this.parseBound();
++        this.expectKw('AND');
++        end = this.parseBound();
++      } else {
++        start = this.parseBound();
++      }
++      if (this.acceptKw('EXCLUDE')) fail('EXCLUDE is not supported');
++      frame = { units, start, end };
++    }
++    this.expectOp(')');
++    return { base, partition, order, frame };
++  }
++
++  parseBound() {
++    if (this.acceptKw('UNBOUNDED')) {
++      if (this.acceptKw('PRECEDING')) return { t: 'UP' };
++      this.expectKw('FOLLOWING');
++      return { t: 'UF' };
++    }
++    if (this.acceptKw('CURRENT')) {
++      this.expectKw('ROW');
++      return { t: 'CR' };
++    }
++    const e = this.parseExpr();
++    if (this.acceptKw('PRECEDING')) return { t: 'NP', e };
++    this.expectKw('FOLLOWING');
++    return { t: 'NF', e };
++  }
++
++  parseInsert() {
++    let conflict = null;
++    if (this.acceptKw('REPLACE')) {
++      conflict = 'REPLACE';
++      this.expectKw('INTO');
++    } else {
++      this.expectKw('INSERT');
++      if (this.acceptKw('OR')) {
++        const w = this.advance().up;
++        if (!['REPLACE', 'IGNORE', 'ABORT', 'FAIL', 'ROLLBACK'].includes(w)) this.syntax();
++        conflict = w;
++      }
++      this.expectKw('INTO');
++    }
++    const table = this.ident();
++    let cols = null;
++    if (this.isOp('(')) cols = this.identList();
++    if (this.acceptKw('DEFAULT')) {
++      this.expectKw('VALUES');
++      return { t: 'insert', table, cols, conflict, sel: null };
++    }
++    const sel = this.parseSelect();
++    return { t: 'insert', table, cols, conflict, sel };
++  }
++
++  parseUpdate() {
++    this.expectKw('UPDATE');
++    let conflict = null;
++    if (this.acceptKw('OR')) {
++      const w = this.advance().up;
++      if (!['REPLACE', 'IGNORE', 'ABORT', 'FAIL', 'ROLLBACK'].includes(w)) this.syntax();
++      conflict = w;
++    }
++    const table = this.ident();
++    this.expectKw('SET');
++    const sets = [];
++    do {
++      const col = this.ident();
++      this.expectOp('=');
++      sets.push({ col, e: this.parseExpr() });
++    } while (this.acceptOp(','));
++    const where = this.acceptKw('WHERE') ? this.parseExpr() : null;
++    return { t: 'update', table, conflict, sets, where };
++  }
++
++  parseDelete() {
++    this.expectKw('DELETE');
++    this.expectKw('FROM');
++    const table = this.ident();
++    const where = this.acceptKw('WHERE') ? this.parseExpr() : null;
++    return { t: 'delete', table, where };
++  }
++
++  parseCreate() {
++    this.expectKw('CREATE');
++    if (this.acceptKw('TABLE')) {
++      let ifNotExists = false;
++      if (this.acceptKw('IF')) {
++        this.expectKw('NOT');
++        this.expectKw('EXISTS');
++        ifNotExists = true;
++      }
++      const name = this.ident();
++      this.expectOp('(');
++      const cols = [];
++      const tcons = [];
++      do {
++        if (this.kw('PRIMARY') || this.kw('UNIQUE') || this.kw('CHECK') || this.kw('CONSTRAINT')) {
++          tcons.push(this.parseTableConstraint());
++        } else {
++          cols.push(this.parseColumnDef());
++        }
++      } while (this.acceptOp(','));
++      this.expectOp(')');
++      return { t: 'createTable', name, ifNotExists, cols, tcons };
++    }
++    let unique = false;
++    if (this.acceptKw('UNIQUE')) unique = true;
++    this.expectKw('INDEX');
++    let ifNotExists = false;
++    if (this.acceptKw('IF')) {
++      this.expectKw('NOT');
++      this.expectKw('EXISTS');
++      ifNotExists = true;
++    }
++    const name = this.ident();
++    this.expectKw('ON');
++    const table = this.ident();
++    this.expectOp('(');
++    const cols = [];
++    do {
++      cols.push(this.ident());
++      if (this.acceptKw('COLLATE')) this.ident();
++      if (!this.acceptKw('ASC')) this.acceptKw('DESC');
++    } while (this.acceptOp(','));
++    this.expectOp(')');
++    return { t: 'createIndex', name, table, cols, unique, ifNotExists };
++  }
++
++  parseTableConstraint() {
++    let name = null;
++    if (this.acceptKw('CONSTRAINT')) name = this.ident();
++    if (this.acceptKw('PRIMARY')) {
++      this.expectKw('KEY');
++      const cols = this.identList();
++      this.skipConflictClause();
++      return { t: 'pk', cols, name };
++    }
++    if (this.acceptKw('UNIQUE')) {
++      const cols = this.identList();
++      this.skipConflictClause();
++      return { t: 'unique', cols, name };
++    }
++    if (this.acceptKw('CHECK')) {
++      this.expectOp('(');
++      const e = this.parseExpr();
++      this.expectOp(')');
++      return { t: 'check', e, name };
++    }
++    return this.syntax();
++  }
++
++  skipConflictClause() {
++    if (this.acceptKw('ON')) {
++      this.expectKw('CONFLICT');
++      this.advance();
++    }
++  }
++
++  parseColumnDef() {
++    const name = this.ident();
++    let type = '';
++    while (this.peek().k === 'id' && !COL_CONSTRAINT_WORDS.has(this.peek().up)) {
++      type += (type ? ' ' : '') + this.advance().v;
++    }
++    if (this.isOp('(')) {
++      this.advance();
++      while (!this.isOp(')')) {
++        if (this.peek().k === 'eof') this.syntax();
++        this.advance();
++      }
++      this.advance();
++    }
++    const col = { name, type: type || null, notnull: false, pk: false, unique: false, coll: null, def: undefined, check: [] , pkDesc: false};
++    for (;;) {
++      if (this.acceptKw('CONSTRAINT')) this.ident();
++      if (this.acceptKw('PRIMARY')) {
++        this.expectKw('KEY');
++        col.pk = true;
++        if (this.acceptKw('DESC')) col.pkDesc = true;
++        else this.acceptKw('ASC');
++        this.skipConflictClause();
++        this.acceptKw('AUTOINCREMENT');
++      } else if (this.acceptKw('NOT')) {
++        this.expectKw('NULL');
++        col.notnull = true;
++        this.skipConflictClause();
++      } else if (this.acceptKw('NULL')) {
++        this.skipConflictClause();
++      } else if (this.acceptKw('UNIQUE')) {
++        col.unique = true;
++        this.skipConflictClause();
++      } else if (this.acceptKw('CHECK')) {
++        this.expectOp('(');
++        col.check.push(this.parseExpr());
++        this.expectOp(')');
++      } else if (this.acceptKw('DEFAULT')) {
++        if (this.acceptOp('(')) {
++          col.def = { expr: this.parseExpr() };
++          this.expectOp(')');
++        } else {
++          col.def = { expr: this.parseSignedLiteral() };
++        }
++      } else if (this.acceptKw('COLLATE')) {
++        col.coll = this.ident().toUpperCase();
++      } else if (this.acceptKw('REFERENCES')) {
++        this.ident();
++        if (this.isOp('(')) this.identList();
++      } else {
++        break;
++      }
++    }
++    return col;
++  }
++
++  parseSignedLiteral() {
++    let neg = false;
++    if (this.isOp('-') || this.isOp('+')) neg = this.advance().v === '-';
++    const t = this.peek();
++    if (t.k === 'num') {
++      this.advance();
++      return { t: 'lit', v: neg ? negateLit(t.v) : t.v };
++    }
++    if (neg) this.syntax();
++    if (t.k === 'str') {
++      this.advance();
++      return { t: 'lit', v: t.v };
++    }
++    if (this.acceptKw('NULL')) return { t: 'lit', v: null };
++    if (this.acceptKw('TRUE')) return { t: 'lit', v: 1n };
++    if (this.acceptKw('FALSE')) return { t: 'lit', v: 0n };
++    return this.syntax();
++  }
++
++  parseDrop() {
++    this.expectKw('DROP');
++    let kind;
++    if (this.acceptKw('TABLE')) kind = 'table';
++    else if (this.acceptKw('INDEX')) kind = 'index';
++    else this.syntax();
++    let ifExists = false;
++    if (this.acceptKw('IF')) {
++      this.expectKw('EXISTS');
++      ifExists = true;
++    }
++    const name = this.ident();
++    return { t: kind === 'table' ? 'dropTable' : 'dropIndex', name, ifExists };
++  }
++
++  // ---- expressions ----
++
++  parseExprList() {
++    const out = [this.parseExpr()];
++    while (this.acceptOp(',')) out.push(this.parseExpr());
++    return out;
++  }
++
++  parseExpr() {
++    return this.parseOr();
++  }
++
++  parseOr() {
++    let l = this.parseAnd();
++    while (this.acceptKw('OR')) l = { t: 'bin', op: 'OR', l, r: this.parseAnd() };
++    return l;
++  }
++
++  parseAnd() {
++    let l = this.parseNot();
++    while (this.acceptKw('AND')) l = { t: 'bin', op: 'AND', l, r: this.parseNot() };
++    return l;
++  }
++
++  parseNot() {
++    if (this.acceptKw('NOT')) return { t: 'un', op: 'NOT', e: this.parseNot() };
++    return this.parseEquality();
++  }
++
++  parseEquality() {
++    let l = this.parseCmp();
++    for (;;) {
++      const t = this.peek();
++      if (t.k === 'op' && (t.v === '=' || t.v === '<>')) {
++        this.advance();
++        l = { t: 'bin', op: t.v, l, r: this.parseCmp() };
++      } else if (this.kw('IS')) {
++        this.advance();
++        const not = this.acceptKw('NOT');
++        if (this.acceptKw('DISTINCT')) {
++          this.expectKw('FROM');
++          // IS DISTINCT FROM is the null-safe inequality; IS NOT DISTINCT FROM is equality.
++          l = { t: 'nullsafe', op: not ? '=' : '<>', l, r: this.parseCmp() };
++        } else {
++          l = { t: 'nullsafe', op: not ? '<>' : '=', l, r: this.parseCmp() };
++        }
++      } else if (this.kw('ISNULL')) {
++        this.advance();
++        l = { t: 'isnull', e: l, neg: false };
++      } else if (this.kw('NOTNULL')) {
++        this.advance();
++        l = { t: 'isnull', e: l, neg: true };
++      } else if (this.kw('NOT') && (this.kw('NULL', 1))) {
++        this.advance();
++        this.advance();
++        l = { t: 'isnull', e: l, neg: true };
++      } else if (this.kw('NOT') && (this.kw('IN', 1) || this.kw('LIKE', 1) || this.kw('GLOB', 1) || this.kw('BETWEEN', 1))) {
++        this.advance();
++        l = this.parsePredicate(l, true);
++      } else if (this.kw('IN') || this.kw('LIKE') || this.kw('GLOB') || this.kw('BETWEEN')) {
++        l = this.parsePredicate(l, false);
++      } else {
++        break;
++      }
++    }
++    return l;
++  }
++
++  parsePredicate(l, neg) {
++    const w = this.advance().up;
++    if (w === 'IN') {
++      this.expectOp('(');
++      if (this.kw('SELECT') || this.kw('VALUES') || this.kw('WITH')) {
++        const sel = this.parseSelect();
++        this.expectOp(')');
++        return { t: 'in', e: l, sel, list: null, neg };
++      }
++      if (this.acceptOp(')')) return { t: 'in', e: l, sel: null, list: [], neg };
++      const list = this.parseExprList();
++      this.expectOp(')');
++      return { t: 'in', e: l, sel: null, list, neg };
++    }
++    if (w === 'BETWEEN') {
++      const lo = this.parseCmp();
++      this.expectKw('AND');
++      const hi = this.parseCmp();
++      return { t: 'between', e: l, lo, hi, neg };
++    }
++    // LIKE / GLOB
++    const r = this.parseCmp();
++    let esc = null;
++    if (this.acceptKw('ESCAPE')) esc = this.parseCmp();
++    return { t: 'like', op: w, e: l, pat: r, esc, neg };
++  }
++
++  parseCmp() {
++    let l = this.parseBit();
++    for (;;) {
++      const t = this.peek();
++      if (t.k === 'op' && CMP_OPS.has(t.v)) {
++        this.advance();
++        l = { t: 'bin', op: t.v, l, r: this.parseBit() };
++      } else break;
++    }
++    return l;
++  }
++
++  parseBit() {
++    let l = this.parseAdd();
++    for (;;) {
++      const t = this.peek();
++      if (t.k === 'op' && BIT_OPS.has(t.v)) {
++        this.advance();
++        l = { t: 'bin', op: t.v, l, r: this.parseAdd() };
++      } else break;
++    }
++    return l;
++  }
++
++  parseAdd() {
++    let l = this.parseMul();
++    for (;;) {
++      const t = this.peek();
++      if (t.k === 'op' && (t.v === '+' || t.v === '-')) {
++        this.advance();
++        l = { t: 'bin', op: t.v, l, r: this.parseMul() };
++      } else break;
++    }
++    return l;
++  }
++
++  parseMul() {
++    let l = this.parseConcat();
++    for (;;) {
++      const t = this.peek();
++      if (t.k === 'op' && (t.v === '*' || t.v === '/' || t.v === '%')) {
++        this.advance();
++        l = { t: 'bin', op: t.v, l, r: this.parseConcat() };
++      } else break;
++    }
++    return l;
++  }
++
++  parseConcat() {
++    let l = this.parseUnary();
++    while (this.isOp('||')) {
++      this.advance();
++      l = { t: 'bin', op: '||', l, r: this.parseUnary() };
++    }
++    return l;
++  }
++
++  parseUnary() {
++    const t = this.peek();
++    if (t.k === 'op' && (t.v === '-' || t.v === '+' || t.v === '~')) {
++      this.advance();
++      return { t: 'un', op: t.v, e: this.parseUnary() };
++    }
++    return this.parsePostfix();
++  }
++
++  parsePostfix() {
++    let e = this.parsePrimary();
++    while (this.acceptKw('COLLATE')) e = { t: 'coll', e, name: this.ident().toUpperCase() };
++    return e;
++  }
++
++  parsePrimary() {
++    const t = this.peek();
++    if (t.k === 'num') {
++      this.advance();
++      return { t: 'lit', v: t.v };
++    }
++    if (t.k === 'str') {
++      this.advance();
++      return { t: 'lit', v: t.v };
++    }
++    if (t.k === 'op' && t.v === '(') {
++      this.advance();
++      if (this.kw('SELECT') || this.kw('VALUES') || this.kw('WITH')) {
++        const sel = this.parseSelect();
++        this.expectOp(')');
++        return { t: 'sub', sel };
++      }
++      const e = this.parseExpr();
++      this.expectOp(')');
++      return e;
++    }
++    if (t.k !== 'id') this.syntax();
++    if (!t.q) {
++      if (t.up === 'NULL') {
++        this.advance();
++        return { t: 'lit', v: null };
++      }
++      if (t.up === 'TRUE' || t.up === 'FALSE') {
++        this.advance();
++        return { t: 'lit', v: t.up === 'TRUE' ? 1n : 0n };
++      }
++      if (t.up === 'EXISTS') {
++        this.advance();
++        this.expectOp('(');
++        const sel = this.parseSelect();
++        this.expectOp(')');
++        return { t: 'exists', sel, neg: false };
++      }
++      if (t.up === 'CASE') return this.parseCase();
++      if (t.up === 'CAST') {
++        this.advance();
++        this.expectOp('(');
++        const e = this.parseExpr();
++        this.expectKw('AS');
++        let type = '';
++        while (this.peek().k === 'id') type += (type ? ' ' : '') + this.advance().v;
++        if (!type) this.syntax();
++        if (this.acceptOp('(')) {
++          while (!this.isOp(')')) {
++            if (this.peek().k === 'eof') this.syntax();
++            this.advance();
++          }
++          this.advance();
++        }
++        this.expectOp(')');
++        return { t: 'cast', e, type };
++      }
++    }
++    this.advance();
++    if (this.isOp('(')) return this.parseCall(t);
++    if (this.isOp('.')) {
++      this.advance();
++      const name = this.ident();
++      return { t: 'col', table: t.v, name, dq: false };
++    }
++    return { t: 'col', table: null, name: t.v, dq: t.q && t.k === 'id' };
++  }
++
++  parseCall(nameTok) {
++    this.expectOp('(');
++    const name = nameTok.v.toLowerCase();
++    let star = false;
++    let distinct = false;
++    let args = [];
++    let orderBy = null;
++    if (this.acceptOp('*')) {
++      star = true;
++    } else if (!this.isOp(')')) {
++      if (this.acceptKw('DISTINCT')) distinct = true;
++      else this.acceptKw('ALL');
++      args = this.parseExprList();
++      if (this.acceptKw('ORDER')) {
++        this.expectKw('BY');
++        orderBy = this.parseOrderList();
++      }
++    }
++    this.expectOp(')');
++    let filter = null;
++    if (this.acceptKw('FILTER')) {
++      this.expectOp('(');
++      this.expectKw('WHERE');
++      filter = this.parseExpr();
++      this.expectOp(')');
++    }
++    let over = null;
++    if (this.acceptKw('OVER')) {
++      if (this.acceptOp('(')) over = this.parseWindowSpec();
++      else over = { name: this.ident() };
++    }
++    return { t: 'call', name, args, star, distinct, orderBy, filter, over };
++  }
++
++  parseCase() {
++    this.expectKw('CASE');
++    let base = null;
++    if (!this.kw('WHEN')) base = this.parseExpr();
++    const whens = [];
++    while (this.acceptKw('WHEN')) {
++      const w = this.parseExpr();
++      this.expectKw('THEN');
++      whens.push({ w, th: this.parseExpr() });
++    }
++    if (!whens.length) this.syntax();
++    const els = this.acceptKw('ELSE') ? this.parseExpr() : null;
++    this.expectKw('END');
++    return { t: 'case', base, whens, els };
++  }
++}
++
++function negateLit(v) {
++  if (typeof v === 'bigint') return -v;
++  return -v;
++}
++
++function parseStatement(sql) {
++  return new Parser(sql).parseStatement();
++}
++
++module.exports = { parseStatement };
+diff --git a/src/values.js b/src/values.js
+new file mode 100644
+index 0000000..fd1a034
+--- /dev/null
++++ b/src/values.js
+@@ -0,0 +1,202 @@
++'use strict';
++// Value model: NULL is null, INTEGER is a BigInt (64-bit), REAL is a JS number, TEXT is a string.
++
++const MIN64 = -(2n ** 63n);
++const MAX64 = 2n ** 63n - 1n;
++const I64_LO = -9223372036854775808;
++const I64_HI = 9223372036854775808; // exclusive
++
++const NONE = 'NONE';
++const TEXT = 'TEXT';
++const INTEGER = 'INTEGER';
++const REAL = 'REAL';
++const NUMERIC = 'NUMERIC';
++
++class SqlError extends Error {}
++
++function fail(msg) {
++  throw new SqlError(msg);
++}
++
++// Column affinity from a declared type, by SQLite's rules.
++function affinityOf(decl) {
++  if (decl === null || decl === undefined) return NONE;
++  const t = decl.toUpperCase();
++  if (t.includes('INT')) return INTEGER;
++  if (t.includes('CHAR') || t.includes('CLOB') || t.includes('TEXT')) return TEXT;
++  if (t.includes('BLOB') || t === '') return NONE;
++  if (t.includes('REAL') || t.includes('FLOA') || t.includes('DOUB')) return REAL;
++  return NUMERIC;
++}
++
++function foldAscii(s) {
++  return /[A-Z]/.test(s) ? s.replace(/[A-Z]+/g, (m) => m.toLowerCase()) : s;
++}
++
++const NUM_FULL = /^[ \t\n\r\f\v]*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)[ \t\n\r\f\v]*$/;
++const NUM_PREFIX = /^[ \t\n\r\f\v]*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/;
++
++function numFromText(m) {
++  if (/[.eE]/.test(m)) return Number(m);
++  const b = BigInt(m);
++  if (b < MIN64 || b > MAX64) return Number(m);
++  return b;
++}
++
++// Well-formed number text -> bigint|number, or null.
++function parseNumericFull(s) {
++  const m = NUM_FULL.exec(s);
++  return m ? numFromText(m[1]) : null;
++}
++
++// Leading number of a text (0 when there is none), as bigint|number.
++function parseNumericPrefix(s) {
++  const m = NUM_PREFIX.exec(s);
++  return m ? numFromText(m[1]) : 0n;
++}
++
++// Turn an integral real within int64 range into a bigint.
++function intify(n) {
++  if (typeof n === 'number' && Number.isInteger(n) && n >= I64_LO && n < I64_HI) return BigInt(n);
++  return n;
++}
++
++// Value used in arithmetic: bigint or number (NULL stays null).
++function toNumArith(v) {
++  if (v === null) return null;
++  if (typeof v === 'string') return parseNumericPrefix(v);
++  return v;
++}
++
++function realToText(x) {
++  if (x === Infinity) return 'Inf';
++  if (x === -Infinity) return '-Inf';
++  if (x === 0) return '0.0';
++  const neg = x < 0;
++  const ax = Math.abs(x);
++  let s = '';
++  for (let p = 1; p <= 17; p++) {
++    s = ax.toExponential(p - 1);
++    if (Number(s) === ax) break;
++  }
++  const ei = s.indexOf('e');
++  const E = parseInt(s.slice(ei + 1), 10);
++  let digits = s.slice(0, ei).replace('.', '').replace(/0+$/, '');
++  if (digits === '') digits = '0';
++  let out;
++  if (E >= -4 && E <= 16) {
++    if (E >= 0) {
++      let ip = digits.slice(0, E + 1);
++      if (ip.length < E + 1) ip = ip.padEnd(E + 1, '0');
++      const fp = digits.slice(E + 1);
++      out = ip + '.' + (fp || '0');
++    } else {
++      out = '0.' + '0'.repeat(-E - 1) + digits;
++    }
++  } else {
++    const fp = digits.slice(1);
++    out = digits[0] + '.' + (fp || '0') + 'e' + (E < 0 ? '-' : '+') + String(Math.abs(E)).padStart(2, '0');
++  }
++  return neg ? '-' + out : out;
++}
++
++// Affinity conversions.
++function toNumericAff(v) {
++  if (typeof v === 'string') {
++    const n = parseNumericFull(v);
++    return n === null ? v : intify(n);
++  }
++  if (typeof v === 'number') return intify(v);
++  return v;
++}
++
++function toRealAff(v) {
++  if (typeof v === 'string') {
++    const n = parseNumericFull(v);
++    return n === null ? v : Number(n);
++  }
++  if (typeof v === 'bigint') return Number(v);
++  return v;
++}
++
++function toTextAff(v) {
++  if (typeof v === 'bigint') return v.toString();
++  if (typeof v === 'number') return realToText(v);
++  return v;
++}
++
++function applyAff(v, aff) {
++  if (v === null) return null;
++  switch (aff) {
++    case INTEGER:
++    case NUMERIC:
++      return toNumericAff(v);
++    case REAL:
++      return toRealAff(v);
++    case TEXT:
++      return toTextAff(v);
++    default:
++      return v;
++  }
++}
++
++function textOf(v) {
++  if (typeof v === 'string') return v;
++  if (typeof v === 'bigint') return v.toString();
++  return realToText(v);
++}
++
++// Truth value: true, false or null (unknown).
++function truth(v) {
++  if (v === null) return null;
++  if (typeof v === 'bigint') return v !== 0n;
++  if (typeof v === 'number') return v !== 0;
++  const n = parseNumericPrefix(v);
++  return typeof n === 'bigint' ? n !== 0n : n !== 0;
++}
++
++// Compare two non-NULL values. Numbers sort before text.
++function cmpVals(a, b, nocase) {
++  const ta = typeof a === 'string';
++  const tb = typeof b === 'string';
++  if (ta !== tb) return ta ? 1 : -1;
++  if (!ta) return a < b ? -1 : a > b ? 1 : 0;
++  if (nocase) {
++    a = foldAscii(a);
++    b = foldAscii(b);
++  }
++  return a < b ? -1 : a > b ? 1 : 0;
++}
++
++// Key that is equal for two values exactly when they compare equal (NULLs equal each other).
++function keyOf(v, nocase) {
++  if (v === null) return 'N';
++  if (typeof v === 'bigint') return 'n' + v.toString();
++  if (typeof v === 'number') {
++    if (Number.isInteger(v) && v >= I64_LO && v < I64_HI) return 'n' + BigInt(v).toString();
++    return 'r' + String(v);
++  }
++  return 's' + (nocase ? foldAscii(v) : v);
++}
++
++function cpLength(s) {
++  return /[\uD800-\uDFFF]/.test(s) ? Array.from(s).length : s.length;
++}
++
++function jsonValue(v) {
++  if (v === null) return 'null';
++  if (typeof v === 'bigint') return v.toString();
++  if (typeof v === 'number') {
++    if (v === Infinity) return '1e999';
++    if (v === -Infinity) return '-1e999';
++    return realToText(v);
++  }
++  return JSON.stringify(v);
++}
++
++module.exports = {
++  NONE, TEXT, INTEGER, REAL, NUMERIC, MIN64, MAX64, I64_LO, I64_HI,
++  SqlError, fail, affinityOf, foldAscii, parseNumericFull, parseNumericPrefix,
++  intify, toNumArith, realToText, toNumericAff, toRealAff, toTextAff, applyAff,
++  textOf, truth, cmpVals, keyOf, cpLength, jsonValue,
++};
+diff --git a/tests/cases/basic.sql b/tests/cases/basic.sql
+new file mode 100644
+index 0000000..5840dee
+--- /dev/null
++++ b/tests/cases/basic.sql
+@@ -0,0 +1,33 @@
++CREATE TABLE t(a INTEGER, b TEXT, c REAL);
++INSERT INTO t VALUES (1,'x',1.5),(2,'y',NULL),(3,NULL,3.0),(4,'x',4);
++SELECT * FROM t;
++SELECT a, b FROM t WHERE a > 1 ORDER BY a DESC;
++SELECT count(*), count(b), sum(a), total(c), avg(a), min(b), max(b) FROM t;
++SELECT b, count(*) FROM t GROUP BY b ORDER BY b;
++SELECT b, sum(a) FROM t GROUP BY b HAVING sum(a) > 2 ORDER BY 2;
++SELECT a*2+1, a/3, a%3, -a, a/2.0 FROM t ORDER BY a;
++SELECT 1 + '3abc', '2' * 3, 'abc' + 1, 7 / 0, 7.5 % 2;
++SELECT typeof(1), typeof(1.0), typeof('1'), typeof(NULL), typeof(a) FROM t;
++SELECT coalesce(b, 'none'), ifnull(c, -1), nullif(a, 2) FROM t ORDER BY a;
++SELECT DISTINCT b FROM t ORDER BY b;
++SELECT a FROM t ORDER BY b NULLS FIRST, a LIMIT 2 OFFSET 1;
++SELECT a FROM t WHERE b IS NULL OR c IS NOT NULL ORDER BY a;
++SELECT a FROM t WHERE a IN (1, 3, NULL) ORDER BY a;
++SELECT a FROM t WHERE a NOT IN (1, 3) ORDER BY a;
++SELECT a FROM t WHERE b LIKE 'X' ORDER BY a;
++SELECT a FROM t WHERE b GLOB 'x' ORDER BY a;
++SELECT a FROM t WHERE a BETWEEN 2 AND 3 ORDER BY a;
++SELECT CASE a WHEN 1 THEN 'one' WHEN 2 THEN 'two' ELSE 'many' END FROM t ORDER BY a;
++SELECT CASE WHEN a > 2 THEN 'big' END FROM t ORDER BY a;
++SELECT cast('12abc' AS INTEGER), cast(3.9 AS INTEGER), cast('1e3' AS NUMERIC), cast(5 AS TEXT) || '!';
++SELECT upper('abc'), lower('ABC'), length('héllo'), substr('abcdef', 2, 3), substr('abcdef', -2);
++SELECT replace('a-b-c', '-', '+'), trim('  x  '), ltrim('xxy', 'x'), rtrim('yxx', 'x');
++SELECT instr('hello', 'll'), round(2.567, 2), abs(-7), sign(-3), max(1, 5, 3), min(1, NULL, 3);
++SELECT 0.1 + 0.2, 1e20, 1.0e-5, 100000000000000000000.0, 2.5e3;
++SELECT 9223372036854775807 + 1, -9223372036854775807 - 1;
++SELECT NULL = NULL, NULL IS NULL, 1 IS 1, 1 IS NOT 2, NULL <> 1;
++SELECT 1 AND NULL, 0 AND NULL, 1 OR NULL, NOT NULL, NOT 0;
++SELECT 'a' < 'b', 'B' < 'a', 'a' = 'A' COLLATE NOCASE, 10 < '9', '10' < 9;
++SELECT group_concat(b, '|') FROM t;
++SELECT max(a), min(a) FROM t WHERE a > 100;
++SELECT count(*), sum(a), total(a), avg(a) FROM t WHERE a > 100;
+diff --git a/tests/cases/collate.sql b/tests/cases/collate.sql
+new file mode 100644
+index 0000000..9de8f78
+--- /dev/null
++++ b/tests/cases/collate.sql
+@@ -0,0 +1,28 @@
++CREATE TABLE c(k TEXT COLLATE NOCASE, v INT);
++INSERT INTO c VALUES ('Abc', 1), ('abc', 2), ('ABC', 3), ('x', 4), (NULL, 5), (NULL, 6);
++SELECT DISTINCT k FROM c ORDER BY k;
++SELECT k, count(*) FROM c GROUP BY k ORDER BY v;
++SELECT count(DISTINCT k), count(DISTINCT v) FROM c;
++SELECT k FROM c ORDER BY k COLLATE BINARY, v;
++SELECT k FROM c WHERE k = 'ABC' ORDER BY v;
++SELECT k FROM c WHERE k COLLATE BINARY = 'ABC' ORDER BY v;
++SELECT max(k), min(k) FROM c;
++SELECT k FROM c WHERE k IN ('abc') ORDER BY v;
++SELECT k FROM c WHERE 'ABC' = k ORDER BY v;
++SELECT v FROM c WHERE k > 'ABD' ORDER BY v;
++SELECT c1.v, c2.v FROM c c1 JOIN c c2 ON c1.k = c2.k AND c1.v < c2.v ORDER BY c1.v, c2.v;
++SELECT CASE k WHEN 'ABC' THEN 'hit' ELSE 'miss' END FROM c ORDER BY v;
++SELECT nullif(k, 'ABC') FROM c WHERE v < 4 ORDER BY v;
++SELECT v FROM c ORDER BY k DESC, v;
++SELECT k, v FROM c WHERE v IN (SELECT v FROM c WHERE k = 'abc') ORDER BY v;
++CREATE TABLE t2(a TEXT, b INTEGER);
++INSERT INTO t2 VALUES ('10', '10'), ('9', 9), (' 9', 9.0), ('1e1', 10), ('x', 'y');
++SELECT a, b FROM t2 WHERE a = b ORDER BY rowid_missing;
++SELECT a = b, typeof(a), typeof(b) FROM t2;
++SELECT a FROM t2 WHERE a > 9 ORDER BY a;
++SELECT b FROM t2 WHERE b > '9' ORDER BY b;
++SELECT b FROM t2 WHERE b = '10' ORDER BY b;
++SELECT a FROM t2 WHERE a = 10;
++SELECT b FROM t2 WHERE b = '9.0';
++SELECT count(*) FROM t2 WHERE a IN (9, 10) ;
++SELECT count(*) FROM t2 WHERE b BETWEEN '9' AND '11';
+diff --git a/tests/cases/compound.sql b/tests/cases/compound.sql
+new file mode 100644
+index 0000000..363a118
+--- /dev/null
++++ b/tests/cases/compound.sql
+@@ -0,0 +1,27 @@
++CREATE TABLE x(v INTEGER, w TEXT);
++CREATE TABLE y(v INTEGER, w TEXT);
++INSERT INTO x VALUES (1,'a'),(2,'b'),(2,'b'),(3,NULL);
++INSERT INTO y VALUES (2,'b'),(4,'d'),(NULL,NULL),(NULL,NULL);
++SELECT v FROM x UNION SELECT v FROM y ORDER BY v;
++SELECT v FROM x UNION ALL SELECT v FROM y ORDER BY 1;
++SELECT v, w FROM x INTERSECT SELECT v, w FROM y ORDER BY v;
++SELECT v FROM x EXCEPT SELECT v FROM y ORDER BY v DESC;
++SELECT v FROM y EXCEPT SELECT v FROM x ORDER BY v NULLS FIRST;
++SELECT v FROM x UNION SELECT v FROM y UNION SELECT 99 ORDER BY 1 LIMIT 3;
++SELECT v FROM x UNION SELECT 1, 2;
++SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 2;
++VALUES (1, 'a'), (2, 'b') UNION VALUES (1, 'a');
++WITH c AS (SELECT v FROM x WHERE v > 1) SELECT count(*) FROM c;
++WITH c(n) AS (SELECT v FROM x) SELECT n FROM c ORDER BY n LIMIT 2;
++WITH RECURSIVE cnt(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM cnt WHERE n < 10) SELECT sum(n), count(*) FROM cnt;
++WITH RECURSIVE cnt(n) AS (SELECT 1 UNION SELECT n % 3 + 1 FROM cnt) SELECT n FROM cnt ORDER BY n;
++WITH RECURSIVE fib(a, b) AS (SELECT 0, 1 UNION ALL SELECT b, a + b FROM fib WHERE b < 100) SELECT a FROM fib ORDER BY a;
++WITH RECURSIVE tree(id, parent, depth) AS (SELECT 1, NULL, 0 UNION ALL SELECT 2, 1, 1 UNION ALL SELECT 3, 2, 2) SELECT * FROM tree ORDER BY id;
++WITH a AS (SELECT 1 AS n), b AS (SELECT n + 1 AS n FROM a) SELECT n FROM b;
++WITH t AS (SELECT v FROM x) SELECT (SELECT max(v) FROM t), (SELECT count(*) FROM t);
++SELECT * FROM (SELECT 1 AS one UNION ALL SELECT 2) ORDER BY one DESC;
++SELECT v FROM x WHERE v IN (SELECT v FROM y UNION SELECT 1) ORDER BY v;
++SELECT w FROM x UNION SELECT w FROM y ORDER BY w;
++SELECT 'a' UNION SELECT 'A' ;
++SELECT v FROM x UNION SELECT v FROM y ORDER BY nosuch;
++SELECT 1, 2 UNION SELECT 1;
+diff --git a/tests/cases/dml.sql b/tests/cases/dml.sql
+new file mode 100644
+index 0000000..984a0a8
+--- /dev/null
++++ b/tests/cases/dml.sql
+@@ -0,0 +1,86 @@
++CREATE TABLE p(id INTEGER PRIMARY KEY, code TEXT UNIQUE, qty INT NOT NULL DEFAULT 1 CHECK (qty >= 0), note TEXT DEFAULT (upper('n')));
++INSERT INTO p(code) VALUES ('A'), ('B');
++INSERT INTO p(code, qty) VALUES ('C', 5), ('D', 0);
++INSERT INTO p VALUES (10, 'E', 2, 'x');
++INSERT INTO p(code) VALUES ('A');
++INSERT INTO p(code, qty) VALUES ('F', -1);
++INSERT INTO p(code, qty) VALUES ('G', NULL);
++INSERT OR IGNORE INTO p(code) VALUES ('A'), ('H');
++INSERT OR IGNORE INTO p(code, qty) VALUES ('I', -5), ('J', 3);
++INSERT OR REPLACE INTO p(code, qty) VALUES ('A', 7);
++REPLACE INTO p(id, code, qty) VALUES (1, 'Z', 8);
++SELECT * FROM p ORDER BY id;
++INSERT INTO p(code, qty) SELECT code || 'x', qty FROM p WHERE qty > 2;
++SELECT id, code FROM p ORDER BY id;
++UPDATE p SET qty = qty + 1 WHERE code LIKE '%x%';
++SELECT id, code, qty FROM p ORDER BY id;
++UPDATE p SET code = 'Q' WHERE id = 2;
++UPDATE p SET code = 'Q' WHERE id = 3;
++UPDATE OR IGNORE p SET code = 'Q' WHERE id IN (4, 5);
++UPDATE OR REPLACE p SET code = 'Q' WHERE id = 4;
++SELECT id, code FROM p ORDER BY id;
++UPDATE p SET qty = -1 WHERE id = 1;
++UPDATE OR IGNORE p SET qty = -1 WHERE id = 1;
++UPDATE p SET id = id + 100 WHERE id < 3;
++SELECT id, code FROM p ORDER BY id;
++UPDATE p SET id = NULL WHERE id = 101;
++UPDATE p SET qty = 9 WHERE qty = 1;
++SELECT count(*), sum(qty) FROM p;
++DELETE FROM p WHERE qty = 0;
++DELETE FROM p WHERE id NOT IN (SELECT min(id) FROM p GROUP BY code);
++SELECT id, code FROM p ORDER BY id;
++DELETE FROM p;
++SELECT count(*) FROM p;
++INSERT INTO p(code) VALUES ('after');
++SELECT id, code FROM p;
++CREATE TABLE q(k INTEGER PRIMARY KEY, v TEXT);
++INSERT INTO q VALUES (5, 'a'), (NULL, 'b');
++INSERT INTO q(v) VALUES ('c');
++SELECT * FROM q ORDER BY k;
++INSERT INTO q VALUES ('12', 'd');
++INSERT INTO q VALUES ('abc', 'e');
++INSERT INTO q VALUES (2.0, 'f');
++INSERT INTO q VALUES (2.5, 'g');
++SELECT k, typeof(k) FROM q ORDER BY k;
++CREATE TABLE r(a NUMERIC, b REAL, c TEXT, d INTEGER, e);
++INSERT INTO r VALUES ('1.0', '2', 3.5, '7', '8');
++INSERT INTO r VALUES (' 12 ', 'x', 1e3, 2.0, 2.5);
++SELECT a, typeof(a), b, typeof(b), c, typeof(c), d, typeof(d), e, typeof(e) FROM r;
++CREATE UNIQUE INDEX ix_r ON r(c);
++CREATE UNIQUE INDEX ix_r2 ON r(a);
++CREATE INDEX ix_r3 ON r(b, d);
++CREATE INDEX IF NOT EXISTS ix_r3 ON r(b);
++CREATE INDEX ix_r3 ON r(b);
++DROP INDEX ix_r3;
++DROP INDEX IF EXISTS nope;
++DROP INDEX nope;
++CREATE TABLE u(x TEXT COLLATE NOCASE UNIQUE, y INT);
++INSERT INTO u VALUES ('abc', 1);
++INSERT INTO u VALUES ('ABC', 2);
++SELECT x = 'ABC', x FROM u;
++SELECT count(*) FROM u WHERE x = 'AbC';
++CREATE TABLE dup(a, b);
++INSERT INTO dup VALUES (1, 2), (1, 2);
++CREATE UNIQUE INDEX dup_ix ON dup(a, b);
++INSERT INTO dup VALUES (1, 2);
++DROP TABLE dup;
++DROP TABLE dup;
++DROP TABLE IF EXISTS dup;
++CREATE TABLE p(z);
++CREATE TABLE IF NOT EXISTS p(z);
++INSERT INTO nosuch VALUES (1);
++INSERT INTO q(nope) VALUES (1);
++INSERT INTO q VALUES (1, 2, 3);
++INSERT INTO q(k, v) VALUES (1);
++UPDATE q SET nope = 1;
++DELETE FROM q WHERE nope = 1;
++INSERT INTO q DEFAULT VALUES;
++CREATE TABLE m(a, b, CHECK (a < b));
++INSERT INTO m VALUES (1, 2);
++INSERT INTO m VALUES (3, 2);
++INSERT OR IGNORE INTO m VALUES (5, 2), (1, 9);
++SELECT * FROM m;
++CREATE TABLE nn(a NOT NULL, b);
++INSERT OR IGNORE INTO nn VALUES (NULL, 1), (2, 3);
++INSERT OR REPLACE INTO nn VALUES (NULL, 1);
++SELECT * FROM nn;
+diff --git a/tests/cases/errors.sql b/tests/cases/errors.sql
+new file mode 100644
+index 0000000..18ca7df
+--- /dev/null
++++ b/tests/cases/errors.sql
+@@ -0,0 +1,60 @@
++CREATE TABLE e1(a, b);
++CREATE TABLE e2(a, c);
++INSERT INTO e1 VALUES (1, 2);
++INSERT INTO e2 VALUES (1, 3);
++SELECT a FROM e1 JOIN e2 ON e1.a = e2.a;
++SELECT e1.a, e2.a FROM e1 JOIN e2 ON e1.a = e2.a;
++SELECT nope FROM e1;
++SELECT e1.nope FROM e1;
++SELECT zz.a FROM e1;
++SELECT * FROM nosuch;
++SELECT abs(1, 2);
++SELECT nosuchfn(1);
++SELECT count(*, 1);
++SELECT sum(sum(a)) FROM e1;
++SELECT a FROM e1 WHERE count(*) > 0;
++SELECT max(a), a FROM e1;
++SELECT coalesce(1);
++SELECT substr('abc');
++SELECT round(1, 2, 3);
++SELECT 1 FROM e1 WHERE a = ;
++SELECT FROM e1;
++SELECT * FROM e1 WHERE;
++SELECT 'unterminated;
++SELECT 1 FROM e1 ORDER BY 5;
++SELECT a FROM e1 GROUP BY 9;
++SELECT 1 UNION SELECT 1, 2;
++SELECT 1 AS a, 2 AS b UNION ALL SELECT 1;
++VALUES (1, 2), (3);
++CREATE TABLE e1(x);
++CREATE TABLE IF NOT EXISTS e1(x);
++DROP TABLE nosuch;
++DROP TABLE IF EXISTS nosuch;
++CREATE INDEX ix_e1_a ON e1(zz);
++CREATE INDEX ix_e1_a ON e1(a);
++CREATE INDEX ix_e1_a ON e1(a);
++CREATE INDEX IF NOT EXISTS ix_e1_a ON e1(a);
++DROP INDEX ix_e1_a;
++CREATE UNIQUE INDEX ux ON e1(a);
++INSERT INTO e1 VALUES (1, 2);
++SELECT 1 + ;
++SELECT (1;
++SELECT 1 2;
++INSERT INTO e1 (a, zz) VALUES (1, 2);
++UPDATE e1 SET a = 1, zz = 2;
++SELECT x FROM e1 WHERE x IN (SELECT a, b FROM e2);
++SELECT (SELECT a, b FROM e2);
++SELECT * FROM (SELECT 1);
++SELECT typeof(1) FROM e1 WHERE nosuch.col = 1;
++SELECT CAST(1 AS INTEGER, 2);
++SELECT 1 / 0, 1 % 0, 0 / 0;
++SELECT sum(9223372036854775807) + 0 FROM (SELECT 1 UNION ALL SELECT 1);
++SELECT sum(x) FROM (SELECT 9223372036854775807 AS x UNION ALL SELECT 1);
++SELECT total(x) FROM (SELECT 9223372036854775807 AS x UNION ALL SELECT 1);
++SELECT 1 AS x FROM e1 GROUP BY x HAVING x > 0;
++SELECT count(DISTINCT a), count(*) FROM e1 GROUP BY b;
++SELECT a FROM e1 WINDOW w AS (ORDER BY a) ORDER BY a;
++SELECT row_number() OVER nowin FROM e1;
++SELECT lag(a) FROM e1;
++SELECT row_number() FROM e1;
++SELECT ntile(0) OVER () FROM e1;
+diff --git a/tests/cases/exprs.sql b/tests/cases/exprs.sql
+new file mode 100644
+index 0000000..8b11b93
+--- /dev/null
++++ b/tests/cases/exprs.sql
+@@ -0,0 +1,55 @@
++SELECT 7 / -2, -7 / 2, -7 % 3, 7 % -3, 5.5 % 2, -5.5 % 2, 7.0 / 2, 1 / 2.0;
++SELECT 2 * '3', '2.5' + 1, '  7 ' * 2, '1e2' * 1, 'x' * 2, '' + 0, NULL * 1;
++SELECT 1 + 1.5, typeof(1 + 1.0), typeof(2 * 3), 3 - 1.0, 9223372036854775807 * 2;
++SELECT -(-9223372036854775807 - 1), +'abc', -'3x', - NULL;
++SELECT 'abc' || 1 || 2.5 || NULL, 1 || 2, 0.5 || '';
++SELECT 5 & 3, 5 | 3, ~5, 1 << 4, -16 >> 2, 1 << 70, 5 & NULL;
++SELECT 'a' LIKE 'A', 'a' LIKE 'a', 'abc' LIKE 'a%', 'abc' LIKE '_b_', 'abc' NOT LIKE 'x%', '' LIKE '';
++SELECT 'a%b' LIKE 'a!%b' ESCAPE '!', 'a_b' LIKE 'a!_b' ESCAPE '!', 'axb' LIKE 'a!_b' ESCAPE '!', 'Ab' LIKE 'a_' ESCAPE '\';
++SELECT 'x' LIKE NULL, NULL LIKE 'x', 123 LIKE '1%', 'ABC' GLOB 'A*', 'abc' GLOB '?bc', 'ABC' GLOB 'a*';
++SELECT 'b' GLOB '[a-c]', 'd' GLOB '[a-c]', 'd' GLOB '[^a-c]', 'x]' GLOB 'x]', '*' GLOB '*', 'a*' GLOB 'a[*]';
++SELECT 'straße' LIKE 'STRAßE', upper('straße'), lower('ÀB'), length('日本語'), substr('日本語', 2, 1);
++SELECT instr('日本語', '語'), replace('aXbX', 'X', NULL), trim(NULL), trim('ab', NULL), length(NULL);
++SELECT substr('hello', 2), substr('hello', 0), substr('hello', -1), substr('hello', 2, 100), substr('hello', 10, 2);
++SELECT substr('hello', 1, -2), substr(12345, 2, 2), substr(NULL, 1), substr('abc', '2'), substr('abc', 1.9, 1.9);
++SELECT round(-1.5), round(0.5), round(1234.5678, -2), round(NULL), round('2.45', 1), round(10);
++SELECT abs(NULL), abs('-2.5x'), typeof(abs(-3)), sign(0), sign(NULL), sign('-7');
++SELECT coalesce(NULL, NULL), ifnull(NULL, NULL), nullif(NULL, 1), iif(NULL, 1, 2), iif(0, 'a', 'b');
++SELECT max('a', 'b', NULL), min(3, 1.5, '2'), max(1, 2.0), min('10', 9), max(NULL, NULL);
++SELECT typeof(max(1, 2.0));
++SELECT CAST(' 42 ' AS INTEGER), CAST('-0x1F' AS INTEGER), CAST(1e30 AS INTEGER), CAST(-1e30 AS INTEGER), CAST(NULL AS TEXT);
++SELECT CAST('3.7e2' AS REAL), CAST('abc' AS REAL), CAST(12 AS REAL), CAST(2.0 AS NUMERIC), CAST('2.5' AS NUMERIC), CAST('x' AS NUMERIC);
++SELECT CAST(1.0E+15 AS TEXT), CAST(123456789.5 AS TEXT), CAST(0.000012345 AS TEXT), CAST(-2.5e-7 AS TEXT), CAST(1e16 AS TEXT);
++SELECT CAST(100.0 AS TEXT), CAST(1e100 AS TEXT), 1.0e-4, 0.0001234, 12345678901234567890.0, 3.0 * 2;
++SELECT CAST(3 AS BLOB) IS NULL, CAST('5' AS VARCHAR(10)) = 5, CAST(5 AS CHAR) || '', typeof(CAST('7' AS DOUBLE PRECISION));
++SELECT 1 = 1.0, '1' = 1, 1 = '1.0', 'a' = 'a' COLLATE NOCASE, 'A' COLLATE NOCASE = 'a', 'A' = 'a' COLLATE BINARY;
++SELECT 10 = '10', '10' = 10.0, 10.0 = '1e1', '0x10' = 16, 1 < 'a', 'a' < 1, NULL < 1;
++SELECT 2 BETWEEN 1 AND 3, 'b' BETWEEN 'a' AND 'c', NULL BETWEEN 1 AND 2, 5 NOT BETWEEN 1 AND 3, 1 BETWEEN 2 AND NULL;
++SELECT 3 IN (1, 2, 3.0), '3' IN (3), 3 IN ('3'), NULL IN (NULL), 1 NOT IN (NULL, 2), 1 IN (1, NULL);
++SELECT NULL IS NOT DISTINCT FROM NULL, 1 IS DISTINCT FROM 1, 1 IS DISTINCT FROM NULL, NULL IS DISTINCT FROM NULL, 2 IS NOT 2;
++SELECT CASE NULL WHEN NULL THEN 'a' ELSE 'b' END, CASE 1 WHEN 1.0 THEN 'y' END, CASE WHEN NULL THEN 1 WHEN 0 THEN 2 END;
++SELECT 1 AND 'abc', 1 OR 'abc', 'x' AND 1, '0.0' AND 1, NOT '', NOT 'a';
++SELECT (1 < 2) + (2 < 3), typeof(1 < 2), 5 > 3 AND 2 > 1 OR 0;
++SELECT 'Ab' || 'C' = 'abc' COLLATE NOCASE, 'abc' COLLATE NOCASE = 'ABC';
++SELECT 1 + 2 * 3 - 4 / 2, (1 + 2) * 3, 2 * 3 % 4, -2 * -3, 1 - -1, 2 || 3 * 4;
++SELECT 'x' IS NULL, NULL ISNULL, 1 NOTNULL, 'q' NOT NULL, typeof(NULL IS NULL);
++SELECT 0.1 * 3, 1.0 / 3, 2.0 / 3 * 3, 0.0 * -1;
++SELECT 1e15 + 0.3, 123.456e2, 5e-324 > 0, 1.7976931348623157e308, 100.0 / 7;
++SELECT 0x1F, 0xff + 1, 1E2, .5 + .25, 3., 007;
++SELECT "quoted col", [bracket col], `tick` FROM (SELECT 1 AS "quoted col", 2 AS [bracket col], 3 AS `tick`);
++SELECT "nonexistent_col" FROM (SELECT 1 AS a);
++SELECT 'it''s', 'a""b', "a""b";
++SELECT -- comment here
++  1 /* inline */ + 2;
++SELECT 1; SELECT 2;
++select   Length('abc') , ABS(-1) ;
++SELECT 1 LIMIT -1;
++SELECT 1 UNION SELECT 2 LIMIT 1 OFFSET 1;
++SELECT x FROM (SELECT 1 AS x) LIMIT 0;
++SELECT 5 WHERE 0;
++SELECT 1 WHERE 1 = 1 AND NULL;
++SELECT 'a' AS "x y", 'b' x2 ;
++SELECT 1 AS a, 2 AS b ORDER BY b DESC, a;
++SELECT 3 AS n ORDER BY n + 0;
++SELECT abs(-1) AS v ORDER BY v;
++SELECT ~NULL, - -1;
+diff --git a/tests/cases/joins.sql b/tests/cases/joins.sql
+new file mode 100644
+index 0000000..b99cc17
+--- /dev/null
++++ b/tests/cases/joins.sql
+@@ -0,0 +1,41 @@
++CREATE TABLE a(id INTEGER PRIMARY KEY, name TEXT, dept INT);
++CREATE TABLE b(id INT, aid INT, amt REAL);
++CREATE TABLE d(dept INT, dname TEXT);
++INSERT INTO a(name, dept) VALUES ('ann', 1), ('bob', 2), ('cy', 1), ('dee', 3), ('eve', NULL);
++INSERT INTO b VALUES (10, 1, 5.5), (11, 1, 2), (12, 2, 7), (13, 9, 1), (14, NULL, 3);
++INSERT INTO d VALUES (1, 'eng'), (2, 'ops'), (4, 'hr');
++SELECT a.name, b.amt FROM a JOIN b ON a.id = b.aid ORDER BY a.name, b.amt;
++SELECT a.name, b.amt FROM a LEFT JOIN b ON a.id = b.aid ORDER BY a.name, b.amt;
++SELECT b.id, a.name FROM a RIGHT JOIN b ON a.id = b.aid ORDER BY b.id;
++SELECT a.name, b.id FROM a FULL OUTER JOIN b ON a.id = b.aid ORDER BY a.name, b.id;
++SELECT a.name, d.dname FROM a, d WHERE a.dept = d.dept ORDER BY a.name;
++SELECT a.name, d.dname FROM a JOIN d USING (dept) ORDER BY a.name;
++SELECT * FROM a NATURAL JOIN d ORDER BY name;
++SELECT * FROM a LEFT JOIN d USING (dept) ORDER BY a.id;
++SELECT * FROM d RIGHT JOIN a USING (dept) ORDER BY a.id;
++SELECT dept, dname FROM d NATURAL LEFT JOIN a ORDER BY dept, name;
++SELECT a.name, b.amt FROM a CROSS JOIN b WHERE b.amt > 5 AND a.id = 1 ORDER BY b.amt;
++SELECT count(*) FROM a, b, d;
++SELECT a.name, b.id, d.dname FROM a JOIN b ON b.aid = a.id JOIN d ON d.dept = a.dept ORDER BY a.name, b.id;
++SELECT x.name, y.name FROM a x JOIN a y ON x.dept = y.dept AND x.id < y.id ORDER BY x.name, y.name;
++SELECT name FROM a x JOIN a y ON x.id = y.id;
++SELECT id FROM a JOIN b ON a.id = b.aid;
++SELECT a.id, b.id FROM a JOIN b ON a.id = b.aid AND b.amt > 2 ORDER BY 1, 2;
++SELECT a.id, b.id FROM a LEFT JOIN b ON a.id = b.aid AND b.amt > 2 ORDER BY 1, 2;
++SELECT a.id, b.id FROM a LEFT JOIN b ON a.id = b.aid WHERE b.id IS NULL ORDER BY a.id;
++SELECT a.name, (SELECT count(*) FROM b WHERE b.aid = a.id) AS n FROM a ORDER BY a.id;
++SELECT name FROM a WHERE EXISTS (SELECT 1 FROM b WHERE b.aid = a.id) ORDER BY name;
++SELECT name FROM a WHERE NOT EXISTS (SELECT 1 FROM b WHERE b.aid = a.id) ORDER BY name;
++SELECT name FROM a WHERE id IN (SELECT aid FROM b) ORDER BY name;
++SELECT name FROM a WHERE id NOT IN (SELECT aid FROM b) ORDER BY name;
++SELECT name FROM a WHERE id NOT IN (SELECT aid FROM b WHERE aid IS NOT NULL) ORDER BY name;
++SELECT (SELECT max(amt) FROM b) AS m, (SELECT amt FROM b WHERE id = 999) AS none;
++SELECT t.n FROM (SELECT name AS n, dept FROM a WHERE dept IS NOT NULL) AS t WHERE t.dept = 1 ORDER BY t.n;
++SELECT s.total FROM (SELECT aid, sum(amt) AS total FROM b GROUP BY aid) s ORDER BY s.total;
++SELECT a.name FROM a JOIN (SELECT aid FROM b WHERE amt > 3) s ON s.aid = a.id;
++SELECT * FROM (VALUES (1, 'x'), (2, 'y')) ORDER BY column1 DESC;
++SELECT name, (SELECT dname FROM d WHERE d.dept = a.dept) FROM a ORDER BY a.id;
++SELECT a.name FROM a WHERE a.dept = (SELECT min(dept) FROM d) ORDER BY 1;
++SELECT a.name, b.amt FROM a JOIN b ON a.id = b.aid ORDER BY b.amt DESC, a.name LIMIT 2;
++SELECT count(*) FROM a JOIN b ON a.dept = b.aid;
++SELECT l.id, r.id FROM b l JOIN b r ON l.amt = r.amt AND l.id <> r.id;
+diff --git a/tests/cases/subq.sql b/tests/cases/subq.sql
+new file mode 100644
+index 0000000..1b579e2
+--- /dev/null
++++ b/tests/cases/subq.sql
+@@ -0,0 +1,48 @@
++CREATE TABLE dept(id INTEGER PRIMARY KEY, name TEXT, budget REAL);
++CREATE TABLE emp(id INTEGER PRIMARY KEY, name TEXT, dept_id INT, salary REAL, mgr INT);
++INSERT INTO dept VALUES (1,'eng',100.5),(2,'ops',50),(3,'empty',0),(4,'hr',NULL);
++INSERT INTO emp VALUES (1,'ann',1,120,NULL),(2,'bob',1,90,1),(3,'cy',2,70,1),(4,'dee',2,70,3),(5,'eve',NULL,40,4),(6,'fay',1,NULL,2);
++SELECT d.name, (SELECT count(*) FROM emp e WHERE e.dept_id = d.id) AS n FROM dept d ORDER BY d.id;
++SELECT d.name, (SELECT max(salary) FROM emp e WHERE e.dept_id = d.id) AS mx FROM dept d ORDER BY d.id;
++SELECT e.name, (SELECT name FROM dept d WHERE d.id = e.dept_id) FROM emp e ORDER BY e.id;
++SELECT e.name FROM emp e WHERE e.salary > (SELECT avg(salary) FROM emp x WHERE x.dept_id = e.dept_id) ORDER BY e.id;
++SELECT e.name FROM emp e WHERE e.salary = (SELECT max(salary) FROM emp x WHERE x.dept_id = e.dept_id) ORDER BY e.name;
++SELECT e.name, m.name FROM emp e LEFT JOIN emp m ON m.id = e.mgr ORDER BY e.id;
++SELECT name FROM emp e WHERE EXISTS (SELECT 1 FROM emp r WHERE r.mgr = e.id) ORDER BY name;
++SELECT name FROM emp e WHERE NOT EXISTS (SELECT 1 FROM emp r WHERE r.mgr = e.id) ORDER BY name;
++SELECT name FROM emp e WHERE e.dept_id IN (SELECT d.id FROM dept d WHERE d.budget > 60) ORDER BY name;
++SELECT name FROM emp e WHERE e.dept_id NOT IN (SELECT d.id FROM dept d WHERE d.budget > 60) ORDER BY name;
++SELECT name FROM emp e WHERE e.id IN (SELECT mgr FROM emp WHERE mgr IS NOT NULL) ORDER BY name;
++SELECT name FROM emp e WHERE e.salary IN (SELECT salary FROM emp WHERE dept_id = 2) ORDER BY name;
++SELECT name FROM dept d WHERE (SELECT sum(salary) FROM emp e WHERE e.dept_id = d.id) IS NULL;
++SELECT (SELECT 1, 2);
++SELECT 1 IN (SELECT 1, 2);
++SELECT (SELECT id FROM emp WHERE id > 100) IS NULL;
++SELECT (SELECT id FROM emp ORDER BY id DESC LIMIT 1);
++SELECT d.name, s.cnt FROM dept d JOIN (SELECT dept_id, count(*) AS cnt FROM emp GROUP BY dept_id) s ON s.dept_id = d.id ORDER BY d.id;
++SELECT x.dept_id, x.total FROM (SELECT dept_id, sum(salary) AS total FROM emp GROUP BY dept_id) x WHERE x.total > 100 ORDER BY x.dept_id;
++SELECT name FROM emp WHERE salary > ALL_missing_fn(1);
++SELECT dept_id, count(*), count(salary), sum(salary), avg(salary), min(salary), max(salary), total(salary) FROM emp GROUP BY dept_id ORDER BY dept_id;
++SELECT dept_id, group_concat(name, '/') FROM emp GROUP BY dept_id ORDER BY dept_id;
++SELECT dept_id FROM emp GROUP BY dept_id HAVING count(*) > 1 ORDER BY dept_id;
++SELECT dept_id, count(*) c FROM emp GROUP BY dept_id HAVING c > 1 ORDER BY c DESC, dept_id;
++SELECT count(DISTINCT dept_id), count(DISTINCT salary), sum(DISTINCT dept_id) FROM emp;
++SELECT dept_id * 10 AS k, count(*) FROM emp GROUP BY k ORDER BY k;
++SELECT dept_id, salary > 80, count(*) FROM emp WHERE dept_id IS NOT NULL GROUP BY 1, 2 ORDER BY 1, 2;
++SELECT count(*) FROM emp GROUP BY dept_id HAVING count(*) > 10;
++SELECT max(salary) - min(salary) AS spread FROM emp;
++SELECT dept_id, sum(salary) FILTER (WHERE salary > 75) FROM emp GROUP BY dept_id ORDER BY dept_id;
++SELECT group_concat(name, ',' ORDER BY name DESC) FROM emp;
++SELECT string_agg(name, '+') FROM emp WHERE dept_id = 1;
++SELECT dept_id, avg(salary) FROM emp GROUP BY dept_id HAVING avg(salary) IS NOT NULL ORDER BY avg(salary) DESC;
++SELECT name FROM emp ORDER BY salary DESC NULLS LAST, name;
++SELECT name FROM emp ORDER BY salary, name LIMIT 3 OFFSET 2;
++SELECT name, salary FROM emp ORDER BY 2 DESC, 1 LIMIT 4;
++SELECT e.name, d.name FROM emp e, dept d WHERE e.dept_id = d.id AND d.budget IS NULL;
++SELECT e.name, d.name FROM emp e JOIN dept d ON d.id = e.dept_id WHERE e.salary >= (SELECT avg(salary) FROM emp) ORDER BY e.name;
++SELECT count(*) FROM emp WHERE salary > (SELECT salary FROM emp WHERE id = 99);
++SELECT (SELECT count(*) FROM emp) * 2, (SELECT max(id) FROM dept) + 1;
++SELECT d.id, (SELECT group_concat(e.name) FROM emp e WHERE e.dept_id = d.id) FROM dept d ORDER BY d.id;
++SELECT id, (SELECT count(*) FROM emp e2 WHERE e2.salary > e1.salary) AS higher FROM emp e1 ORDER BY id;
++WITH RECURSIVE chain(id, lvl) AS (SELECT id, 0 FROM emp WHERE mgr IS NULL UNION ALL SELECT e.id, c.lvl + 1 FROM emp e JOIN chain c ON e.mgr = c.id) SELECT id, lvl FROM chain ORDER BY id;
++SELECT name, (SELECT name FROM emp m WHERE m.id = e.mgr) AS boss FROM emp e WHERE e.mgr IS NOT NULL ORDER BY name;
+diff --git a/tests/cases/windows.sql b/tests/cases/windows.sql
+new file mode 100644
+index 0000000..0d92f19
+--- /dev/null
++++ b/tests/cases/windows.sql
+@@ -0,0 +1,28 @@
++CREATE TABLE s(id INTEGER PRIMARY KEY, grp TEXT, val INT, w REAL);
++INSERT INTO s(grp, val, w) VALUES ('a', 10, 1.5), ('a', 20, 2.5), ('a', 20, NULL), ('b', 5, 0.5), ('b', NULL, 1.0), ('c', 7, 7.0);
++SELECT id, row_number() OVER (ORDER BY id) FROM s ORDER BY id;
++SELECT id, row_number() OVER (PARTITION BY grp ORDER BY id) AS rn FROM s ORDER BY id;
++SELECT id, rank() OVER (ORDER BY val) AS r, dense_rank() OVER (ORDER BY val) AS d FROM s ORDER BY id;
++SELECT id, rank() OVER (PARTITION BY grp ORDER BY val DESC) FROM s ORDER BY id;
++SELECT id, ntile(4) OVER (ORDER BY id) FROM s ORDER BY id;
++SELECT id, ntile(2) OVER (ORDER BY id) FROM s ORDER BY id;
++SELECT id, lag(val) OVER (ORDER BY id), lead(val, 2, -1) OVER (ORDER BY id) FROM s ORDER BY id;
++SELECT id, lag(val, 1, 0) OVER (PARTITION BY grp ORDER BY id) FROM s ORDER BY id;
++SELECT id, sum(val) OVER (ORDER BY id) FROM s ORDER BY id;
++SELECT id, sum(val) OVER (PARTITION BY grp) FROM s ORDER BY id;
++SELECT id, count(val) OVER (ORDER BY val) FROM s ORDER BY id;
++SELECT id, avg(w) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING) FROM s ORDER BY id;
++SELECT id, sum(val) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM s ORDER BY id;
++SELECT id, sum(val) OVER (ORDER BY id ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) FROM s ORDER BY id;
++SELECT id, max(val) OVER (ORDER BY id ROWS 1 PRECEDING) FROM s ORDER BY id;
++SELECT id, sum(val) OVER (ORDER BY val RANGE BETWEEN 5 PRECEDING AND CURRENT ROW) FROM s WHERE val IS NOT NULL ORDER BY id;
++SELECT id, first_value(val) OVER (PARTITION BY grp ORDER BY id), last_value(val) OVER (PARTITION BY grp ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM s ORDER BY id;
++SELECT id, nth_value(val, 2) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM s ORDER BY id;
++SELECT id, total(val) OVER w, group_concat(grp) OVER w FROM s WINDOW w AS (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) ORDER BY id;
++SELECT grp, sum(val), row_number() OVER (ORDER BY sum(val) DESC) FROM s GROUP BY grp ORDER BY grp;
++SELECT id, val, row_number() OVER (ORDER BY val) FROM s WHERE grp = 'a' ORDER BY val DESC, id;
++SELECT id, count(*) OVER (ORDER BY grp RANGE UNBOUNDED PRECEDING) FROM s ORDER BY id;
++SELECT id, percent FROM (SELECT id, 1 AS percent FROM s);
++SELECT id, row_number() OVER () FROM s ORDER BY id;
++SELECT row_number() OVER (ORDER BY id) FROM s ORDER BY id DESC LIMIT 2;
++SELECT id, sum(val) FILTER (WHERE val > 10) OVER (ORDER BY id) FROM s ORDER BY id;
+diff --git a/tests/diff.js b/tests/diff.js
+new file mode 100644
+index 0000000..d032c19
+--- /dev/null
++++ b/tests/diff.js
+@@ -0,0 +1,124 @@
++#!/usr/bin/env node
++'use strict';
++// Differential test: runs every statement of the given SQL files through minisql and through
++// node:sqlite (SQLite 3.54, used here only as the reference), and compares the results.
++// Usage: node tests/diff.js [-v] file.sql ...   (no files: all of tests/cases/*.sql)
++const fs = require('fs');
++const path = require('path');
++const { DatabaseSync } = require('node:sqlite');
++const { Database } = require('../src/engine');
++const { splitStatements } = require('../src/lexer');
++const { jsonValue } = require('../src/values');
++
++const verbose = process.argv.includes('-v');
++let files = process.argv.slice(2).filter((a) => a !== '-v');
++if (!files.length) {
++  const dir = path.join(__dirname, 'cases');
++  files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).map((f) => path.join(dir, f));
++}
++
++// Reference output in the spec's format.
++function refFormat(v) {
++  if (v === null) return 'null';
++  if (typeof v === 'bigint') return v.toString();
++  if (typeof v === 'number') {
++    let s = String(v);
++    if (!/[.eE]/.test(s) && Number.isFinite(v)) s += '.0';
++    return s;
++  }
++  return JSON.stringify(v);
++}
++
++function refRun(db, sql) {
++  const head = sql.trim().split(/\s+/)[0].toUpperCase();
++  const st = db.prepare(sql);
++  st.setReadBigInts(true);
++  if (head === 'SELECT' || head === 'VALUES' || head === 'WITH') {
++    st.setReturnArrays(true);
++    return { rows: st.all() };
++  }
++  const info = st.run();
++  // sqlite3_changes() is stale after DDL, so only DML reports a count
++  return { changes: head === 'INSERT' || head === 'UPDATE' || head === 'DELETE' || head === 'REPLACE' ? Number(info.changes) : 0 };
++}
++
++function refLine(res) {
++  if (res.rows) return '{"rows": [' + res.rows.map((r) => '[' + r.map(refFormat).join(', ') + ']').join(', ') + ']}';
++  return `{"changes": ${res.changes}}`;
++}
++
++function sameCell(mine, ref) {
++  // mine: parsed JSON value (numbers as {num, src}); ref: the reference value as formatted text
++  if (ref === 'null') return mine === null;
++  if (typeof mine === 'string') return ref === JSON.stringify(mine);
++  if (!mine || typeof mine !== 'object') return false;
++  const refIsInt = !/[.eE]/.test(ref);
++  const mineIsInt = !/[.eE]/.test(mine.src);
++  if (refIsInt || mineIsInt) return refIsInt && mineIsInt && mine.src === ref;
++  const r = Number(ref);
++  return Math.abs(mine.num - r) <= 1e-9 * Math.max(1, Math.abs(r));
++}
++
++function compareRows(myRaw, refRes, ordered) {
++  // myRaw: our JSON line; refRes: reference result object
++  // Keep the source text of every number so integers compare exactly.
++  const my = JSON.parse(myRaw, (k, v, ctx) => (typeof v === 'number' ? { num: v, src: ctx.source } : v));
++  if (!my.rows) return false;
++  const refRows = refRes.rows.map((r) => r.map(refFormat));
++  let mine = my.rows;
++  if (!ordered) {
++    const key = (r) => JSON.stringify(r.map((v) => (v && typeof v === 'object' ? (/[.eE]/.test(v.src) ? Number(v.num).toPrecision(12) : v.src) : v)));
++    mine = mine.slice().sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
++    refRows.sort((a, b) => (a.join('\u0001') < b.join('\u0001') ? -1 : a.join('\u0001') > b.join('\u0001') ? 1 : 0));
++  }
++  if (mine.length !== refRows.length) return false;
++  for (let i = 0; i < mine.length; i++) {
++    if (mine[i].length !== refRows[i].length) return false;
++    for (let j = 0; j < mine[i].length; j++) if (!sameCell(mine[i][j], refRows[i][j])) return false;
++  }
++  return true;
++}
++
++let total = 0;
++let failed = 0;
++for (const file of files) {
++  const text = fs.readFileSync(file, 'utf8');
++  const stmts = splitStatements(text);
++  const ref = new DatabaseSync(':memory:');
++  const mine = new Database();
++  let fileFail = 0;
++  for (const s of stmts) {
++    let myLine = null;
++    try {
++      const r = mine.execute(s);
++      if (r !== null) myLine = r.rows ? '{"rows": [' + r.rows.map((row) => '[' + row.map(jsonValue).join(', ') + ']').join(', ') + ']}' : `{"changes": ${r.changes}}`;
++    } catch (e) {
++      myLine = JSON.stringify({ error: e.message });
++    }
++    let refRes = null;
++    let refErr = null;
++    if (myLine === null && !/\S/.test(s.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ''))) continue;
++    try {
++      refRes = refRun(ref, s.trim());
++    } catch (e) {
++      refErr = e.message;
++    }
++    total++;
++    const ordered = /\border\s+by\b/i.test(s) || /\bover\s*\(/i.test(s) && false;
++    let ok;
++    if (refErr !== null) ok = myLine.startsWith('{"error"');
++    else if (myLine.startsWith('{"error"')) ok = false;
++    else if (refRes.rows) ok = compareRows(myLine, refRes, ordered);
++    else ok = myLine === refLine(refRes);
++    if (!ok) {
++      failed++;
++      fileFail++;
++      if (fileFail <= 8 || verbose) {
++        console.log(`--- ${path.basename(file)} FAIL\n${s.trim()}\n  minisql: ${myLine}\n  sqlite : ${refErr !== null ? 'ERROR ' + refErr : refLine(refRes)}`);
++      }
++    }
++  }
++  console.log(`${path.basename(file)}: ${stmts.length} statements, ${fileFail} mismatches`);
++}
++console.log(`total compared: ${total}, mismatches: ${failed}`);
++process.exitCode = failed ? 1 : 0;

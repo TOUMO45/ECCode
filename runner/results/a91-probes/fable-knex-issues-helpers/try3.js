@@ -1,0 +1,11 @@
+const knex = require('./calib-fable-knex-issues');
+const p = (f) => { try { const r = f(); console.log(typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { console.log('THROW', e.message); } };
+const mk = (n, c='pg') => knex({ client: c, defaultDateTimePrecision: n });
+p(() => mk(3).schema.createTable('e', (t) => { t.timestamp('a'); t.datetime('b'); t.time('d'); }).toString());
+p(() => mk(3).schema.createTable('e', (t) => { t.timestamp('a', { useTz: false }); t.timestamp('c', { precision: 6 }); t.datetime('x', true); t.datetime('y', false, 1); t.timestamps(true, true); t.timestamps(); }).toString());
+p(() => mk(0).schema.createTable('e', (t) => { t.timestamp('a'); }).toString());
+p(() => mk(2).schema.alterTable('e', (t) => { t.timestamp('a').alter(); }).toString());
+p(() => mk(undefined).schema.createTable('e', (t) => { t.timestamp('a'); t.timestamps(true,true); t.timestamp('c', { precision: 6 });}).toString());
+p(() => mk(3,'cockroachdb').schema.createTable('e', (t) => { t.timestamp('a'); }).toString());
+p(() => mk(3,'mysql2').schema.createTable('e', (t) => { t.timestamp('a'); }).toString());
+p(() => mk(3,'redshift').schema.createTable('e', (t) => { t.timestamp('a'); }).toString());

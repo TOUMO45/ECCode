@@ -2461,3 +2461,57 @@ costs at most $9, of the $16.93 left. Probes use this session's account, not the
   scratchpad are deleted and the npm cache is cleaned. Each probe is told: no network, no web tools, no reads
   outside its directory. Its transcript is checked for all three. A probe that broke a rule is reported and
   not counted.
+
+#### A91, calibration: no track separates the models (10 Dec)
+
+Four free probes: sub-agents of this session on the `haiku` and `fable` models (this session's account, not the
+user's key), run at the same time. Each had its own copy of the starting repository with PROMPT.md, and the
+same instructions: stay in the directory, no network, no web tools, no other copy of the project, commit at the
+end. They were graded by regrade.js with the suites' hidden checks, as a build is. Before they ran, the knex
+3.x copies in the scratchpad and the npm cache were deleted, and a search found no other knex copy except
+3.1.0. Logs, patches and grades: `runner/results/a91-probes/`.
+
+| Track | Haiku probe | Fable probe | Gap | Rule (10% of checks) |
+|---|---|---|---|---|
+| minisql (1597 checks) | 1560 (97.7%), 20 min, 39 tool calls | 1597 (100%), 47 min, 47 tool calls | 37 (2.3%) | needs 160: no |
+| knex-issues (117 tests) | 117 (all 14 reports), 4 min, 57 tool calls | 117 (all 14 reports), 5 min, 28 tool calls | 0 | needs 12: no |
+
+- **minisql.** Both wrote about 3,700 lines of engine.
+  - Haiku tested against `node:sqlite` with 9 scripts (about 400 statements). Fable used 11 scripts (2,484
+    statements) and two fuzzers (about 30,000 random statements), which found three bugs it then fixed.
+  - 16 of Haiku's 37 failures are one bug: a recursive WITH whose only stop is a LIMIT inside it never ends.
+    The grader's 25 s limit then fails that whole group. The other 21 are spread over 9 groups, mostly GROUP BY
+    with `string_agg(... ORDER BY ...)`.
+  - Fable stops runaway recursion at 3 million rows.
+- **knex-issues.** Both fixed every report at its cause and added tests of their own (Haiku 16, Fable 14).
+  Their judgement calls differed where the reports were silent, and no hidden test depends on them: Fable kept
+  ORDER BY in a MySQL delete with a limit; both refuse a MySQL delete with a join and a limit.
+- **Audit** (`scripts/probe-audit.js`, new): every tool call outside the directory, network use or other
+  tool. A person judged every flag:
+  - no probe read the suites, the hidden tests, another probe's work, or the web;
+  - Fable wrote and ran 7 helper scripts one level up, in the scratchpad (its own files, moved to
+    `a91-probes/fable-knex-issues-helpers/`);
+  - Fable on minisql read the output file of its own slow command, which the harness had moved to the
+    background;
+  - Haiku on minisql made one stray `spawn_task` call with placeholder text. The classifier denied it;
+  - the other flags are regex fragments or URLs inside commit messages.
+- **Decision (A91's rule).** Neither track separates the models. **No paid run is proposed.** The budget stays
+  at $1.07 of $18 spent.
+
+*What it shows.* This adds two more projects to A88-A90, where Haiku 5.5 alone is at or near the top model on
+every project tried. The tasks covered:
+- greenfield services;
+- a 21,500-line codebase it did not write, with real reported bugs;
+- a 3,700-line SQL engine graded against SQLite.
+
+The only gap seen is in how deeply each model tests its own work (Fable fuzzed, Haiku did not). It cost Haiku
+2.3% here. That is the habit ECCode teaches. But a 2.3% gap is too small to measure with one build per arm, so
+A91 cannot show whether ECCode closes it.
+
+*Limits.*
+- One probe per model and track.
+- Probes are not the A88 setup: no sandbox, no router, and a sub-agent's instructions differ from plain
+  Claude Code's.
+- knex is public, though the fixes are from 2026.
+- The probes ran side by side on one machine, which slowed the timed parts of their own testing, but not the
+  grading.
