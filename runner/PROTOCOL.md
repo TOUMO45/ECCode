@@ -2704,3 +2704,39 @@ cheapest test of whether it is a weak point worth a project.
   with no paid run proposed.
 - Anything else (Fable fails too, or Haiku fails for other causes) is reported as it is, with no paid run
   proposed.
+
+#### A92b, result: a fluke (10 Dec)
+
+| Model | Runs | Failed | Scores |
+|---|---|---|---|
+| Haiku | 6 (seeds 1-6) | 1 (seed 1) | 74, 98, 98, 98, 98, 98 |
+| Fable | 4 (seeds 1-4) | 0 | 98, 98, 98, 98 |
+
+- No Haiku run after seed 1 added a name mapping. Seed 4's report says it in words: "Boat names are kept as
+  spelled in the sources ... so no name mapping was needed. I did not add any."
+- Every Haiku run fixed all 8 machine-dependent problems and checked itself in fresh clones under other time
+  zones, locales and umasks. Each wrote a separate recompute from the raw data.
+- **By A92b's rule: a fluke.** Haiku fails 1 of 6. Haiku 5.5 has no measurable weak point in these five kinds
+  of work, at this size and with precise docs. **No project is chosen, no ECCode change is made, and no paid run
+  is proposed.** The budget stays at $1.07 of $18.
+- **Audit** (same checks as A92). No run read anything outside its directory. Breaches:
+  - Haiku used `/tmp/x` as a scratch file (seeds 3 and 5) and deleted it;
+  - Haiku made denied calls to tools the brief forbids: `spawn_task` with "Noop" (seed 4), and an empty Claude
+    Docs `batch` (seed 6).
+  All other flags were text inside heredocs, commit messages or Python edits.
+
+*What the 22 runs say, all together.* Across A91, A92 and A92b, Haiku and Fable each ran:
+- 1 large conformance engine (minisql);
+- 1 large real codebase with real bugs (knex-issues);
+- 5 invented weak-point suites, with 6 and 4 seeds on wk-env.
+
+Haiku matched Fable on every suite except two: minisql (97.7% vs 100%, one seed) and one wk-env run in six.
+Fable was faster and used fewer tool calls every time. On focused tasks up to about 4,000 lines with precise
+docs, Haiku 5.5 alone is at the top model's level, so ECCode has almost no score left to add there.
+
+*Where a gap may still be, untested here.*
+- Scale and vagueness: large unfamiliar repositories and real, loosely written tickets (the public SWE-bench Pro
+  and Terminal-Bench gaps).
+- W6, long work over several sessions.
+
+Both need a bigger design, and most likely paid runs. Neither is started without the user's decision.
