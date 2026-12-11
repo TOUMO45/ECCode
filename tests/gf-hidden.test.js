@@ -134,7 +134,7 @@ test('I6: the hooks matcher sends Read, Grep and Glob to the guard (plugin hooks
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks/hooks.json'), 'utf8')).hooks.PreToolUse.map((g) => g.matcher).join('|').split('|');
   for (const t of ['Read', 'Grep', 'Glob', 'NotebookRead', 'Bash']) assert.ok(m.includes(t), `hooks.json matcher lacks ${t}`);
   const src = fs.readFileSync(path.join(ROOT, 'lib/install.js'), 'utf8');
-  assert.match(src, /PreToolUse: \{ matcher: '[^']*\bRead\|Grep\|Glob\b/);
+  assert.match(src, /PreToolUse: \[?\s*\{ matcher: '[^']*\bRead\|Grep\|Glob\b/);
 });
 
 const pr = sandbox.probe();

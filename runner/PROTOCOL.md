@@ -3015,3 +3015,53 @@ independent differential testing helps:
   plugin fault.
 - Logs: from this commit on, committed run logs write the model as a short name (`haiku-5.5`) instead of its API
   id. Nothing else in them is changed. The unedited logs stay outside the repository.
+
+#### A94, result: v2 as built fails in a headless session (0 of 4,475)
+| Build | Checks passed | Time | Requests | Cost | Ended by |
+|---|---|---|---|---|---|
+| cc-a94-ref2-s1 | 0 / 4,475 (0%) | 993 s | 37 | $0.51 | the lead's turn ending |
+
+- What happened: the lead wrote the map (435 items, all 217 rules covered) and the runner, and committed both.
+  It then started the `ref-builder` agent *in the background*, wrote "I'll wait for its completion notice", and
+  ended its turn. In a headless session (`claude -p`) Claude Code then waits 10 minutes for background agents
+  and stops them ("Background tasks still running 10m after the last turn ... stopping them"). The builder was
+  stopped while writing `src/json.js`; it had committed nothing, so no product existed and every check failed.
+- Why A93 did not show it: A93's lead also started all 15 agents in the background, but it was busy writing the
+  engine itself and never ended its turn while they ran. v2 made the lead a coordinator, so it had nothing to do
+  while waiting.
+- Why it was missed: ECCode's `orchestrate`, `debug` and `quick` already tell the lead to start agents in the
+  foreground for exactly this reason. `ref-build` did not.
+- Verdict by A94's rule (below 4,300): v2 *as built* does not close the gap. This build measured a stopped
+  agent, not the method, so A95 below tests the method with the one cause fixed.
+- Also seen (no change made for it): the lead's prompts passed 100K tokens from its 7th request, after it wrote
+  the 435-item map in one command.
+- Spend so far: $10.18 of $30.
+
+### A95. ref-build v3: v2 with ECCode's agents kept in the foreground (design written 11 Dec, before the paid run)
+*The change, from A94's one cause alone:*
+1. A PreToolUse hook (`scripts/hooks/agent-foreground.js`, matcher `Agent|Task`) sets `run_in_background: false`
+   on every call that starts an ECCode agent (`subagent_type` "eccode:..."). It does not depend on the model
+   remembering a rule. Other agent types are left alone. `ECCODE_HOOKS=off` turns it off. The plugin's
+   hooks.json and the project install both wire it.
+2. The skill and the command say the same in words: start every agent in the foreground, start several in one
+   message to run them at once, and never end the turn while an agent is working.
+- Nothing else changes.
+
+*Checks before the paid run (done):*
+- `tests/agent-foreground.test.js` 3 of 3; `npm test` 1,863 tests, 1,797 pass, 0 fail, 66 skipped (two older
+  tests updated for the second PreToolUse group: install still writes each group once); validate-toolkit passes.
+- Zero-cost run `cc-r3-e2e1`: the scripted lead starts `eccode:ref-builder` with `run_in_background: true`; the
+  agent takes 20 s to write a file. The call ran in the foreground (no background task), the lead waited and
+  read "built-by-subagent".
+- Control `cc-r3-e2e2`, the same with a `general-purpose` agent (the hook leaves it alone): "Async agent
+  launched", and the lead's read found no file. So the check separates the two cases, and the hook is what
+  makes the difference.
+
+*Plan and rule (written now).* Same suite, harness, model, $7 build cap and bar as A94.
+- One cc-ref3 build. Bar: B + G/2 = 4,300 checks (96.1%).
+  - Below 4,300: stop. Final verdict: `/eccode:ref-build` does not close the gap on this suite. Total spend at
+    most $17.18.
+  - At or above 4,300: one more cc-plain and one more cc-ref3 build at the same time, then A93's rule on the
+    two pairs (cc-plain s1 is A93's 4,115). Fable level means E at least 4,399.
+- A build the $7 cap or the ledger's $30 ceiling stops is graded as it stands, and the report says so. Nothing
+  is fixed by hand.

@@ -11,6 +11,8 @@ $ARGUMENTS
 
 You coordinate; agents do the work, each in a fresh context. Keep your own context small: search and read by ranges, keep outputs short, never print a case suite or `last-run.jsonl`.
 
+Start every agent in the foreground (the Agent tool with `run_in_background: false`) and wait for its report; to run several at once, put their Agent calls in one message. Never end your turn while an agent is working: a headless session (`claude -p`) ends with your turn and stops the agent mid-step.
+
 1. Run `eccode ref tokens` and `eccode ref rules`, and write `.eccode/ref/map.json` (`eccode ref format`): one item per feature (the interface included), a `probe` each, the ids of the brief's sentences it tests in `rules`, `"gen": true` on a quarter to a third; every other token under `notFeatures` and every other rule under `notRules`, with a reason. Check: `eccode ref check --map-only`.
 2. Write the differential runner (`--grep` and `--out` options, under 2 minutes for the whole suite, at most 10 lines of output).
 3. Start one `ref-builder` agent: it writes the whole product first and commits it as soon as it runs.

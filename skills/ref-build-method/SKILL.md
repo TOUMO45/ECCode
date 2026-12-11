@@ -15,6 +15,8 @@ You are the coordinator: you write the map and the runner, start agents, and run
 - keeps command output short (`| tail -30`); never prints a case suite, a long log or `last-run.jsonl`;
 - uses `eccode ref worst` to see what fails, not the raw results.
 
+**Start every agent in the foreground** (the Agent tool with `run_in_background: false`) and wait for its report before the next step. To run several at once, put their Agent calls in one message. Never end your turn while an agent is working: a headless session (`claude -p`) ends with your turn and stops the agent mid-step (A94 lost a whole product this way). ECCode's hook sets this for its own agents; set it yourself for any other agent.
+
 ## 1. The map (`.eccode/ref/map.json`)
 Read the whole brief once. Run `eccode ref tokens` (every name the brief puts in backticks) and `eccode ref rules` (every sentence of the brief, numbered R001, R002, ...). Write map.json:
 - `reference`: what decides the behaviour and how to call it. Obey the brief's rules about it: if the product may not use the reference when it runs, only the runner and the testers use it.
