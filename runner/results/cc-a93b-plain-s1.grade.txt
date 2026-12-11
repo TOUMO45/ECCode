@@ -1,0 +1,361 @@
+minisql-xl @dd39d9d: target FAIL (4115/4475 tests)
+    FAIL 02-types #12: INSERT INTO aff VALUES ('1', '1', '1', '1', '1', '1', '1', '1', '1', '1')
+    FAIL 02-types #13: SELECT typeof(a), typeof(b), typeof(c), typeof(d), typeof(e), typeof(f), typeof(g), typeof
+    FAIL 02-types #18: SELECT CAST(' 12 ' AS INTEGER), CAST('+5' AS INTEGER), CAST('-0' AS INTEGER), CAST('1e3' A
+    FAIL 02-types #28: SELECT abs(-3), abs(-3.5), abs('-2'), typeof(abs('-2')), abs(NULL)
+    FAIL 04-text #23: SELECT sign(-5), sign(0), sign(3.2), sign(NULL), sign('x')
+    FAIL 05-compare #14: SELECT i FROM v WHERE t = x ORDER BY i
+    FAIL 06-order #28: SELECT DISTINCT category, stock > 5 FROM products ORDER BY 1, 2
+    FAIL 13-compound #27: SELECT 'a' UNION SELECT 'A' ORDER BY 1 COLLATE NOCASE, 1
+    FAIL 15-recursive #3: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5) SELECT x FROM n
+    FAIL 17-insert #45: SELECT id, a FROM v ORDER BY id DESC LIMIT 2
+    FAIL 19-constraints #42: INSERT INTO dflt (d) VALUES (NULL)
+    FAIL 19-constraints #43: SELECT a, b, c, d FROM dflt
+    FAIL 20-errors #26: SELECT count(1, 2) FROM customers
+    FAIL 20-errors #57: WITH t(a, b) AS (SELECT 1) SELECT * FROM t
+    FAIL 23-upsert #38: INSERT INTO two (email, name) VALUES ('q@x', 'q') ON CONFLICT DO NOTHING ON CONFLICT (emai
+    FAIL 23-upsert #40: SELECT id, email FROM two ORDER BY id
+    FAIL 23-upsert #43: INSERT INTO two (email, name) SELECT email, name || '2' FROM two WHERE true ON CONFLICT (e
+    FAIL 23-upsert #44: SELECT email, name, hits FROM two ORDER BY email
+    FAIL 23-upsert #48: SELECT count(*), sum(hits) FROM two
+    FAIL 24-returning #15: INSERT OR REPLACE INTO r (name, tag, price) VALUES ('d', 't1', 4.0) RETURNING id, name, ta
+    FAIL 24-returning #17: INSERT INTO r (name, tag) VALUES ('e', 't2') ON CONFLICT (tag) DO UPDATE SET name = name |
+    FAIL 25-views #27: UPDATE big_orders SET qty = 0
+    FAIL 25-views #28: DELETE FROM big_orders
+    FAIL 25-views #31: CREATE VIEW cols2 (a, b) AS SELECT 1, 2, 3
+    FAIL 25-views #44: CREATE VIEW late AS SELECT nosuch FROM customers
+    FAIL 25-views #46: DROP VIEW late
+    FAIL 26-triggers #31: INSERT INTO sales (item, n) VALUES ('pen', 1) RETURNING id, n
+    FAIL 27-triggers-raise #36: DELETE FROM u
+    FAIL 28-views-instead #8: SELECT changes()
+    FAIL 28-views-instead #21: SELECT w, s FROM totals WHERE w = 'z'
+    FAIL 28-views-instead #25: CREATE TRIGGER bad_io INSTEAD OF INSERT ON t BEGIN SELECT 1; END
+    FAIL 28-views-instead #26: CREATE TRIGGER bad_b BEFORE INSERT ON tv BEGIN SELECT 1; END
+    FAIL 28-views-instead #27: CREATE TRIGGER bad_a AFTER UPDATE ON totals BEGIN SELECT 1; END
+    FAIL 28-views-instead #28: UPDATE totals SET s = 0
+    FAIL 28-views-instead #35: INSERT INTO tv (v) VALUES (1)
+    FAIL 28-views-instead #36: CREATE TRIGGER tv_ins INSTEAD OF INSERT ON tv BEGIN INSERT INTO t (v, w) VALUES (new.v * 1
+    FAIL 28-views-instead #38: SELECT v, w FROM t WHERE w = 'again' ORDER BY v
+    FAIL 28-views-instead #40: SELECT aid, bid, s FROM j ORDER BY aid
+    FAIL 28-views-instead #43: SELECT id FROM t ORDER BY id
+    FAIL 29-foreign-keys #13: UPDATE emp SET name = 'A' WHERE id = 1
+    FAIL 29-foreign-keys #65: DROP TABLE par
+    FAIL 29-foreign-keys #67: DROP TABLE par
+    FAIL 30-fk-actions #36: CREATE TABLE n_chi (pid INTEGER REFERENCES n_par ON DELETE NO ACTION)
+    FAIL 30-fk-actions #39: INSERT INTO n_chi VALUES (1), (2)
+    FAIL 30-fk-actions #41: DELETE FROM n_par WHERE id = 2
+    FAIL 30-fk-actions #42: SELECT id FROM n_par ORDER BY id
+    FAIL 31-generated #41: CREATE TABLE bad1 (a INTEGER, b INTEGER AS (a) DEFAULT 3)
+    FAIL 31-generated #42: CREATE TABLE bad2 (a INTEGER, b INTEGER AS (b + 1))
+    FAIL 31-generated #43: CREATE TABLE bad3 (a INTEGER, b INTEGER AS (c), c INTEGER AS (b))
+    FAIL 31-generated #44: CREATE TABLE bad4 (a INTEGER, b INTEGER AS (nosuch + 1))
+    FAIL 31-generated #45: CREATE TABLE bad5 (a INTEGER AS (1))
+    FAIL 31-generated #58: CREATE TABLE gpk (a INTEGER, b INTEGER AS (a) PRIMARY KEY)
+    FAIL 32-transactions #115: SELECT id, v FROM seq ORDER BY id
+    FAIL 33-alter #17: ALTER TABLE person ADD COLUMN stored INTEGER AS (age * 3) STORED
+    FAIL 33-alter #28: UPDATE person SET years = 40 WHERE id = 3
+    FAIL 33-alter #29: SELECT id, years, doubled FROM person WHERE id = 3
+    FAIL 33-alter #33: INSERT INTO people (id, name, years) VALUES (5, 'eve', 22)
+    FAIL 33-alter #34: SELECT id, name FROM people ORDER BY id
+    FAIL 33-alter #40: SELECT * FROM people WHERE id = 1
+    FAIL 33-alter #42: SELECT id, name, years FROM people ORDER BY id
+    FAIL 33-alter #45: ALTER TABLE people DROP COLUMN years
+    FAIL 33-alter #47: ALTER TABLE people DROP COLUMN years
+    FAIL 33-alter #48: SELECT * FROM people ORDER BY id
+    FAIL 33-alter #79: ALTER TABLE c DROP COLUMN pid
+    FAIL 33-alter #80: ALTER TABLE c DROP COLUMN note
+    FAIL 33-alter #81: SELECT * FROM c
+    FAIL 33-alter #83: ALTER TABLE c ADD COLUMN ref2 INTEGER REFERENCES parent (pid) DEFAULT 1
+    FAIL 33-alter #85: ALTER TABLE c ADD COLUMN ref2 INTEGER REFERENCES parent (pid) DEFAULT 1
+    FAIL 33-alter #86: SELECT * FROM c
+    FAIL 34-row-values #10: SELECT id FROM pt WHERE (x, y) IN ((1, 1), (2, 2), (3, 3)) ORDER BY id
+    FAIL 34-row-values #11: SELECT id FROM pt WHERE (x, y) NOT IN ((1, 1), (2, 2)) ORDER BY id
+    FAIL 34-row-values #22: SELECT CASE (1, 2) WHEN (1, 2) THEN 'yes' ELSE 'no' END
+    FAIL 34-row-values #40: SELECT (1, 2) IN ((1, 2), (3, 4)), (5, 6) IN ((1, 2), (3, 4)), (1, NULL) IN ((1, 2)), (1, 
+    FAIL 35-update-from #11: WITH lows AS (SELECT sku FROM stock WHERE qty < 8) UPDATE stock SET updated = 'low' FROM l
+    FAIL 35-update-from #13: UPDATE stock SET qty = d.amount FROM delivery d JOIN pricing p ON p.sku = d.sku WHERE d.sk
+    FAIL 35-update-from #14: SELECT sku, qty FROM stock ORDER BY sku
+    FAIL 36-window-frames #28: SELECT id, sum(v) OVER (ORDER BY v GROUPS BETWEEN 1 FOLLOWING AND 1 PRECEDING) FROM s ORDE
+    FAIL 36-window-frames #29: SELECT id, sum(v) OVER (ORDER BY v GROUPS BETWEEN -1 PRECEDING AND CURRENT ROW) FROM s ORD
+    FAIL 36-window-frames #30: SELECT id, sum(v) OVER (ORDER BY v GROUPS BETWEEN 'x' PRECEDING AND CURRENT ROW) FROM s OR
+    FAIL 36-window-frames #31: SELECT id, sum(v) OVER (ORDER BY v ROWS BETWEEN CURRENT ROW AND 1 PRECEDING) FROM s ORDER 
+    FAIL 36-window-frames #32: SELECT id, sum(v) OVER (ORDER BY v ROWS UNBOUNDED FOLLOWING) FROM s ORDER BY id
+    FAIL 36-window-frames #33: SELECT id, sum(v) OVER (ORDER BY v ROWS 1 FOLLOWING) FROM s ORDER BY id
+    FAIL 36-window-frames #34: SELECT id, percent_rank(v) OVER (ORDER BY v) FROM s
+    FAIL 37-json #8: SELECT json_extract(NULL, '$'), json_extract('{"a":1}', NULL)
+    FAIL 37-json #13: SELECT body -> 2, body ->> 2, body -> '$[5]', body -> '$[5].k' ->> 0, body ->> -1 FROM doc
+    FAIL 37-json #28: SELECT json_object(1, 2)
+    FAIL 37-json #29: SELECT json_quote('he said "hi"'), json_quote(3), json_quote(NULL), json_quote('[1]'), jso
+    FAIL 37-json #33: SELECT json_set('{"a":{"b":1}}', '$.a.c', json('[1,2]')), json_set('{"a":{"b":1}}', '$.a.c
+    FAIL 37-json #34: SELECT json_remove('{"a":1,"b":2,"c":3}', '$.b'), json_remove('[1,2,3,4]', '$[1]', '$[1]')
+    FAIL 37-json #36: SELECT json_pretty('{"a":[1,2],"b":{}}'), json_pretty('[1]', ' ')
+    FAIL 37-json #45: SELECT json_set('{"a":1}', '$.b', 1 = 1), json_set('{"a":1}', '$.b', json('true')), json_a
+    FAIL 38-json-table #5: SELECT key, value, type, fullkey FROM json_each('{"b":1}', '$.b')
+    FAIL 38-json-table #9: SELECT key, value FROM json_each('5')
+    FAIL 38-json-table #20: SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM json_each(o.items) j WHERE j.value -
+    FAIL 38-json-table #21: SELECT o.id, (SELECT count(*) FROM json_each(o.items)) FROM orders o ORDER BY o.id
+    FAIL 38-json-table #31: SELECT json_group_object(key, value ORDER BY key) FROM json_each('{"z":1,"y":[2],"x":"s"}'
+    FAIL 38-json-table #34: SELECT json_group_array(json_object('id', id, 'n', json_array_length(items)) ORDER BY id) 
+    FAIL 38-json-table #36: SELECT json_group_array(json(items) ORDER BY id) FROM orders WHERE id < 3
+    FAIL 39-dates #5: SELECT unixepoch('2024-01-01'), unixepoch('1970-01-01 00:00:01'), unixepoch('1969-12-31'),
+    FAIL 39-dates #9: SELECT datetime(1705307400, 'auto'), datetime(2460310.5, 'auto')
+    FAIL 39-dates #16: SELECT datetime('2024-01-15 10:00', '+02:30'), datetime('2024-01-15 10:00', '-0001-02-03')
+    FAIL 39-dates #18: SELECT date('2024-01-31', '+1 month', 'floor'), date('2024-01-31', '+1 month', 'ceiling'),
+    FAIL 39-dates #34: SELECT date('0001-01-01'), date('9999-12-31'), julianday('0001-01-01'), unixepoch('9999-12
+    FAIL 39-dates #44: SELECT datetime('2024-01-31 12:00', '+1 month', '-1 month'), date('2000-02-29', '+100 year
+    FAIL 40-printf #7: SELECT printf('%f', 42), printf('%.2f', '1.005'), printf('%.2f', NULL), printf('%+.1f', 2.
+    FAIL 40-printf #11: SELECT printf('%!.3g', 1.0), printf('%!g', 100.0), printf('%!f', 1.0)
+    FAIL 40-printf #15: SELECT printf('%q', 'it''s'), printf('%Q', 'it''s'), printf('%Q', NULL), printf('%q', NULL
+    FAIL 40-printf #28: SELECT printf('%d', 9223372036854775807), printf('%d', -9223372036854775808), printf('%x',
+    FAIL 41-math-bits #4: SELECT ceil(1.2), ceil(-1.2), ceiling(5), floor(1.8), floor(-1.8), trunc(2.7), trunc(-2.7)
+    FAIL 41-math-bits #5: SELECT ceil('3.2'), floor('x'), trunc(NULL), ceil(NULL), floor(-0.5)
+    FAIL 41-math-bits #16: SELECT log(1, 10), log(-2, 8), log(0, 5), log10(-1), log2(0)
+    FAIL 41-math-bits #23: SELECT 3 = 3 & 1, -~5, ~~5, - ~ - 5, ~(1 << 63), (1 << 63) - 1
+    FAIL 41-math-bits #30: SELECT 0x
+    FAIL 41-math-bits #31: SELECT 0xG1
+    FAIL 41-math-bits #32: SELECT abs(-5), abs(5.5), sign(-3), sign(0), sign(2.5), sign(NULL)
+    FAIL 41-math-bits #33: SELECT round(sqrt(2) * sqrt(2), 10), round(exp(ln(10)), 10), round(pow(10, log10(7)), 10),
+    FAIL 41-math-bits #34: SELECT CAST(pow(2, 53) AS INTEGER), CAST(floor(-7.5) AS INTEGER), ceil(-7.5), floor(7)
+    FAIL 41-math-bits #35: SELECT 9223372036854775807 & -1, -9223372036854775808 | 0, 9223372036854775807 >> 62, -922
+    FAIL 41-math-bits #36: SELECT x, k, CASE WHEN k & 2 THEN 'two' ELSE 'no' END FROM m WHERE id <= 4 ORDER BY id
+    FAIL 41-math-bits #37: SELECT pi() * 2 = 2 * pi(), mod(10, 3) + 0.5, trunc(-0.5), ceil(-0.5)
+    FAIL 42-text-funcs #10: SELECT id, char(unicode(s)), unicode(s), hex(s), octet_length(s), length(s) FROM w ORDER B
+    FAIL 43-interactions #10: SELECT json_object('cust', c.name, 'orders', json_group_array(o.amount ORDER BY o.id)) FRO
+    FAIL 43-interactions #12: SELECT what FROM audit ORDER BY n DESC LIMIT 1
+    FAIL 43-interactions #30: SELECT count(*) FROM audit
+    FAIL 43-interactions #39: SELECT id, day FROM ord WHERE day >= '2024-05-01'
+    FAIL 43-interactions #43: SELECT what ->> 'amt' FROM audit ORDER BY n DESC LIMIT 1
+    FAIL 43-interactions #45: SELECT id, amt FROM ord WHERE cust_id = 3 ORDER BY id
+    FAIL 43-interactions #51: SELECT name, tag FROM tags ORDER BY name, tag
+    FAIL 43-interactions #52: SELECT name, json_array_length(meta, '$.tags') FROM cust ORDER BY id
+    FAIL 43-interactions #56: SELECT id, amt, cume_dist() OVER (ORDER BY amt GROUPS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
+    FAIL 44-errors-xl #2: CREATE TRIGGER bad2 INSTEAD OF INSERT ON t BEGIN INSERT INTO log VALUES ('x'); END
+    FAIL 44-errors-xl #3: CREATE TRIGGER bad3 BEFORE INSERT ON tv BEGIN INSERT INTO log VALUES ('x'); END
+    FAIL 44-errors-xl #4: CREATE TRIGGER bad4 AFTER INSERT ON t BEGIN INSERT INTO log VALUES ('x') RETURNING *; END
+    FAIL 44-errors-xl #15: SELECT msg FROM log ORDER BY msg
+    FAIL 44-errors-xl #26: CREATE VIEW v_bad AS SELECT nosuch FROM t
+    FAIL 44-errors-xl #28: CREATE VIEW v_cols (p, q) AS SELECT id FROM t
+    FAIL 44-errors-xl #31: UPDATE tv SET a = 'q'
+    FAIL 44-errors-xl #32: DELETE FROM tv
+    FAIL 44-errors-xl #61: SELECT id, sum(b) OVER (ORDER BY a, b RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t
+    FAIL 44-errors-xl #63: DROP VIEW v_bad
+    FAIL 44-errors-xl #64: DROP VIEW v_cols
+    FAIL 44-errors-xl #85: CREATE TABLE gen (a INTEGER, b AS (a + 1), c AS (sum(a)))
+    FAIL gen-where-03 #6: SELECT id, f, CAST(d AS NUMERIC) FROM g WHERE a != 0 ORDER BY f DESC, id
+    FAIL gen-where-05 #35: SELECT id, e < c, CAST(a AS TEXT) FROM g WHERE c >= '' ORDER BY a, b DESC, id LIMIT 2
+    FAIL gen-groupby-01 #4: SELECT b > 2, c IS NULL, max(a) - min(a), count(e), avg(b) FROM g GROUP BY b > 2, c IS NUL
+    FAIL gen-groupby-01 #16: SELECT length(c), a, sum(e), min(d) FROM g GROUP BY length(c), a ORDER BY 1, 2
+    FAIL gen-groupby-01 #25: SELECT e, d, min(e), count(DISTINCT a) FROM g GROUP BY e, d ORDER BY 1 DESC, 2
+    FAIL gen-groupby-01 #31: SELECT length(c), e, avg(DISTINCT b), group_concat(id, '-' ORDER BY id DESC), string_agg(f
+    FAIL gen-groupby-01 #33: SELECT a % 3, c, count(e) FROM g WHERE b IS NOT NULL GROUP BY a % 3, c ORDER BY 1 DESC, 2
+    FAIL gen-groupby-01 #35: SELECT e, b, count(a), count(*) FILTER (WHERE e IS NULL) FROM g GROUP BY e, b HAVING max(b
+    FAIL gen-groupby-02 #11: SELECT a, length(c), count(e) FROM g GROUP BY a, length(c) ORDER BY 1 DESC, 2 DESC
+    FAIL gen-groupby-02 #17: SELECT upper(f), b, avg(b), count(DISTINCT lower(f)) FROM g GROUP BY upper(f), b ORDER BY 
+    FAIL gen-groupby-02 #30: SELECT a, e, count(*), group_concat(id, '-' ORDER BY id DESC), avg(b) FROM g WHERE f <= 'b
+    FAIL gen-groupby-02 #32: SELECT a % 3, b > 2, count(*), group_concat(c, ',' ORDER BY id) FROM g GROUP BY a % 3, b >
+    FAIL gen-groupby-02 #33: SELECT b, upper(f), min(d), total(a) FROM g GROUP BY b, upper(f) HAVING sum(a) > 10 ORDER 
+    FAIL gen-groupby-02 #34: SELECT b > 2, e, group_concat(id, '-' ORDER BY id DESC), max(b), count(e) FROM g WHERE b I
+    FAIL gen-groupby-02 #36: SELECT b, a, sum(a), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY b, a ORDER BY 1, 2
+    FAIL gen-groupby-03 #3: SELECT b, upper(f), avg(a), sum(a), count(*) FROM g WHERE c <= e GROUP BY b, upper(f) ORDE
+    FAIL gen-groupby-03 #6: SELECT typeof(e), a % 3, sum(DISTINCT a), total(a), max(a) - min(a) FROM g GROUP BY typeof
+    FAIL gen-groupby-03 #13: SELECT a, e, count(*), max(e) FROM g WHERE d IS NOT '3' GROUP BY a, e HAVING min(e) < 5 OR
+    FAIL gen-json-01 #2: SELECT json_array(doc ->> '$.Tag', json_quote(doc -> '$.id')) FROM j WHERE id = 5
+    FAIL gen-json-01 #3: SELECT json_remove(doc, '$') FROM j WHERE id = 7
+    FAIL gen-json-01 #6: SELECT json_array(doc ->> '$[3][2]', json_quote(doc -> '$[3][1]')) FROM j WHERE id = 4
+    FAIL gen-json-01 #9: SELECT e.key, e.value, e.type, e.atom, e.fullkey, e.path FROM j, json_each(j.doc) AS e WHE
+    FAIL gen-json-01 #11: SELECT json_array(doc ->> 'id', json_quote(doc -> 'Tag')) FROM j WHERE id = 5
+    FAIL gen-json-01 #12: SELECT e.key, e.value, e.type, e.atom, e.fullkey, e.path FROM j, json_each(j.doc, '$.id') 
+    FAIL gen-json-01 #13: SELECT json_array(doc ->> '$', json_quote(doc -> '$')) FROM j WHERE id = 5
+    FAIL gen-json-01 #33: SELECT json_insert(doc, '$[0].z9', json_array(1, 'x', NULL), '$[0].new', '[1,2]') FROM j W
+    FAIL gen-json-01 #61: SELECT json_set(doc, '$.k1.name', json('[1,2]')) FROM j WHERE id = 1
+    FAIL gen-json-01 #65: SELECT key, value, type FROM json_each('[{"Tag":"x","k1":568,"b":false,"list":"true"},"it'
+    FAIL gen-json-01 #87: SELECT json_set(doc, '$.k1.z9', 70, '$."x y".z9', json_array(1, 'x', NULL)) FROM j WHERE i
+    FAIL gen-json-01 #90: SELECT json_remove(doc, '$') FROM j WHERE id = 1
+    FAIL gen-json-02 #4: SELECT json_set(doc, '$.name', json_object('q', 1, 'r', 'two'), '$.z9', '[1,2]') FROM j WH
+    FAIL gen-json-02 #17: SELECT key, value, type FROM json_each('{"n":"it''s","Tag":{"c":null,"k1":"12"},"name":["3
+    FAIL gen-json-02 #23: SELECT json_set(doc, '$.z9', NULL, '$.name', json_object('q', 1, 'r', 'two')) -> '$' FROM 
+    FAIL gen-json-02 #37: SELECT json_set(doc, '$[4].list.z9', json('[1,2]')) FROM j WHERE id = 3
+    FAIL gen-json-02 #43: SELECT doc -> 1, doc ->> -1 FROM j WHERE id = 3
+    FAIL gen-json-02 #53: SELECT json_remove(doc, '$') FROM j WHERE id = 8
+    FAIL gen-json-03 #14: SELECT e.key, e.value, e.type, e.atom, e.fullkey, e.path FROM j, json_each(j.doc, '$.c[3].
+    FAIL gen-json-03 #26: SELECT json_quote(json_array(1, 'x', NULL))
+    FAIL gen-json-03 #43: SELECT json_replace(doc, '$.c', json_object('q', 1, 'r', 'two')) FROM j WHERE id = 1
+    FAIL gen-json-03 #46: SELECT json_set(doc, '$."x y"[0].name', json('[1,2]'), '$."x y"[2].id', 1 = 1) FROM j WHER
+    FAIL gen-json-03 #49: SELECT json_insert(doc, '$.a', NULL, '$.z9', json('true')) FROM j WHERE id = 1
+    FAIL gen-json-03 #58: SELECT json_quote(json_object('q', 1, 'r', 'two'))
+    FAIL gen-json-03 #77: SELECT key, value, type FROM json_each('{"n":"a\\b","Tag":{"a":[-44.75,"naïve"],"b":-155,"
+    FAIL gen-json-03 #78: SELECT json_remove(doc, '$') FROM j WHERE id = 4
+    FAIL gen-json-03 #88: SELECT json_insert(doc, '$.a', json('true')) FROM j WHERE id = 5
+    FAIL gen-jsonagg #8: SELECT json_group_array(json_array(v, r) ORDER BY id) FROM s
+    FAIL gen-jsonagg #9: SELECT name FROM s WHERE NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'y') OR
+    FAIL gen-jsonagg #10: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #16: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #17: SELECT id, json_group_object(name, json_array(v, r)) OVER (ORDER BY id ROWS 2 PRECEDING) F
+    FAIL gen-jsonagg #21: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #24: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #25: SELECT name FROM s WHERE NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'blue')
+    FAIL gen-jsonagg #26: SELECT name FROM s WHERE NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'x') OR
+    FAIL gen-jsonagg #34: SELECT cat, json_group_object(name, json_array(v, r) ORDER BY id) FROM s WHERE json_array_
+    FAIL gen-jsonagg #44: SELECT name FROM s WHERE NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'green'
+    FAIL gen-jsonagg #46: SELECT json_group_array(json(tags) ORDER BY name DESC) FROM s WHERE json_array_length(tags
+    FAIL gen-jsonagg #48: SELECT cat, json_group_array(json_object(name, v) ORDER BY v, id) FROM s GROUP BY cat ORDE
+    FAIL gen-jsonagg #52: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #55: SELECT id, json_group_array(json(tags)) OVER (PARTITION BY cat ORDER BY r DESC, id ROWS BE
+    FAIL gen-jsonagg #56: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #57: SELECT json_group_array(json(tags) ORDER BY v, id) FILTER (WHERE json_array_length(tags) >
+    FAIL gen-jsonagg #58: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #59: SELECT json_group_array(json(tags) ORDER BY v, id) FROM s
+    FAIL gen-jsonagg #64: SELECT name FROM s WHERE NOT EXISTS (SELECT 1 FROM json_each(s.tags) WHERE value = 'o''k')
+    FAIL gen-date-01 #2: SELECT id, timediff(at, '1967-01-08T06:09:09Z') FROM ev ORDER BY id
+    FAIL gen-date-01 #14: SELECT datetime('2434089.5', '+79.5 hours', '-6043 minutes', '+8238 minutes'), strftime('%
+    FAIL gen-date-01 #19: SELECT date('2405949.5'), time('2128-01-16', '24 years'), time('1965-12-23 22:09:36.330', 
+    FAIL gen-date-01 #25: SELECT unixepoch('2444593.5', '35.5 hours', 'ceiling', '-25 months')
+    FAIL gen-date-01 #31: SELECT id, unixepoch(at) - unixepoch(at, '+14:59') FROM ev ORDER BY id
+    FAIL gen-date-01 #33: SELECT unixepoch('1950-02-18 10:31+04:30', '2581.25 days'), datetime('1935-10-14T20:18:14'
+    FAIL gen-date-01 #39: SELECT datetime('2056-07-06 19:36:34.674', '-04:11', '28 years'), timediff('1936-11-06 10:
+    FAIL gen-date-01 #40: SELECT julianday(2463913.75, 'floor', 'subsecond', '+14:54')
+    FAIL gen-date-01 #47: SELECT datetime(3852521195.25, 'auto')
+    FAIL gen-date-01 #56: SELECT id, unixepoch(at) - unixepoch(at, 'subsec', '1 day') FROM ev ORDER BY id
+    FAIL gen-date-01 #57: SELECT julianday('2011-04-13'), unixepoch('2085-01-01 07:56:44')
+    FAIL gen-date-01 #58: SELECT strftime('%p', '1917-06-23', '+189.5 hours', '+27 years', '38637.5 seconds', '-13:1
+    FAIL gen-date-01 #62: SELECT date('2427644.5', '+0016-11-11 04:41', '+14:17', '-09:08'), unixepoch('2001-09-22',
+    FAIL gen-date-01 #65: SELECT unixepoch('2437740.5', '+40 years', 'floor', '29194.5 seconds'), unixepoch(2448795.
+    FAIL gen-date-01 #79: SELECT id FROM ev WHERE date(at, '-06:18', 'weekday 5') < '1928-06-01' ORDER BY id
+    FAIL gen-date-01 #83: SELECT date('1967-11-17 03:50:25', '1 month', '-280.5 hours'), date('2101-06-10', '32 year
+    FAIL gen-date-02 #7: SELECT unixepoch('2448194.5', '5992 minutes', '15 years', '+16:44:22', '+763 days')
+    FAIL gen-date-02 #15: SELECT unixepoch('1980-08-17T01:50:34'), date('2109-09-12', '+31 years'), strftime('%u/%P'
+    FAIL gen-date-02 #17: SELECT julianday(2440644.875, '+31 years', '-0028-02-22', '51950.5 seconds', '-13 years'),
+    FAIL gen-date-02 #22: SELECT strftime('%l', '2397359.5', 'ceiling', '18 years'), timediff('2015-07-27', '02:08:0
+    FAIL gen-date-02 #29: SELECT julianday('1956-10-22T17:01:08', '+0020-01-20 20:43', '+07:37', 'start of year'), d
+    FAIL gen-date-02 #32: SELECT id, timediff(at, '1986-03-27 02:32:28.877') FROM ev ORDER BY id
+    FAIL gen-date-02 #40: SELECT id, datetime(at, '+23:27:12', '620.25 days') FROM ev ORDER BY id
+    FAIL gen-date-02 #45: SELECT datetime('2020-03-13 00:14:00.496', '7112 seconds', '-22:05:01', '+1 month', '+3611
+    FAIL gen-date-02 #48: SELECT datetime('2015-09-27', 'weekday 3', '-0013-05-00', '+22:20'), julianday('2066-09-03
+    FAIL gen-date-02 #52: SELECT unixepoch('2130-08-23 16:32:51'), unixepoch('15:18', '30 months', '+36 years'), dat
+    FAIL gen-date-02 #59: SELECT datetime('2147-01-01', '-2457 days', '+10:18', 'weekday 6', '-03:27:25')
+    FAIL gen-date-02 #62: SELECT time('2097-03-23', '1741 days', '-2836 minutes', '68684 seconds'), date('1907-01-25
+    FAIL gen-date-02 #65: SELECT strftime('%Y-%m-%d %H:%M:%f %s', -894850132, 'unixepoch', '-16:23:04')
+    FAIL gen-date-02 #66: SELECT id, timediff(at, 2463061) FROM ev ORDER BY id
+    FAIL gen-date-02 #69: SELECT unixepoch('2127-08-06 14:57:52.644', '-492 hours', '+67498.125 seconds'), time('214
+    FAIL gen-date-02 #73: SELECT timediff('2005-06-02T10:47:00', '2472724.5'), strftime('%m-%W-%I', 2411263.375, '43
+    FAIL gen-date-02 #76: SELECT julianday('09:13', '-10 hours', '+16:13', 'weekday 5'), datetime(2482627.375, 'auto
+    FAIL gen-date-02 #77: SELECT datetime('17:25', '-1782.5 days'), strftime('%s/%w/%m', '1896-08-02 19:25:24'), str
+    FAIL gen-date-02 #83: SELECT datetime(-276208925, 'auto')
+    FAIL gen-printf-01 #8: SELECT printf('-%x]% !4.10g%o', 67872, 673e7, 0xf183)
+    FAIL gen-printf-01 #10: SELECT printf('%%%0!14.3f and ', 409.25)
+    FAIL gen-printf-01 #13: SELECT printf('100%% %0G: %+ 1.12gx=', '2.5', 7533698.2)
+    FAIL gen-printf-01 #14: SELECT printf('%q', name), printf('%Q', name), printf('%w', name) FROM pf ORDER BY id
+    FAIL gen-printf-01 #41: SELECT printf(' and %*.4z %20u', 9, 'a"b', -32)
+    FAIL gen-printf-01 #47: SELECT printf('x=%17Q%0#*x ', 'hello', 13, 0x5a5dffff0000)
+    FAIL gen-printf-01 #65: SELECT printf('100%% %+ #15.6g%+!.7f[', 42e14, 3.333)
+    FAIL gen-printf-01 #67: SELECT printf(' %#!13.0f100%% %-1w: ', 26.75, 'a"b')
+    FAIL gen-printf-01 #71: SELECT printf('%%% 8.6f and %8w]%*.0f%%', 4.6789, '%d', 10, 7694696.05)
+    FAIL gen-printf-01 #73: SELECT printf('x=%.*f[%*.1w: ', 4, 58.125, -1, 'hello')
+    FAIL gen-printf-01 #74: SELECT printf(' and %+.3f%w-', 0.0, '%d')
+    FAIL gen-printf-01 #82: SELECT printf('|%.5e-%o %*u and ', '2.5', 37843, -2, -89)
+    FAIL gen-printf-02 #2: SELECT printf(']%,10u100%% ', -83)
+    FAIL gen-printf-02 #7: SELECT printf('%q', name), printf('%Q', name), printf('%w', name) FROM pf ORDER BY id
+    FAIL gen-printf-02 #9: SELECT printf('%4q%0#.3g', NULL, 287578.05)
+    FAIL gen-printf-02 #13: SELECT format('x=%w100%% %#*X]%.5s[', 'Hello World', 13, -47, '%d')
+    FAIL gen-printf-02 #14: SELECT format('100%% %0.2u100%% %*x%%', -61, -3, 0xaca3)
+    FAIL gen-printf-02 #19: SELECT printf('[%#2X%%%1d%,u%%', -1000, -186.25, -43)
+    FAIL gen-printf-02 #25: SELECT printf('100%% %1w %+5.14E', 'x y z', NULL)
+    FAIL gen-printf-02 #26: SELECT format(' and %,u100%% %+ 19.2E', -73, 38e-11)
+    FAIL gen-printf-02 #29: SELECT printf('100%% %q-', NULL)
+    FAIL gen-printf-02 #33: SELECT format('%-15o-%-16w: %X100%% ', 50602, NULL, 42081)
+    FAIL gen-printf-02 #36: SELECT printf(' %-*Q and %.8w]', 20, '', '%d')
+    FAIL gen-printf-02 #53: SELECT printf('%%%+ 6.7d %4.*g-', '22abc', 1, NULL)
+    FAIL gen-printf-02 #59: SELECT printf('x=%,.0d%%%-u ', -293328833339, -1)
+    FAIL gen-printf-02 #62: SELECT format(']%-#12.1G%%', 58857)
+    FAIL gen-printf-02 #64: SELECT printf(': %0*i%wx=%*.6s[', -6, '-76', 42, -6, 'hello')
+    FAIL gen-printf-02 #71: SELECT printf(' %.7w%.6w% d100%% ', 'it''s', '', -861)
+    FAIL gen-printf-02 #76: SELECT printf('%16Q: %9w%%%+18.6E%%', NULL, 'a"b', 944e10)
+    FAIL gen-printf-02 #78: SELECT format('%,d: %0*d|', -20, -10, NULL)
+    FAIL gen-printf-02 #89: SELECT printf('[%w%X%%', 2.5, -536)
+    FAIL gen-printf-02 #90: SELECT printf('[%Q[%+ .8f%%', NULL, 0.6789)
+    FAIL gen-math #64: SELECT atan2(360.0, -7), log(0.5, 7)
+    FAIL gen-cast #22: SELECT CAST(-9223372036854775808 AS INTEGER), typeof(CAST(-9223372036854775808 AS NUMERIC)
+    FAIL gen-rowval #1: SELECT count(*) FROM rv r1 JOIN rv r2 ON (r1.a, r1.b) = (r2.b, r2.c) AND r1.id < r2.id
+    FAIL gen-rowval #5: SELECT id FROM rv WHERE (a, b, c) NOT IN ((3, 2, 3), (0, 2, 3), (4, 3, 0), (1, 0, 1)) ORDE
+    FAIL gen-rowval #6: SELECT id FROM rv WHERE (a, b) IN ((3, 1), (0, 2), (2, 0)) ORDER BY id
+    FAIL gen-rowval #10: SELECT (1, 3, 4) IS NOT (4, 1, 0), (2, 3, 3) IS NOT (1, 1, 2), (1, 0) IN ((NULL, 1), (NULL
+    FAIL gen-rowval #20: SELECT id FROM rv WHERE (a, b) IN ((2, 3), (4, 4)) ORDER BY id
+    FAIL gen-rowval #28: SELECT id FROM rv WHERE (a, b) NOT IN ((2, 3), (2, 2)) ORDER BY id
+    FAIL gen-rowval #38: SELECT (0, 3) >= (NULL, 1), (2, 0) == (NULL, 3), (0, 3) IN ((NULL, 3), (1, 1))
+    FAIL gen-rowval #43: SELECT (3, 1, 1) <> (0, 2, 2), (3, 0, 0) = (2, 1, 3), (3, 0) IN ((3, NULL), (2, 1))
+    FAIL gen-rowval #49: SELECT id FROM rv WHERE (a, b, c) IN ((2, 0, 3), (2, 2, 3), (NULL, 3, 3)) ORDER BY id
+    FAIL gen-rowval #53: SELECT id FROM rv WHERE (a, b, c) IN ((4, 0, 1), (0, 4, 0)) ORDER BY id
+    FAIL gen-rowval #58: SELECT (4, 0, 0) = (2, 4, 3), (1, NULL, 0) IS NOT (0, 0, 3), (2, 1) IN ((0, 1), (3, 4))
+    FAIL gen-rowval #65: SELECT id FROM rv WHERE (a, b) NOT IN ((0, 2)) ORDER BY id
+    FAIL gen-rowval #66: SELECT id FROM rv WHERE (a, b) NOT IN ((3, NULL)) ORDER BY id
+    FAIL gen-rowval #71: SELECT (3, 3) > (3, 4), (1, NULL) <> (NULL, 1), (4, 3) IN ((2, 0), (0, 3))
+    FAIL gen-rowval #73: SELECT (2, 0) != (4, 0), (1, 2) != (0, 2), (3, 0) IN ((4, 2), (4, 2))
+    FAIL gen-rowval #75: SELECT (0, 4, 4) IS (1, 2, 2), (2, 0, 3) = (3, NULL, 4), (NULL, 1) IN ((0, 4), (3, 4))
+    FAIL gen-rowval #77: SELECT (4, 2, 3) IS NOT (0, 1, NULL), (2, 2, 3) == (3, 2, 1), (0, 2) IN ((0, 3), (4, 0))
+    FAIL gen-rowval #80: SELECT (0, 4) = (NULL, 2), (1, 1) IS (NULL, 0), (0, 4) IN ((1, 3), (0, 3))
+    FAIL gen-frames #6: SELECT id, count(k) OVER (ORDER BY k NULLS LAST RANGE BETWEEN 3 FOLLOWING AND UNBOUNDED FO
+    FAIL gen-frames #9: SELECT id, total(k) OVER (ORDER BY k DESC RANGE BETWEEN 0 PRECEDING AND 0 PRECEDING EXCLUD
+    FAIL gen-frames #15: SELECT id, count(k) OVER (PARTITION BY grp ORDER BY k NULLS LAST RANGE BETWEEN 1 FOLLOWING
+    FAIL gen-frames #19: SELECT id, max(v) OVER (ORDER BY k RANGE BETWEEN 1 FOLLOWING AND CURRENT ROW) FROM fr ORDE
+    FAIL gen-frames #23: SELECT id, max(v) OVER (ORDER BY k NULLS LAST GROUPS BETWEEN UNBOUNDED PRECEDING AND 0 FOL
+    FAIL gen-frames #32: SELECT id, sum(v) OVER (ORDER BY k GROUPS BETWEEN 1 FOLLOWING AND 0 PRECEDING EXCLUDE CURR
+    FAIL gen-frames #45: SELECT id, count(k) OVER (PARTITION BY grp ORDER BY k NULLS LAST GROUPS BETWEEN 0 FOLLOWIN
+    FAIL gen-frames #68: SELECT id, max(v) OVER (ORDER BY k NULLS LAST RANGE UNBOUNDED PRECEDING) FROM fr ORDER BY 
+    FAIL gen-dml-01 #28: SELECT count(*), max(seq) FROM log
+    FAIL gen-dml-01 #49: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-01 #72: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-01 #73: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-02 #8: INSERT INTO c (pid, v, note) VALUES (NULL, 165, NULL), (2, 174, 'y'), (NULL, 17, NULL) RET
+    FAIL gen-dml-02 #10: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-02 #24: SELECT count(*), max(seq) FROM log
+    FAIL gen-dml-02 #26: DELETE FROM c WHERE v > 109 RETURNING id
+    FAIL gen-dml-02 #40: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-02 #49: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-02 #72: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-02 #73: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-03 #8: UPDATE c SET pid = 2 WHERE id = 10
+    FAIL gen-dml-03 #9: INSERT INTO c (v) VALUES (75)
+    FAIL gen-dml-03 #12: INSERT INTO c (pid, v, note) VALUES (5, 160, 'x'), (2, 193, NULL)
+    FAIL gen-dml-03 #13: UPDATE c SET v = v * 2 WHERE pid = 5
+    FAIL gen-dml-03 #15: INSERT INTO c (v) VALUES (35)
+    FAIL gen-dml-03 #16: DELETE FROM c WHERE v > 211
+    FAIL gen-dml-03 #17: UPDATE p SET n = n + cc.v FROM (SELECT pid, count(*) AS v FROM c GROUP BY pid) AS cc WHERE
+    FAIL gen-dml-03 #18: DELETE FROM c WHERE pid IS NULL
+    FAIL gen-dml-03 #20: INSERT INTO c (pid, v, note) VALUES (NULL, 184, NULL), (3, 78, 'it''s'), (4, 171, NULL)
+    FAIL gen-dml-03 #21: SELECT id, name, n, label FROM p ORDER BY id
+    FAIL gen-dml-03 #23: INSERT INTO p (id, name, n) VALUES (NULL, 'e', 0), (NULL, 'c', 1) ON CONFLICT (name) DO UP
+    FAIL gen-dml-03 #29: INSERT INTO c (pid, v, note) VALUES (NULL, 69, NULL), (6, -1, NULL)
+    FAIL gen-dml-03 #31: INSERT INTO c (v) VALUES (78)
+    FAIL gen-dml-03 #32: INSERT INTO c (v) VALUES (62)
+    FAIL gen-dml-03 #34: UPDATE c SET (v, note) = (619, 'set') WHERE id = 24
+    FAIL gen-dml-03 #35: INSERT INTO c (pid, v, note) VALUES (3, 56, 'y'), (3, 102, NULL)
+    FAIL gen-dml-03 #36: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-03 #39: UPDATE p SET n = n + cc.v FROM (SELECT pid, count(*) AS v FROM c GROUP BY pid) AS cc WHERE
+    FAIL gen-dml-03 #41: UPDATE c SET (v, note) = (699, 'set') WHERE id = 5
+    FAIL gen-dml-03 #42: UPDATE c SET (v, note) = (7, 'set') WHERE id = 6
+    FAIL gen-dml-03 #44: DELETE FROM p WHERE n = 0
+    FAIL gen-dml-03 #47: UPDATE c SET (v, note) = (287, 'set') WHERE id = 22
+    FAIL gen-dml-03 #48: DELETE FROM c WHERE (pid, v) = (5, 25)
+    FAIL gen-dml-03 #51: DELETE FROM p WHERE id = 3
+    FAIL gen-dml-03 #52: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-03 #54: UPDATE c SET pid = 3 WHERE id = 24
+    FAIL gen-dml-03 #55: DELETE FROM c WHERE (pid, v) < (5, 54)
+    FAIL gen-dml-03 #56: UPDATE c SET v = v * 3 WHERE pid = 4
+    FAIL gen-dml-03 #58: SELECT p.name, count(c.id), sum(c.v) FROM p LEFT JOIN c ON c.pid = p.id GROUP BY p.id ORDE
+    FAIL gen-dml-03 #59: UPDATE c SET v = v + 30 WHERE id = 18
+    FAIL gen-dml-03 #62: INSERT INTO p (id, name, n) VALUES (8, 'd', 5) ON CONFLICT (name) DO UPDATE SET n = n + ex
+    FAIL gen-dml-03 #64: UPDATE c SET pid = 1 WHERE id = 19
+    FAIL gen-dml-03 #67: INSERT INTO c (v) VALUES (160)
+    FAIL gen-dml-03 #69: UPDATE c SET v = v + 1 WHERE pid = 2
+    FAIL gen-dml-03 #70: UPDATE c SET note = upper(coalesce(note, 'n')) WHERE v BETWEEN 83 AND 237
+    FAIL gen-dml-03 #71: SELECT id, name, n, label FROM p ORDER BY id
+    FAIL gen-dml-03 #72: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-03 #73: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-04 #22: INSERT INTO c (pid, v, note) VALUES (5, 122, NULL), (3, 131, NULL), (4, 12, 'y') RETURNING
+    FAIL gen-dml-04 #29: DELETE FROM c WHERE v > 77 RETURNING id
+    FAIL gen-dml-04 #53: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-04 #59: SELECT msg FROM log ORDER BY msg
+    FAIL gen-dml-04 #61: SELECT p.name, count(c.id), sum(c.v) FROM p LEFT JOIN c ON c.pid = p.id GROUP BY p.id ORDE
+    FAIL gen-dml-04 #66: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-04 #72: SELECT id, pid, v, note, big FROM c ORDER BY id
+    FAIL gen-dml-04 #73: SELECT msg FROM log ORDER BY msg

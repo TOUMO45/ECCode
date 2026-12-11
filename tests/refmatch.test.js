@@ -1,5 +1,5 @@
 'use strict';
-// The reference-match gate (/eccode:ref-build, PROTOCOL A93): eccode ref tokens | format | check.
+// The reference-match gate (/eccode:ref-build, PROTOCOL A93, v2 in A94): eccode ref tokens | rules | format | check | worst.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -29,15 +29,20 @@ function project(map, { cases = [], accepted } = {}) {
 }
 
 const ITEMS = [
-  { id: 'I1', section: 'Functions', feature: 'upper', probe: 'upper(', gen: true },
-  { id: 'I2', section: 'Functions', feature: 'lower', probe: 'lower(', gen: true },
-  { id: 'I3', section: 'Functions', feature: 'trim', probe: 'trim(' },
-  { id: 'I4', section: 'Operators', feature: 'concat', probe: '||' },
-  { id: 'I5', section: 'Operators', feature: 'arrow', probe: '->' },
-  { id: 'I6', section: 'Statements', feature: 'create table', probe: 'CREATE TABLE' },
-  { id: 'I7', section: 'Statements', feature: 'upsert', probe: 'ON CONFLICT DO NOTHING' },
+  { id: 'I1', section: 'Functions', feature: 'upper', probe: 'upper(', gen: true, rules: ['R001'] },
+  { id: 'I2', section: 'Functions', feature: 'lower', probe: 'lower(', gen: true, rules: ['R001'] },
+  { id: 'I3', section: 'Functions', feature: 'trim', probe: 'trim(', rules: ['R001'] },
+  { id: 'I4', section: 'Operators', feature: 'concat', probe: '||', rules: ['R002'] },
+  { id: 'I5', section: 'Operators', feature: 'arrow', probe: '->', rules: ['R002'] },
+  { id: 'I6', section: 'Statements', feature: 'create table', probe: 'CREATE TABLE', rules: ['R003'] },
+  { id: 'I7', section: 'Statements', feature: 'upsert', probe: 'ON CONFLICT DO NOTHING', rules: ['R003'] },
 ];
-const MAP = { brief: 'PROMPT.md', reference: 'a stand-in', runner: 'node run.js', items: ITEMS, notFeatures: [{ token: 'minisql', why: 'the product name' }] };
+const NOT_RULES = [
+  { rule: 'R004', why: 'the product name' },
+  { rule: 'R005', why: 'example values' },
+  { rule: 'R006', why: 'out of scope, as the brief says' },
+];
+const MAP = { brief: 'PROMPT.md', reference: 'a stand-in', runner: 'node run.js', items: ITEMS, notFeatures: [{ token: 'minisql', why: 'the product name' }], notRules: NOT_RULES };
 
 function goodCases() {
   const out = [];
@@ -75,7 +80,7 @@ test('the gate passes on a broad, agreeing suite; the CLI exits 0', () => {
 test('thin hand cases, thin generated cases, too few generated cases or files each fail the gate', () => {
   const cases = goodCases().filter((c) => !(c.input.includes('trim(') && c.input.endsWith(' 2')));
   const r = ref.gate(project(MAP, { cases }));
-  assert.ok(r.problems.some((p) => /fewer than 3 hand cases: I3 trim\( \(2\)/.test(p)), r.problems.join('\n'));
+  assert.ok(r.problems.some((p) => /too few hand cases .*I3 trim\( \(2 of 3\)/.test(p)), r.problems.join('\n'));
   const few = goodCases().filter((c) => !c.generated || Number(c.input.match(/\d+/)[0]) < 15);
   const r2 = ref.gate(project(MAP, { cases: few }));
   assert.ok(r2.problems.some((p) => /fewer than 20 generated cases: I1/.test(p)));
@@ -118,4 +123,83 @@ test('eccode ref tokens lists the unmapped tokens once a map exists', () => {
   const t = spawnSync(process.execPath, [CLI, 'ref', 'tokens'], { cwd: dir, encoding: 'utf8' });
   assert.strictEqual(t.status, 0);
   assert.match(t.stdout, /1 of \d+ tokens not mapped yet:\nminisql/);
+});
+
+test('briefRules: one rule per sentence, numbered in order, under its heading; backticks and quotes stay whole', () => {
+  const brief = [
+    '# Top', 'Intro line one.', 'It goes on. And ends here.', '',
+    '## Interface',
+    '- A statement ends with `;`. The last one may have no `;`.',
+    '- Comments are `-- like this` and `/* this */`. A statement that is empty or only comments is skipped and prints nothing.',
+    '  It continues on the next line.',
+    '1. Numbered rule. With "a quote. Inside it" kept.',
+    '| col | value |', '|---|---|', '| a | the first row value |',
+  ].join('\n');
+  const r = ref.briefRules(brief);
+  const texts = r.map((x) => x.text);
+  assert.deepStrictEqual(r.map((x) => x.id), texts.map((_, i) => `R${String(i + 1).padStart(3, '0')}`));
+  assert.ok(texts.includes('Intro line one.') && texts.includes('It goes on.') && texts.includes('And ends here.'));
+  assert.ok(texts.includes('A statement ends with `;`.'));
+  assert.ok(texts.includes('A statement that is empty or only comments is skipped and prints nothing.'), texts.join('|'));
+  assert.ok(texts.includes('It continues on the next line.'));
+  assert.ok(texts.includes('With "a quote. Inside it" kept.'));
+  assert.ok(texts.some((t) => /a the first row value/.test(t)));
+  assert.strictEqual(r.find((x) => /prints nothing/.test(x.text)).section, 'Interface');
+  assert.strictEqual(r[0].section, 'Top');
+});
+
+test('checkMap: every rule is in an item or in notRules with a reason; unknown rule ids fail', () => {
+  assert.deepStrictEqual(ref.checkMap(MAP, BRIEF).problems, []);
+  const left = ref.checkMap({ ...MAP, notRules: NOT_RULES.slice(1) }, BRIEF);
+  assert.deepStrictEqual(left.unmappedRules.map((r) => r.id), ['R004']);
+  assert.ok(left.problems.some((p) => /1 rule\(s\) of the brief are in no item's "rules"[\s\S]*R004 A name/.test(p)), left.problems.join('\n'));
+  const unknown = ref.checkMap({ ...MAP, items: [...ITEMS, { id: 'I8', section: 's', feature: 'f', probe: 'upper(', rules: ['R099'] }] }, BRIEF);
+  assert.ok(unknown.problems.some((p) => /rule id\(s\) the brief does not have.*R099/.test(p)));
+  const noWhy = ref.checkMap({ ...MAP, notRules: [...NOT_RULES.slice(1), { rule: 'R004', why: ' ' }] }, BRIEF);
+  assert.ok(noWhy.problems.some((p) => /notRules\[2\] needs "rule" and a "why"/.test(p)));
+  const badRules = ref.checkMap({ ...MAP, items: [{ ...ITEMS[0], rules: 'R001' }, ...ITEMS.slice(1)] }, BRIEF);
+  assert.ok(badRules.problems.some((p) => /"rules" is a list of rule ids/.test(p)));
+});
+
+test('an item needs one hand case per rule it lists, and at least 3', () => {
+  const four = { ...MAP, items: ITEMS.map((i) => (i.id === 'I3' ? { ...i, rules: ['R001', 'R002', 'R003', 'R001', 'R005'] } : i)), notRules: NOT_RULES.filter((n) => n.rule !== 'R005') };
+  const r = ref.gate(project(four, { cases: goodCases() }));
+  assert.ok(r.problems.some((p) => /I3 trim\( \(3 of 4\)/.test(p)), r.problems.join('\n'));
+  const more = goodCases().concat([{ file: 'hand.sql', input: 'select trim( 9', match: true, generated: false }]);
+  assert.deepStrictEqual(ref.gate(project(four, { cases: more })).problems, []);
+});
+
+test('worst: each mismatch counts for its most specific item, with want and got; the CLI prints it', () => {
+  const cases = goodCases();
+  // upper( is in 1,000+ cases and trim( in 3, so both mismatches count for trim (I3), not upper.
+  cases.push({ file: 'hand.sql', input: "select upper(trim(' a b '))", match: false, generated: false, want: '"A B"', got: '"A b"' });
+  cases.push({ file: 'hand.sql', input: 'select trim( 7 )', match: false, generated: false });
+  // || is rarer than trim(: this one counts for I4.
+  cases.push({ file: 'hand.sql', input: "select trim('x') || 'y'", match: false, generated: false });
+  const dir = project(MAP, { cases });
+  ref.gate(dir);
+  const w = ref.worst(dir);
+  assert.strictEqual(w.mismatches, 3);
+  assert.strictEqual(w.items[0].id, 'I3');
+  assert.strictEqual(w.items[0].mismatches, 2);
+  assert.strictEqual(w.items[0].examples[0].want, '"A B"');
+  assert.deepStrictEqual(w.items.map((i) => [i.id, i.mismatches]), [['I3', 2], ['I4', 1]]);
+  const c = spawnSync(process.execPath, [CLI, 'ref', 'worst', '--limit', '1'], { cwd: dir, encoding: 'utf8' });
+  assert.strictEqual(c.status, 0, c.stderr);
+  assert.match(c.stdout, /3 of \d+ cases mismatch[\s\S]*I3 trim \[trim\(\]: 2 of \d+ cases[\s\S]*want "A B"\n\s+got {2}"A b"/);
+  assert.doesNotMatch(c.stdout, /I4/);
+});
+
+test('eccode ref rules lists every rule, then only the unmapped ones once a map exists; a big suite gets a note', () => {
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'ecc-ref-'));
+  fs.writeFileSync(path.join(plain, 'PROMPT.md'), BRIEF);
+  const all = spawnSync(process.execPath, [CLI, 'ref', 'rules'], { cwd: plain, encoding: 'utf8' });
+  assert.match(all.stdout, /^6 rules in the brief[\s\S]*R006 \[Brief\] Out of scope/);
+  const dir = project({ ...MAP, notRules: NOT_RULES.slice(0, 2) });
+  const left = spawnSync(process.execPath, [CLI, 'ref', 'rules'], { cwd: dir, encoding: 'utf8' });
+  assert.match(left.stdout, /^1 of 6 rules not mapped yet[\s\S]*R006/);
+  const big = goodCases().concat(Array.from({ length: 8000 }, (_, i) => ({ file: 'gen-0.sql', input: `select upper('${i}x')`, match: true, generated: true })));
+  const r = ref.gate(project(MAP, { cases: big }));
+  assert.deepStrictEqual(r.problems, []);
+  assert.match(r.summary.note, /3,000-8,000 run faster/);
 });

@@ -2931,3 +2931,87 @@ Anthropic API.
 - Paid plan, unchanged: pair 1 (one cc-plain and one cc-ref build, run at the same time), then pair 2. A build that
   its $7 cap stops is graded as it stands and counts. If pair 1 alone spends so much that pair 2 could pass the
   $30 cap, pair 2 is not started and the result is reported as one pair.
+- Pair 1 started 11 Dec, 19:44 UTC. The first launch (labels `a93-*-s1`) was stopped after 30 seconds and
+  started again under labels `a93b-*-s1`, detached from the tool that launched it: that tool ends a command after
+  2 hours, which would have cut a build and forced a resume, likely in one arm only. The stopped pair spent
+  $0.013; it stays in the ledger and its files are in `/home/user/harness/a93-aborted/`. Neither was graded.
+
+#### A93, result of pair 1, and why pair 2 is not run (11 Dec)
+| build | checks passed of 4,475 | time | spend (ledger) | stop |
+|---|---|---|---|---|
+| cc-plain (Haiku 5.5 alone) | 4,115 (92.0%) | 20.5 min | $1.58 | done |
+| cc-ref (Haiku 5.5 + `/eccode:ref-build`) | 806 (18.0%) | 103 min | $7.01 | the $7 build cap |
+
+- cc-plain matches the free Haiku probes (89.5% and 92.6%). Its misses are in 52 of the 85 groups, most in the
+  generated ones (gen-dml-03 38, gen-jsonagg 20, gen-printf-02 20, gen-date-02 19, gen-rowval 18, 33-alter 16).
+- cc-ref followed the method: a map of 399 items (302 marked `gen`), a runner against `node:sqlite`, 12 tester
+  agents (shares A-L) writing about 35,600 cases (2,950 hand) before any product code, then the lead wrote the
+  engine itself (6,350 lines), ran the cases (85.0% matched at 20:57), and started three fix agents (dates, printf,
+  JSON). The cap stopped it during those fixes, before its gate passed. It was graded as it stood, as written.
+- Why 806: the grader's scripts put empty statements between real ones (a lone comment, then `;`). The brief
+  says (section 1): "A statement that is empty or only comments is skipped and prints nothing." The engine's
+  splitter keeps a lone `;` as a statement and prints an error for it, so every later answer in a group is out of
+  line. The map is built from the brief's backticked names, and this rule has none: no item and no case covered it.
+- Diagnosis only, not a result: the same engine with that one line fixed (`src/split.js`, in a copy) passes
+  4,151 of 4,475 (92.8%): 0.8 points above cc-plain, at 4.4 times the spend. File:
+  `runner/results/a93-probes/diag-ref-s1-emptyfix.tap`.
+- Where the $7 went: 355 of the 575 requests had prompts above 100K tokens, which Haiku 5.5 bills at five times
+  the base price; they cost $6.24. The lead's own context (it wrote the whole engine) carried most of them.
+- The rule: B = 4,115, E = 806, E - B = -73 points. Pair 2 cannot change the verdict: even a perfect second
+  cc-ref build would give E = 2,640.5 (59.0%), below B. So pair 2 is not run.
+- **Verdict (A93): `/eccode:ref-build` as built does not close the gap; in this run it made the result much
+  worse.** Spent: $9.67 of the $30 (ledger), $20.33 left.
+
+### A94. ref-build v2: the same test, with the three causes A93 showed fixed (design written 11 Dec, before it is built or run; inside the user's $30 cap)
+*Why another try.* A93's cc-ref build lost for three reasons that its logs show, none of them about whether
+independent differential testing helps:
+1. *The map missed a rule written in plain words.* Items came only from backticked names; the brief's sentence
+   "A statement that is empty or only comments is skipped and prints nothing." had no item, no case, and cost 3,345
+   checks.
+2. *The product came late.* Twelve testers wrote 35,600 cases for 25 minutes before any code; the cap then stopped
+   the fixes. A plain Haiku build is complete in about 20 minutes.
+3. *Long prompts.* Haiku 5.5 bills a request whose prompt passes 100K tokens at five times the price; 355 of 575
+   requests did, mostly the lead, which wrote the whole engine and then kept testing and fixing in that context.
+
+*The change (v2 of `/eccode:ref-build`), derived from those three alone:*
+1. Rules: `eccode ref rules` numbers every sentence of the brief (R001, R002, ...). Each item lists the rules it
+   tests (`"rules"`), or a rule is set aside in `notRules` with a reason. The gate fails while a rule is unmapped,
+   and an item needs at least as many hand cases as it has rules (and at least 3).
+2. Order and roles: the lead stays a coordinator with a small context. It writes the map and the runner; one
+   fresh builder agent writes the whole product first, in one pass, and commits it; then the testers (at most 6,
+   at most 4 at once) write the cases; then fresh fixer agents (at most 3 at once, each on its own files) fix
+   mismatches in rounds, committing after each. The product is runnable and committed from the first build on.
+3. Size: 3,000-8,000 cases in all (generators 30-60 cases per `gen` item; `gen` on a quarter to a third of the
+   items); the runner must run the whole suite in under 2 minutes; `eccode ref worst` gives fixers a short list of
+   the items with the most mismatches, with examples, so no agent reads the whole suite. Every agent is told to
+   keep its context small: read files by ranges and searches, print short outputs.
+- The gate's other thresholds stay as in A93.
+
+*Plan and rule (written now).* Same suite (minisql-xl), same harness, same model, same $7 build cap.
+- Before any paid run: the plugin's tests pass, the new CLI parts are tested, and the v2 arm is checked end to
+  end at zero cost.
+- Then one cc-ref2 build. B = 4,115 (cc-plain, A93), G = 8.25 points (A93 calibration: Fable mean 4,444,
+  Haiku mean 4,075), so the bar is B + G/2 = 4,300 checks (96.1%).
+  - Below 4,300: stop. Verdict: v2 does not close the gap. Total spend at most $16.67.
+  - At or above 4,300: one more cc-plain and one more cc-ref2 build, at the same time (at most $8.60 more, about
+    $25.30 in all). Then A93's rule on the two pairs: v2 closes the gap if E - B is at least G/2 and cc-ref2's
+    lower build beats cc-plain's higher; Haiku with ECCode reaches Fable's level if E is at least 4,399 (Fable's
+    mean minus 1 point).
+- A build the $7 cap stops is graded as it stands. Nothing is fixed by hand. The ledger's $30 ceiling stays.
+
+#### A94, as built and checked at zero cost (11 Dec, before the paid build)
+- One change from the design above: fixers run *one at a time*, not up to 3 at once. In one SQL engine most
+  fixes touch shared files (the parser, the evaluator), so parallel fixers would overwrite each other's work.
+  This is set before any paid run.
+- Built: `eccode ref rules` (217 rules for the minisql-xl brief), rule coverage in `eccode ref check`, one hand
+  case per rule, `eccode ref worst` (each mismatch counted once, for its most specific item), the `ref-builder`
+  and `ref-fixer` agents, and the rewritten skill and command.
+- Checks: `tests/refmatch.test.js` 12 of 12 pass; `npm test` 1,860 tests, 1,794 pass, 0 fail, 66 skipped;
+  validate-toolkit passes (21 agents, 14 skills, 17 commands).
+- Zero-cost run `cc-r2-e2e1` (real Claude Code, scripted fake model, $0): the command expands, the skill
+  launches, the three agents are listed to the model, and in the sandbox `eccode ref rules` prints 217 rules and
+  `eccode ref worst` exits 2 with a clear message when there is no map. A first attempt hung because my test
+  script had a quoting error (the fake model never started); it was stopped, fixed and rerun. It was not a
+  plugin fault.
+- Logs: from this commit on, committed run logs write the model as a short name (`haiku-5.5`) instead of its API
+  id. Nothing else in them is changed. The unedited logs stay outside the repository.

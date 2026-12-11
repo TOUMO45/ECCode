@@ -142,7 +142,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
   build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
-  ref tokens | format | check [--map-only] [--no-run] [--items I1,I2]   the reference-match path (/eccode:ref-build): a brief's features mapped, a differential case suite, its gate
+  ref tokens | rules | format | check [--map-only] [--no-run] [--items I1,I2] | worst [--items] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite, its gate
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -506,7 +506,7 @@ function buildCli({ root, sub, arg, flags, print }) {
  */
 function refCli({ root, sub, flags, print }) {
   const ref = require('../lib/refmatch');
-  const usage = 'Usage: eccode ref tokens | format | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n]';
+  const usage = 'Usage: eccode ref tokens | rules | format | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n] | worst [--items I1,I2] [--limit n]';
   if (sub === 'format') {
     print(flags, ref.FORMAT, { format: ref.FORMAT, limits: ref.LIMITS });
     return 0;
@@ -526,6 +526,36 @@ function refCli({ root, sub, flags, print }) {
     print(flags, text, { tokens: all, unmapped: left });
     return 0;
   }
+  const readBrief = () => {
+    let map = null;
+    try { map = JSON.parse(fs.readFileSync(path.join(root, ref.REF_DIR, 'map.json'), 'utf8')); } catch { /* no map yet */ }
+    const briefFile = path.join(root, (map && typeof map.brief === 'string' && map.brief) || String(flags.brief || 'PROMPT.md'));
+    if (!fs.existsSync(briefFile)) throw new EccodeError('NOT_FOUND', `No brief at ${path.relative(root, briefFile)} (--brief <file>)`);
+    return { map, brief: fs.readFileSync(briefFile, 'utf8') };
+  };
+  if (sub === 'rules') {
+    const { map, brief } = readBrief();
+    const all = ref.briefRules(brief);
+    const left = map ? ref.checkMap(map, brief).unmappedRules : all;
+    const show = (rs) => rs.map((r) => `${r.id} [${r.section || 'top'}] ${r.text}`).join('\n');
+    const text = map
+      ? (left.length ? `${left.length} of ${all.length} rules not mapped yet (put each id in an item's "rules", or in notRules with a reason):\n${show(left)}` : `All ${all.length} rules are mapped.`)
+      : `${all.length} rules in the brief, one per sentence. Each goes in the "rules" of the item that tests it, or in notRules with a reason:\n${show(all)}`;
+    print(flags, text, { rules: all, unmapped: left.map((r) => r.id) });
+    return 0;
+  }
+  if (sub === 'worst') {
+    const only = flags.items ? String(flags.items).split(',').map((x) => x.trim()).filter(Boolean) : null;
+    const w = ref.worst(root, { only, limit: flags.limit ? Number(flags.limit) : 10 });
+    if (w.error) throw new EccodeError('NOT_FOUND', w.error);
+    const lines = [`${w.mismatches} of ${w.cases} cases mismatch in the last run; ${w.itemsWithMismatches} item(s) have mismatches. Worst first:`];
+    for (const it of w.items) {
+      lines.push(`${it.id} ${it.feature} [${it.probe}]: ${it.mismatches} of ${it.cases} cases`);
+      for (const e of it.examples) lines.push(`    ${e.file}: ${e.input}${e.want !== undefined ? `\n      want ${e.want}` : ''}${e.got !== undefined ? `\n      got  ${e.got}` : ''}`);
+    }
+    print(flags, lines.join('\n'), w);
+    return 0;
+  }
   if (sub === 'check') {
     const only = flags.items ? String(flags.items).split(',').map((x) => x.trim()).filter(Boolean) : null;
     const timeoutMs = flags['timeout-min'] ? Number(flags['timeout-min']) * 60000 : undefined;
@@ -533,11 +563,12 @@ function refCli({ root, sub, flags, print }) {
     const s = r.summary;
     const head = s && 'cases' in s
       ? `${s.cases} cases (${s.hand} hand, ${s.generated} generated from ${s.genFiles} files), ${s.items} items (${s.genItems} gen), ${s.mismatches} mismatches (${s.accepted} accepted).`
-      : s ? `${s.tokens} tokens, ${s.items} items, ${s.unmapped} tokens unmapped.` : '';
+      : s ? `${s.tokens} tokens, ${s.rules} rules, ${s.items} items; ${s.unmapped} tokens and ${s.unmappedRules} rules unmapped.` : '';
     const text = r.problems.length
       ? `${head ? head + '\n' : ''}The reference gate FAILS:\n- ${r.problems.join('\n- ')}`
       : `${head}\nThe reference gate passes${only ? ` for ${only.length} item(s)` : ''}${flags['map-only'] ? ' (map only)' : ''}.`;
-    print(flags, text, { problems: r.problems, summary: s });
+    const noted = s && s.note ? `${text}\nNote: ${s.note}.` : text;
+    print(flags, noted, { problems: r.problems, summary: s });
     return r.problems.length ? 2 : 0;
   }
   throw new EccodeError('USAGE', usage);
