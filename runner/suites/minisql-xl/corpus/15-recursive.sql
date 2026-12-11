@@ -1,0 +1,21 @@
+CREATE TABLE emp (id INTEGER PRIMARY KEY, name TEXT, boss INTEGER);
+INSERT INTO emp VALUES (1, 'root', NULL), (2, 'ann', 1), (3, 'bob', 1), (4, 'cid', 2), (5, 'dot', 4), (6, 'eli', 3), (7, 'fay', 4);
+CREATE TABLE edge (a INTEGER, b INTEGER);
+INSERT INTO edge VALUES (1, 2), (2, 3), (3, 1), (3, 4), (4, 5);
+-- checks
+WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 10) SELECT x FROM n;
+WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100) SELECT sum(x), count(*) FROM n;
+WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5) SELECT x FROM n;
+WITH RECURSIVE fib(i, a, b) AS (SELECT 1, 0, 1 UNION ALL SELECT i + 1, b, a + b FROM fib WHERE i < 20) SELECT i, a FROM fib;
+WITH RECURSIVE f(n, v) AS (SELECT 1, 1 UNION ALL SELECT n + 1, v * (n + 1) FROM f WHERE n < 15) SELECT n, v FROM f;
+WITH RECURSIVE sub(id, name, depth) AS (SELECT id, name, 0 FROM emp WHERE id = 2 UNION ALL SELECT e.id, e.name, sub.depth + 1 FROM emp e JOIN sub ON e.boss = sub.id) SELECT name, depth FROM sub ORDER BY depth, name;
+WITH RECURSIVE up(id, name, boss) AS (SELECT id, name, boss FROM emp WHERE name = 'dot' UNION ALL SELECT e.id, e.name, e.boss FROM emp e JOIN up ON e.id = up.boss) SELECT name FROM up;
+WITH RECURSIVE path(id, p) AS (SELECT id, name FROM emp WHERE boss IS NULL UNION ALL SELECT e.id, path.p || '/' || e.name FROM emp e JOIN path ON e.boss = path.id) SELECT p FROM path ORDER BY p;
+WITH RECURSIVE r(n) AS (SELECT 1 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n FROM r ORDER BY n;
+WITH RECURSIVE r(n) AS (SELECT 4 UNION SELECT b FROM edge JOIN r ON edge.a = r.n) SELECT n FROM r ORDER BY n;
+WITH RECURSIVE r(n, d) AS (SELECT 1, 0 UNION ALL SELECT b, d + 1 FROM edge JOIN r ON edge.a = r.n WHERE d < 6) SELECT n, d FROM r ORDER BY d, n;
+WITH RECURSIVE s(x) AS (SELECT 'a' UNION ALL SELECT x || 'b' FROM s WHERE length(x) < 6) SELECT group_concat(x, ',') FROM s;
+WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x * 2 FROM c WHERE x < 1000) SELECT x FROM c ORDER BY x DESC;
+WITH RECURSIVE digits(d) AS (SELECT 0 UNION ALL SELECT d + 1 FROM digits WHERE d < 9) SELECT count(*) FROM digits a, digits b WHERE a.d + b.d = 9;
+WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 2 FROM t WHERE n < 9) SELECT n FROM t;
+WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 3) SELECT a.x, b.x FROM cnt a, cnt b ORDER BY a.x, b.x;

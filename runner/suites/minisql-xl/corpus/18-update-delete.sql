@@ -1,0 +1,37 @@
+-- use: shop
+-- checks
+UPDATE products SET stock = stock - 1 WHERE stock > 0;
+SELECT id, stock FROM products ORDER BY id;
+UPDATE products SET price = price * 2, name = upper(name) WHERE category = 'office';
+SELECT id, name, price FROM products ORDER BY id;
+UPDATE products SET category = 'misc' WHERE category IS NULL;
+SELECT category, count(*) FROM products GROUP BY category ORDER BY 1;
+UPDATE customers SET tier = (SELECT max(tier) FROM customers) WHERE tier IS NULL;
+SELECT id, tier FROM customers ORDER BY id;
+UPDATE customers SET city = 'Lisbon' WHERE lower(city) = 'lisbon' OR city IS NULL;
+SELECT city, count(*) FROM customers GROUP BY city ORDER BY city;
+UPDATE orders SET qty = qty + 1 WHERE customer_id IN (SELECT id FROM customers WHERE tier = 1);
+SELECT id, qty FROM orders ORDER BY id;
+UPDATE orders SET discount = 0 WHERE discount IS NULL AND qty < 3;
+SELECT id, discount FROM orders ORDER BY id;
+UPDATE orders SET qty = 0 WHERE id = 999;
+UPDATE customers SET id = 2 WHERE id = 1;
+SELECT count(*) FROM customers;
+UPDATE customers SET name = NULL WHERE id = 3;
+SELECT name FROM customers WHERE id = 3;
+UPDATE nope SET a = 1;
+UPDATE customers SET nope = 1;
+UPDATE customers SET id = id + 10 WHERE id > 4;
+SELECT id, name FROM customers ORDER BY id;
+DELETE FROM orders WHERE product_id NOT IN (SELECT id FROM products);
+SELECT count(*) FROM orders;
+DELETE FROM orders WHERE customer_id IS NULL OR qty > 9;
+SELECT id FROM orders ORDER BY id;
+DELETE FROM customers WHERE id NOT IN (SELECT customer_id FROM orders);
+SELECT id FROM customers ORDER BY id;
+DELETE FROM customers WHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS NOT NULL);
+SELECT id FROM customers ORDER BY id;
+DELETE FROM products WHERE 0;
+DELETE FROM orders;
+SELECT count(*) FROM orders;
+SELECT count(*) FROM orders WHERE 1;

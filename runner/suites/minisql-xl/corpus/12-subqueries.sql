@@ -1,0 +1,34 @@
+-- use: shop
+-- checks
+SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders) ORDER BY id;
+SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders) ORDER BY id;
+SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS NOT NULL) ORDER BY id;
+SELECT name FROM products WHERE id NOT IN (SELECT product_id FROM orders) ORDER BY id;
+SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.qty > 3) ORDER BY id;
+SELECT name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id) ORDER BY id;
+SELECT name, (SELECT count(*) FROM orders o WHERE o.customer_id = c.id) AS n FROM customers c ORDER BY id;
+SELECT name, (SELECT max(day) FROM orders o WHERE o.customer_id = c.id) FROM customers c ORDER BY id;
+SELECT name, (SELECT sum(qty) FROM orders o WHERE o.customer_id = c.id) FROM customers c ORDER BY id;
+SELECT (SELECT name FROM customers WHERE id = 3);
+SELECT (SELECT name FROM customers WHERE id = 99);
+SELECT (SELECT id FROM customers ORDER BY id DESC);
+SELECT name FROM products WHERE price > (SELECT avg(price) FROM products) ORDER BY id;
+SELECT name FROM products p WHERE price > (SELECT avg(price) FROM products q WHERE q.category = p.category) ORDER BY id;
+SELECT id, qty FROM orders WHERE qty = (SELECT max(qty) FROM orders);
+SELECT * FROM (SELECT customer_id, sum(qty) AS s FROM orders GROUP BY customer_id) WHERE s > 3 ORDER BY customer_id;
+SELECT t.c, t.n FROM (SELECT city AS c, count(*) AS n FROM customers GROUP BY city) AS t ORDER BY t.n DESC, t.c;
+SELECT count(*) FROM (SELECT DISTINCT city FROM customers);
+SELECT avg(s) FROM (SELECT sum(qty) AS s FROM orders GROUP BY customer_id);
+SELECT x.name, y.total FROM customers x JOIN (SELECT customer_id, sum(qty) AS total FROM orders GROUP BY customer_id) y ON y.customer_id = x.id ORDER BY x.id;
+SELECT name FROM customers WHERE tier = (SELECT tier FROM customers WHERE name = 'Ana') ORDER BY id;
+SELECT name FROM customers WHERE tier IN (SELECT tier FROM customers WHERE city = 'Lisbon') ORDER BY id;
+SELECT 3 IN (SELECT id FROM customers), 30 IN (SELECT id FROM customers), NULL IN (SELECT id FROM customers);
+SELECT 30 IN (SELECT tier FROM customers), 30 NOT IN (SELECT tier FROM customers), 2 NOT IN (SELECT tier FROM customers);
+SELECT EXISTS (SELECT 1 FROM orders WHERE qty > 9), EXISTS (SELECT 1 FROM orders WHERE qty > 99);
+SELECT name FROM customers WHERE id IN (1, 3, NULL) ORDER BY id;
+SELECT name FROM customers WHERE id NOT IN (1, 3, NULL) ORDER BY id;
+SELECT name, (SELECT p.name FROM orders o JOIN products p ON p.id = o.product_id WHERE o.customer_id = c.id ORDER BY o.qty DESC, o.id LIMIT 1) FROM customers c ORDER BY c.id;
+SELECT o.id FROM orders o WHERE o.qty > (SELECT avg(qty) FROM orders i WHERE i.customer_id = o.customer_id) ORDER BY o.id;
+SELECT DISTINCT customer_id FROM orders WHERE product_id IN (SELECT id FROM products WHERE category = 'office') ORDER BY 1;
+SELECT name FROM customers ORDER BY (SELECT count(*) FROM orders o WHERE o.customer_id = customers.id) DESC, id;
+SELECT city, (SELECT count(*) FROM customers c2 WHERE c2.city = c1.city) FROM customers c1 ORDER BY id;
