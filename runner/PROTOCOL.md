@@ -2911,3 +2911,23 @@ A93 stands: two cc-plain and two cc-ref builds with Haiku 5.5, one pair at a tim
 $1.07 spent and capped at $30 in all, $7 per build; the decision rule as written. Before any paid run: the plugin's
 tests pass, `eccode ref check` is tested, and the new arm is checked end to end at zero cost through the stand-in
 Anthropic API.
+
+#### A93, the change as built and the zero-cost check (11 Dec, before any paid run)
+- Built as designed, with two renames that the plugin's own checks forced:
+  - the skill is `ref-build-method` (a command and a skill with one name hide the skill), and the command
+    `/eccode:ref-build` tells the model to use it;
+  - the report is `.eccode/ref/ref-build-report.md` (Claude Code refuses `report.md` to sub-agents).
+- New files: `lib/refmatch.js` (the map check and the gate), `eccode ref tokens | format | check` in
+  `bin/eccode.js`, `skills/ref-build-method/SKILL.md`, `agents/ref-tester.md`, `commands/ref-build.md`,
+  `tests/refmatch.test.js` (7 tests). The thresholds are the ones written above.
+- `cc-build.sh`: a third arm `ref-build` (plugin loaded as for weak-build; first prompt `/eccode:ref-build <brief>`);
+  the Haiku ledger is capped at $30 in all and $7 per build.
+- Checks: the plugin's full test suite passes (1,855 tests: 1,789 pass, 0 fail, 66 skipped); the toolkit validation
+  passes (19 agents, 14 skills, 17 commands).
+- Zero-cost end to end (real Claude Code, the scripted stand-in model, 6 requests, $0): the command expands with the
+  whole brief; the skill `eccode:ref-build-method` launches; `ref-tester` is listed to the model; inside the sandbox
+  `eccode ref format`, `eccode ref tokens` (291 tokens) and `eccode ref check --map-only` (exit 2, no map yet) work;
+  no secret is visible and the network is closed, as in A91. `node:sqlite` is on the machine for the reference.
+- Paid plan, unchanged: pair 1 (one cc-plain and one cc-ref build, run at the same time), then pair 2. A build that
+  its $7 cap stops is graded as it stands and counts. If pair 1 alone spends so much that pair 2 could pass the
+  $30 cap, pair 2 is not started and the result is reported as one pair.

@@ -142,6 +142,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
   build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
+  ref tokens | format | check [--map-only] [--no-run] [--items I1,I2]   the reference-match path (/eccode:ref-build): a brief's features mapped, a differential case suite, its gate
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -499,6 +500,49 @@ function buildCli({ root, sub, arg, flags, print }) {
 }
 
 /** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */
+/**
+ * eccode ref <tokens|format|check>: the reference-match path (/eccode:ref-build, PROTOCOL A93). The gate runs
+ * the project's differential runner and passes only on a broad, agreeing case suite (lib/refmatch.js).
+ */
+function refCli({ root, sub, flags, print }) {
+  const ref = require('../lib/refmatch');
+  const usage = 'Usage: eccode ref tokens | format | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n]';
+  if (sub === 'format') {
+    print(flags, ref.FORMAT, { format: ref.FORMAT, limits: ref.LIMITS });
+    return 0;
+  }
+  if (sub === 'tokens') {
+    const mapFile = path.join(root, ref.REF_DIR, 'map.json');
+    let map = null;
+    try { map = JSON.parse(fs.readFileSync(mapFile, 'utf8')); } catch { /* no map yet */ }
+    const briefFile = path.join(root, (map && typeof map.brief === 'string' && map.brief) || String(flags.brief || 'PROMPT.md'));
+    if (!fs.existsSync(briefFile)) throw new EccodeError('NOT_FOUND', `No brief at ${path.relative(root, briefFile)} (--brief <file>)`);
+    const brief = fs.readFileSync(briefFile, 'utf8');
+    const all = ref.featureTokens(brief);
+    const left = map ? ref.checkMap(map, brief).unmapped : all;
+    const text = map
+      ? (left.length ? `${left.length} of ${all.length} tokens not mapped yet:\n${left.join('\n')}` : `All ${all.length} tokens are mapped.`)
+      : `${all.length} feature tokens in the brief (each becomes an item's probe, or a notFeatures entry with a reason):\n${all.join('\n')}`;
+    print(flags, text, { tokens: all, unmapped: left });
+    return 0;
+  }
+  if (sub === 'check') {
+    const only = flags.items ? String(flags.items).split(',').map((x) => x.trim()).filter(Boolean) : null;
+    const timeoutMs = flags['timeout-min'] ? Number(flags['timeout-min']) * 60000 : undefined;
+    const r = ref.gate(root, { run: !flags['no-run'], mapOnly: Boolean(flags['map-only']), only, timeoutMs });
+    const s = r.summary;
+    const head = s && 'cases' in s
+      ? `${s.cases} cases (${s.hand} hand, ${s.generated} generated from ${s.genFiles} files), ${s.items} items (${s.genItems} gen), ${s.mismatches} mismatches (${s.accepted} accepted).`
+      : s ? `${s.tokens} tokens, ${s.items} items, ${s.unmapped} tokens unmapped.` : '';
+    const text = r.problems.length
+      ? `${head ? head + '\n' : ''}The reference gate FAILS:\n- ${r.problems.join('\n- ')}`
+      : `${head}\nThe reference gate passes${only ? ` for ${only.length} item(s)` : ''}${flags['map-only'] ? ' (map only)' : ''}.`;
+    print(flags, text, { problems: r.problems, summary: s });
+    return r.problems.length ? 2 : 0;
+  }
+  throw new EccodeError('USAGE', usage);
+}
+
 const PLANNED_DIR = '.eccode/planned';
 
 /** eccode build check checks: every slice has a well-formed check that covers its criteria with planned names. */
@@ -1089,6 +1133,7 @@ function main(argv) {
     return 0;
   }
   if (group === 'build') return buildCli({ root, sub, arg, flags, print });
+  if (group === 'ref') return refCli({ root, sub, arg, flags, print });
   const memoryGroups = { memory: '../lib/memory/cli', improve: '../lib/memory/improve-cli' };
   if (memoryGroups[group]) return require(memoryGroups[group]).run({ store, config, sub, arg, flags, rest: args.rest, actor, print, need, loadJsonFile, root });
   store.assertInitialized();

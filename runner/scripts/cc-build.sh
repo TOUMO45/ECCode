@@ -11,11 +11,13 @@
 # no model provider, no Anthropic) through two sockets. It sees the system's read-only directories, Node, Claude
 # Code and the browsers in /opt, its workspace, a fresh home and, in the weak-build arm, a copy of the plugin.
 # No ECCode copy, no harness file, no transcript and no credential is visible.
+# (A93) a third arm, "ref-build", runs `/eccode:ref-build <brief>` with the plugin (the reference-match path);
+# the Anthropic ledger's ceilings are $30 in all (the user's cap, earlier spend included) and $7 per build.
 # Writes results/cc-<label>.out (Claude Code's stream), .err, .router.log, .egress.log, .grade.jsonl, .grade.txt;
 # prints CC-END <label> ... at the end. Registered in runs.js (A86): a container restart resumes the session.
 set -u
-L=${1:?label}; ARM=${2:?arm: weak-build or plain}; UP=${3:-openrouter}
-case $ARM in weak-build|plain) ;; *) echo "CC-END $L bad arm: $ARM"; exit 1 ;; esac
+L=${1:?label}; ARM=${2:?arm: weak-build, ref-build or plain}; UP=${3:-openrouter}
+case $ARM in weak-build|ref-build|plain) ;; *) echo "CC-END $L bad arm: $ARM"; exit 1 ;; esac
 R=$(cd "$(dirname "$0")/.." && pwd)
 REPO=$(cd "$R/.." && pwd)
 SUITE=${4:-wb-express-brief20}
@@ -52,7 +54,7 @@ if [ ! -e "$D/ready" ]; then
   rm -rf "$D" && mkdir -p "$D/home/.claude" "$D/net" "$D/bin"
   printf '[user]\n\tname = eccode-agent\n\temail = agent@eccode.local\n' > "$D/home/.gitconfig"
   cp "$R/lib/egress.js" "$D/net/egress.js"
-  if [ "$ARM" = weak-build ]; then
+  if [ "$ARM" != plain ]; then
     mkdir -p "$D/plugin/runner"
     for x in .claude-plugin agents bin commands hooks lib schemas scripts skills templates package.json; do cp -r "$REPO/$x" "$D/plugin/"; done
     cp -r "$R/lib" "$D/plugin/runner/lib"
@@ -81,7 +83,7 @@ case $UP in
     # A88: Claude Haiku 5.5 on the Anthropic API, the key from ECCODE_ANTHROPIC_KEY (the router's environment only,
     # never the sandbox's). $18 for the whole experiment, $4.50 a build, at list prices (lib/pricing.js).
     UPSTREAM='{"provider":"anthropic","model":"claude-haiku-5-5","keyEnv":"ECCODE_ANTHROPIC_KEY"}'
-    LEDGER="{\"file\":\"/home/user/harness/haiku-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":18,\"runMaxUsd\":4.5,\"runMaxTokens\":200000000}" ;;
+    LEDGER="{\"file\":\"/home/user/harness/haiku-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":30,\"runMaxUsd\":7,\"runMaxTokens\":400000000}" ;;
   fake-anthropic=*)
     # A local stand-in for the Anthropic API (zero-cost checks): billed in the ledger at Haiku's prices all the same.
     export ECCODE_FAKE_ANTHROPIC_KEY=fake
@@ -137,7 +139,7 @@ for d in /opt/node22 /opt/node-tools /opt/npm-tools /opt/claude-code /opt/pw-bro
 BW+=(--tmpfs /tmp --tmpfs /run --bind "$WS" "$WS" --bind "$D/home" "$D/home" --ro-bind "$D/net" /run/ccnet --ro-bind "$CA" "$CA")
 PATHV=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 PLUGARGS=()
-if [ "$ARM" = weak-build ]; then
+if [ "$ARM" != plain ]; then
   BW+=(--ro-bind "$D/plugin" "$D/plugin" --ro-bind "$D/bin" "$D/bin")
   PATHV=$D/bin:$PATHV
   PLUGARGS=(--plugin-dir "$D/plugin")
@@ -159,7 +161,8 @@ TOOLARGS=()
 [ -n "$NOTOOLS" ] && TOOLARGS=(--disallowedTools $NOTOOLS)
 CLAUDE=(claude "${TOOLARGS[@]}" -p --permission-mode bypassPermissions --output-format stream-json --verbose "${PLUGARGS[@]}")
 BRIEF=$(cat "$WS/PROMPT.md")
-if [ "$ARM" = weak-build ]; then FIRST="/eccode:weak-build $BRIEF"; else FIRST=$BRIEF; fi
+# (A93) ref-build runs the reference-match path: /eccode:ref-build <brief>.
+case $ARM in weak-build) FIRST="/eccode:weak-build $BRIEF" ;; ref-build) FIRST="/eccode:ref-build $BRIEF" ;; *) FIRST=$BRIEF ;; esac
 CONT="Continue the build where you stopped. Do not start over."
 
 # Claude Code runs until its session ends; a session cut by an error is resumed (at most 3 times), never one
