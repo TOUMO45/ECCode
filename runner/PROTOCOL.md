@@ -2818,3 +2818,19 @@ tools; audit and work-style profile afterwards.
 - Probes are not the paid setup: no sandbox, no router, other instructions.
 - SQLite is public and documented; a model may remember its details. That favours the larger model.
 - One task class (an engine built against a reference). W6 across several sessions is still not tested.
+
+#### A93, the suite as built (11 Dec, before any probe)
+
+`runner/suites/minisql-xl/` (built by a sub-agent, reviewed here; README.md has the details):
+- 85 groups, 4,475 checks: the 44 old groups (1,597 checks, unchanged) and 41 new ones (2,878 checks: 1,413
+  hand-written in 23 groups, 1,465 generated in 18 seeded groups). Brief sections 14-29 add the features of A93's
+  list; section 29 lists what is out of scope.
+- New checks by section: rowid 76, UPSERT and RETURNING 89, views 72, triggers 218, foreign keys 158, generated
+  columns 58, transactions 120, ALTER TABLE 99, row values and UPDATE FROM 170, window frames 111, JSON 442, date
+  and time 225, printf 214, math, bits and CAST 356, text functions 31, mixed 439.
+- Self-test (rerun here): a SQLite-backed engine scores 4,475 with `--allow-sqlite` and 0 when graded normally;
+  an error-only stub scores 361 (exactly the expected errors); the empty start scores 0. build.js twice gives the
+  same cases.json.
+- A91's probe engines: Haiku's scores 2,058 (old 1,560, new 498), Fable's 2,397 (old 1,597, new 800). No new
+  group is passed whole by both.
+- regrade.js on a probe workspace gives the same scores.
