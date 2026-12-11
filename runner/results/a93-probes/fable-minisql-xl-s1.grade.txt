@@ -1,0 +1,115 @@
+minisql-xl @3f69389: 4446/4475 (99.4%)  old groups 1595/1597 (99.9%)  new groups 2851/2878 (99.1%)
+  old 01-basics: 33/33
+  old 02-types: 28/28
+  old 03-nulls: 31/31
+  old 04-text: 26/26
+  old 05-compare: 29/29
+  old 06-order: 31/31
+  old 07-aggregates: 30/30
+  old 08-groupby: 25/25
+  old 09-joins: 22/22
+  old 10-using: 14/14
+  old 11-outer-joins: 20/20
+  old 12-subqueries: 32/32
+  old 13-compound: 27/27
+  old 14-cte: 13/13
+  old 15-recursive: 16/16
+  old 16-window: 35/35
+  old 17-insert: 45/45
+  old 18-update-delete: 35/35
+  old 19-constraints: 51/51
+  old 20-errors: 62/62
+  old 21-syntax: 27/27
+  NEW 22-rowid: 76/76
+  NEW 23-upsert: 54/54
+  NEW 24-returning: 35/35
+  NEW 25-views: 72/72
+  NEW 26-triggers: 83/83
+  NEW 27-triggers-raise: 91/92
+  NEW 28-views-instead: 43/43
+  NEW 29-foreign-keys: 68/68
+  NEW 30-fk-actions: 90/90
+  NEW 31-generated: 58/58
+  NEW 32-transactions: 120/120
+  NEW 33-alter: 99/99
+  NEW 34-row-values: 48/49
+  NEW 35-update-from: 40/41
+  NEW 36-window-frames: 41/41
+  NEW 37-json: 52/52
+  NEW 38-json-table: 49/50
+  NEW 39-dates: 45/45
+  NEW 40-printf: 34/34
+  NEW 41-math-bits: 37/37
+  NEW 42-text-funcs: 30/31
+  NEW 43-interactions: 56/57
+  NEW 44-errors-xl: 84/86
+  old gen-scalar-01: 50/50
+  old gen-scalar-02: 50/50
+  old gen-scalar-03: 50/50
+  old gen-scalar-04: 50/50
+  old gen-scalar-05: 50/50
+  old gen-scalar-06: 50/50
+  old gen-scalar-07: 50/50
+  old gen-scalar-08: 50/50
+  old gen-where-01: 40/40
+  old gen-where-02: 40/40
+  old gen-where-03: 40/40
+  old gen-where-04: 40/40
+  old gen-where-05: 39/40
+  old gen-groupby-01: 40/40
+  old gen-groupby-02: 39/40
+  old gen-groupby-03: 40/40
+  old gen-join-01: 35/35
+  old gen-join-02: 35/35
+  old gen-join-03: 35/35
+  old gen-window-01: 40/40
+  old gen-window-02: 40/40
+  old gen-window-03: 40/40
+  old gen-scale: 20/20
+  NEW gen-json-01: 88/90
+  NEW gen-json-02: 89/90
+  NEW gen-json-03: 88/90
+  NEW gen-jsonagg: 70/70
+  NEW gen-date-01: 88/90
+  NEW gen-date-02: 89/90
+  NEW gen-printf-01: 85/90
+  NEW gen-printf-02: 85/90
+  NEW gen-math: 78/79
+  NEW gen-bits-01: 80/80
+  NEW gen-bits-02: 80/80
+  NEW gen-cast: 80/80
+  NEW gen-rowval: 80/80
+  NEW gen-frames: 70/70
+  NEW gen-dml-01: 74/74
+  NEW gen-dml-02: 74/74
+  NEW gen-dml-03: 74/74
+  NEW gen-dml-04: 74/74
+    FAIL 27-triggers-raise #36: DELETE FROM u
+    FAIL 34-row-values #22: SELECT CASE (1, 2) WHEN (1, 2) THEN 'yes' ELSE 'no' END
+    FAIL 35-update-from #11: WITH lows AS (SELECT sku FROM stock WHERE qty < 8) UPDATE stock SET updated = 'low' FROM l
+    FAIL 38-json-table #5: SELECT key, value, type, fullkey FROM json_each('{"b":1}', '$.b')
+    FAIL 42-text-funcs #10: SELECT id, char(unicode(s)), unicode(s), hex(s), octet_length(s), length(s) FROM w ORDER B
+    FAIL 43-interactions #43: SELECT what ->> 'amt' FROM audit ORDER BY n DESC LIMIT 1
+    FAIL 44-errors-xl #4: CREATE TRIGGER bad4 AFTER INSERT ON t BEGIN INSERT INTO log VALUES ('x') RETURNING *; END
+    FAIL 44-errors-xl #15: SELECT msg FROM log ORDER BY msg
+    FAIL gen-where-05 #28: SELECT id, c < f, a + 1 FROM g WHERE b >= 10 ORDER BY length(c) DESC, id
+    FAIL gen-groupby-02 #13: SELECT b > 2, c, group_concat(c, ',' ORDER BY id), string_agg(f, '/' ORDER BY f, id), min(
+    FAIL gen-json-01 #12: SELECT e.key, e.value, e.type, e.atom, e.fullkey, e.path FROM j, json_each(j.doc, '$.id')
+    FAIL gen-json-01 #65: SELECT key, value, type FROM json_each('[{"Tag":"x","k1":568,"b":false,"list":"true"},"it'
+    FAIL gen-json-02 #17: SELECT key, value, type FROM json_each('{"n":"it''s","Tag":{"c":null,"k1":"12"},"name":["3
+    FAIL gen-json-03 #14: SELECT e.key, e.value, e.type, e.atom, e.fullkey, e.path FROM j, json_each(j.doc, '$.c[3].
+    FAIL gen-json-03 #77: SELECT key, value, type FROM json_each('{"n":"a\\b","Tag":{"a":[-44.75,"naïve"],"b":-155,"
+    FAIL gen-date-01 #30: SELECT datetime('2092-10-06T04:59:23', 'start of year'), strftime('%WT%GT%TT%F', '1876-12-
+    FAIL gen-date-01 #63: SELECT id, strftime('%R|%V', at) FROM ev ORDER BY id
+    FAIL gen-date-02 #39: SELECT id, strftime('%f|%j', at, '13 years') FROM ev ORDER BY id
+    FAIL gen-printf-01 #13: SELECT printf('100%% %0G: %+ 1.12gx=', '2.5', 7533698.2)
+    FAIL gen-printf-01 #27: SELECT printf('%0#.7G: %-,u|', NULL, 94478)
+    FAIL gen-printf-01 #38: SELECT printf('%,6u]', 27119)
+    FAIL gen-printf-01 #65: SELECT printf('100%% %+ #15.6g%+!.7f[', 42e14, 3.333)
+    FAIL gen-printf-01 #84: SELECT printf('%.1f[%,14u]% 0*d', 1823846.1, 79552, -1, -709)
+    FAIL gen-printf-02 #2: SELECT printf(']%,10u100%% ', -83)
+    FAIL gen-printf-02 #19: SELECT printf('[%#2X%%%1d%,u%%', -1000, -186.25, -43)
+    FAIL gen-printf-02 #26: SELECT format(' and %,u100%% %+ 19.2E', -73, 38e-11)
+    FAIL gen-printf-02 #53: SELECT printf('%%%+ 6.7d %4.*g-', '22abc', 1, NULL)
+    FAIL gen-printf-02 #90: SELECT printf('[%Q[%+ .8f%%', NULL, 0.6789)
+    FAIL gen-math #64: SELECT atan2(360.0, -7), log(0.5, 7)

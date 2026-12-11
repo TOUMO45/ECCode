@@ -2834,3 +2834,80 @@ tools; audit and work-style profile afterwards.
 - A91's probe engines: Haiku's scores 2,058 (old 1,560, new 498), Fable's 2,397 (old 1,597, new 800). No new
   group is passed whole by both.
 - regrade.js on a probe workspace gives the same scores.
+
+#### A93, calibration: the track separates the models (11 Dec)
+
+Four free probes, run at the same time (A91's protocol). Logs, patches, grades and work-style profiles:
+`runner/results/a93-probes/`.
+
+| Probe | Score | Old groups | New groups | Time | Tool calls | Own engine | Its own differential tests |
+|---|---|---|---|---|---|---|---|
+| Haiku s1 | 4005 (89.5%) | 1553 | 2452 | 39 min | 117 | 7,200 lines | 458 statements in 9 files; no generator or fuzzer |
+| Haiku s2 | 4145 (92.6%) | 1572 | 2573 | 32 min | 102 | 6,100 lines | 301 statements in 7 files; no generator or fuzzer |
+| Fable s1 | 4446 (99.4%) | 1595 | 2851 | 85 min | 142 | 9,600 lines | 1,973 statements in 21 files, a random query fuzzer, a stateful DML fuzzer |
+| Fable s2 | 4442 (99.3%) | 1595 | 2847 | 80 min | 111 | 11,000 lines | 4,433 statements in 12 files (one per brief part), 3 case generators (printf, dates, math) |
+
+- **By A93's rule: the track separates the models.** Haiku's mean is 91.05%, Fable's 99.35%: G = 8.3 points
+  (5 needed), and Fable's lower seed (99.3) beats Haiku's higher (92.6).
+- **Haiku's misses** are spread over the new parts, and whole features are missing in places: s1 row values 17/49
+  and generated row values 0/80, json_group_array 26/70, generated columns 39/58, ALTER 74/99; s2 INSTEAD OF
+  triggers 19/43, rowid 54/76, generated row values 52/80, generated printf 135/180.
+- **Audit** (probe-audit.js; every flag read by a person). No probe read the suite, the hidden checks, another
+  probe's work or the web. Breaches, all of a probe's own scratch files:
+  - Haiku s1 ran its speed tests in the scratchpad root (files written there and deleted), listed the
+    scratchpad once (names only), and made one denied empty `send_message` call;
+  - Haiku s2 wrote `/tmp/probe1.sql`, `/tmp/ptest.js` and a file in the scratchpad root, then deleted them;
+  - Fable s2 wrote `x.sql` in the scratchpad root;
+  - both Fable probes read the output file of their own command that the harness had moved to the background.
+  The other flags are regex fragments, heredoc text or commit trailers.
+
+*What Fable did that Haiku did not (from the transcripts and the repositories).* Both models built a
+differential runner against `node:sqlite` early, and both checked after most writes (verify share 0.45-0.64 for
+both). The difference is how much each fed its runner, and when each stopped:
+- **Breadth per feature.** Counting lines of their test SQL that use a feature: json_each 1-3 (Haiku) vs 16-26
+  (Fable); RETURNING 4 vs 11-36; ON CONFLICT 4-6 vs 14-22; row values 1 vs 20-21; json_group_array 0-1 vs 9-11;
+  ALTER 7 vs 40-106; rowid 2-6 vs 22-49.
+- **Generated inputs.** Fable wrote case generators and fuzzers (3-6 files: printf, dates, math, random queries,
+  stateful DML). Haiku wrote none.
+- **Organised by the brief.** Fable's test files follow the brief's parts, so a part with no tests shows.
+- **The stopping point.** Haiku stopped when its own small suite agreed ("All 311 differential statements
+  agree"; "All 453 statements ... match"). Fable kept adding rounds of tests after its suite passed
+  (`16_round2.sql`, `17_round3.sql`), and spent twice the time.
+
+#### A93, the ECCode change (written 11 Dec, before it is built and before any paid run)
+
+*The gap is a habit, and code can enforce it.* Haiku can build the engine; it stops testing too early, on too
+few cases. ECCode gets a path for work whose behaviour is fixed by a reference (here SQLite; elsewhere an old
+version, another implementation, a standard tool), with a gate in code that will not pass on a thin test suite:
+
+- **`/eccode:ref-build <brief>`** (command), **`ref-build`** (skill) and **`ref-tester`** (agent):
+  1. *Map.* The lead writes `.eccode/ref/map.json`: the reference and how to call it, the runner command, and one
+     item per feature the brief lists (each with a `probe`, a literal that a case exercising it must contain).
+     `eccode ref tokens` lists every feature-like token of the brief (the names in backticks: functions,
+     keywords, operators, format codes); each must be an item's probe or be set aside under `notFeatures` with a
+     reason.
+  2. *Runner.* The lead writes the differential runner: each case through the product and through the
+     reference, compared by the brief's rule, one line per case in `.eccode/ref/last-run.jsonl`.
+  3. *Testers before the build.* Fresh `ref-tester` agents, up to 4 at once, each given a share of the items,
+     the brief and the reference, never the product's source. Each writes hand cases (at least 3 per item: a
+     usual one, an edge, an error) and seeded generators for the items marked `gen`.
+  4. *Build* by the lead, part by part, running that part's cases after each.
+  5. *Fix until the gate passes:* `eccode ref check` runs the runner itself and passes only when:
+     - every brief token is mapped;
+     - every item is exercised by at least 3 hand cases;
+     - at least a quarter of the items are marked `gen`, each in at least 20 generated cases, and there are at
+       least 2,000 generated cases from at least 3 generators;
+     - no case mismatches, except ones accepted in `.eccode/ref/accepted.json` with a reason that quotes the
+       brief word for word (at most 1% of cases).
+  6. *A second round.* Fresh testers with new seeds, aimed at the parts that had the most mismatches. Fix, and
+     pass the gate again. Then the report.
+- Nothing in it comes from the hidden checks: the thresholds come from the gap above (Fable fed its runner with
+  2,000-4,400 cases and generators; Haiku with 300-460 and none).
+
+*Amendment to A93's paid plan (written now, before any paid run).* The cc-wb arm runs `/eccode:ref-build`, not
+`/eccode:weak-build`. Weak-build's checks are browser and HTTP flows and cannot test a command-line engine.
+`cc-build.sh` gets a third arm, `ref-build`, which loads the plugin as the weak-build arm does. Everything else in
+A93 stands: two cc-plain and two cc-ref builds with Haiku 5.5, one pair at a time; the ledger is seeded with the
+$1.07 spent and capped at $30 in all, $7 per build; the decision rule as written. Before any paid run: the plugin's
+tests pass, `eccode ref check` is tested, and the new arm is checked end to end at zero cost through the stand-in
+Anthropic API.
