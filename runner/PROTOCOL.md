@@ -2740,3 +2740,81 @@ docs, Haiku 5.5 alone is at the top model's level, so ECCode has almost no score
 - W6, long work over several sessions.
 
 Both need a bigger design, and most likely paid runs. Neither is started without the user's decision.
+
+### A93. minisql-xl: a task hard enough that the top model is not at its ceiling (design written 11 Dec, before anything is built or run; the user set a $30 cap)
+
+*Why this task, from the review of A88-A92b.*
+- On every suite where Fable ran (minisql, knex-issues, W1-W5), Fable scored 100%. A test where the stronger
+  model is at its ceiling can show a gap only when the weaker model fails outright. It cannot show how far
+  either model goes. The public gaps (Terminal-Bench, SWE-bench Pro) come from tasks hard enough that strong
+  models also fail often.
+- The only gap we measured (minisql, 2.3%) came from our widest and longest task. Its cause was test depth:
+  Fable checked about 2,500 statements against SQLite and fuzzed about 30,000; Haiku checked about 400. Haiku's
+  misses were rules of the brief it left out and one runaway query.
+- Scale alone is unlikely to separate the models: knex-issues (21,000 lines) and wk-diagnose (symptom-only
+  tickets) gave equal scores; both models search large code well.
+- Vague briefs cannot be graded fairly without an answer key. With a reference engine at hand, they can: the
+  brief names features, not exact behaviour, and "where the brief is silent, SQLite 3.54 decides" is fair
+  because the model can ask the reference.
+
+So A93 widens and lengthens the same kind of task until Fable is below its ceiling and the work no longer fits
+in one context window. This covers three untested points at once: long work, a loose spec, and test depth.
+
+*The track: minisql-xl.* It keeps minisql's interface, rules, grader, block and network rule (A91), and all of
+its 44 groups (1,597 checks). It adds new sections to the brief, each a list of features whose exact behaviour
+SQLite decides:
+- JSON functions, including `->`, `->>`, the aggregate forms, and the table-valued `json_each` and `json_tree`;
+- date and time functions with modifiers (no `now`, no local time);
+- `printf` / `format` with flags, width and precision;
+- math functions, bitwise operators, and the rest of SQLite's core text functions;
+- rowid, `last_insert_rowid()`, `changes()`, AUTOINCREMENT;
+- UPSERT (`ON CONFLICT ... DO UPDATE / DO NOTHING`, `excluded.`) and `RETURNING`;
+- views and `CREATE TABLE ... AS SELECT`;
+- triggers (BEFORE, AFTER, INSTEAD OF; NEW and OLD; WHEN; `RAISE`);
+- foreign keys under `PRAGMA foreign_keys = ON`, with their ON DELETE and ON UPDATE actions;
+- generated columns;
+- transactions and savepoints;
+- ALTER TABLE (RENAME, RENAME COLUMN, ADD COLUMN, DROP COLUMN);
+- row values, `UPDATE ... FROM`;
+- window frames with GROUPS and EXCLUDE, `percent_rank` and `cume_dist`.
+
+Only features that `node:sqlite` (SQLite 3.54.1) has are used. Roughly 2,000-3,000 new checks, about half
+hand-written and half generated (seeded random expressions over the new function families, as gen.js does
+now). Answers, order rules and dropped checks follow minisql's build.js, unchanged in spirit. One change: a real
+may be turned into text by a function (printf, json, date), because the reference shows how.
+
+*Checks on the suite before any probe.*
+- A SQLite-backed engine (`--allow-sqlite`) scores every check. The empty start scores 0. An error-only stub
+  scores exactly the expected errors.
+- A91's two probe engines (Haiku 1560 and Fable 1597 on minisql) are graded on minisql-xl. They should pass
+  the old groups and fail most new ones. This shows the new checks are not passed by accident.
+
+*Calibration (free).* Two Haiku and two Fable probes, all run at the same time, with A91's protocol: sub-agents
+of this session (not the user's key), each in its own directory, the brief as PROMPT.md, no network, no web
+tools; audit and work-style profile afterwards.
+
+*Decision rule (fixed now).*
+- Score = checks passed, in % of all checks. Gap G = Fable's mean minus Haiku's mean.
+- The track separates the models if G is at least 5 points and Fable's lower seed beats Haiku's higher seed.
+- If it does not, that is reported, no paid run is made, and the search for Haiku's weak point ends here.
+
+*If the track separates the models.*
+1. The ECCode change. The transcripts show what Fable did that Haiku did not. That difference becomes the
+   change, written here before any paid run. ECCode's tests must still pass.
+2. Paid runs with Haiku 5.5 in real Claude Code (`cc-build.sh <label> plain|weak-build anthropic minisql-xl`,
+   as in A88): two cc-plain and two cc-wb builds, one pair at a time. A third pair only if the result is
+   unclear and the budget allows.
+3. Budget. The user's cap is $30 in all, the $1.07 already spent included. The ledger is seeded with that
+   $1.07 and its ceiling set to $30. Each build is capped at $7. The ledger prices are estimates; the Console's
+   usage is the true figure.
+4. Decision. With B = cc-plain's mean and E = cc-wb's mean:
+   - ECCode closes the gap if E - B is at least G/2 and cc-wb's lower build beats cc-plain's higher build;
+   - Haiku with ECCode reaches Fable's level if E is at least Fable's probe mean minus 1 point;
+   - if B already reaches Fable's mean minus 1 point, real Claude Code shows no gap, and the plugin's value is
+     not shown here.
+   Cost, tokens, time and requests are reported for every build.
+
+*Limits, said now.*
+- Probes are not the paid setup: no sandbox, no router, other instructions.
+- SQLite is public and documented; a model may remember its details. That favours the larger model.
+- One task class (an engine built against a reference). W6 across several sessions is still not tested.
