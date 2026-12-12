@@ -3065,3 +3065,29 @@ independent differential testing helps:
     two pairs (cc-plain s1 is A93's 4,115). Fable level means E at least 4,399.
 - A build the $7 cap or the ledger's $30 ceiling stops is graded as it stands, and the report says so. Nothing
   is fixed by hand.
+
+#### A95, result: 4,237 of 4,475 (94.7%), below the bar; the fix rounds never ran
+| Build | Checks passed | Time | Requests | Cost | Ended by |
+|---|---|---|---|---|---|
+| cc-a95-ref3-s1 | 4,237 / 4,475 (94.7%) | 6,441 s | 409 | $5.13 | the lead's turn ending |
+
+- *Verdict by A95's rule (below 4,300):* `/eccode:ref-build` v3 does not close the gap. cc-plain is 4,115
+  (92.0%), the bar 4,300 (96.1%), Fable's mean 4,444 (99.3%). The build is 122 checks above cc-plain; Haiku's
+  two calibration probes differed by 140, so one build each does not show a real difference.
+- *What ran:* the map (354 items, 117 `gen`, all 217 rules), the runner, the builder (the whole product in 11
+  commits; no agent went to the background) and six testers (6,623 cases: 1,753 by hand, 4,870 generated).
+  The product never changed after the builder's last commit: a copy graded at 22:57 gave the same 4,237.
+- *What did not run:* every fix round. The lead started the whole suite in the background; it never
+  finished; the lead waited, wrote "I'll pick it up when its notification arrives", and ended its turn. The
+  headless session ended there. No `ref-fixer` agent was ever started.
+- *Cause (found at zero cost on a copy):* one hand case, `WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT
+  n + 1 FROM c) SELECT n FROM c WHERE n > 3;`. The reference never finishes it. The lead's runner calls the
+  reference inside its own process with no time limit, so the run hung (95% CPU, 11 GB) and its timeout on the
+  product could not fire.
+- *What the fix rounds would have had (diagnosis only, not a result):* with that one case removed the suite
+  runs in 61 s; 220 of 6,622 cases disagree with the reference, over 72 items (printf conversions, strftime,
+  date modifiers, row values, malformed JSON, window functions); coverage has no problem. The hidden grader's
+  238 failures are led by aggregates over JSON (41), printf (36), foreign keys (16), errors (12) and window
+  frames (9). The suite's 51 `json_group_*` cases all match, so it does not see the largest hidden group.
+- *Cost:* 225 of 409 requests had prompts above 100K tokens and cost $4.67 of the $5.13.
+- Spend so far: $15.31 of $30.
