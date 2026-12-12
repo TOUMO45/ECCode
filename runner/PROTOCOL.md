@@ -3091,3 +3091,42 @@ independent differential testing helps:
   frames (9). The suite's 51 `json_group_*` cases all match, so it does not see the largest hidden group.
 - *Cost:* 225 of 409 requests had prompts above 100K tokens and cost $4.67 of the $5.13.
 - Spend so far: $15.31 of $30.
+
+### A96. ref-build v4: ECCode's own runner, a stop gate, and a resumable build (design written 12 Dec, before it is built or run)
+*Why go on after two stop rules.* A94 and A95 each said "below 4,300: stop". Both builds were ended by a
+mechanical fault before the method's fix rounds ran, so neither measured them, and A95's diagnosis shows the
+fix rounds had 220 real mismatches to work on. The user's instruction is to do the best thing inside $30;
+$14.69 is left. That pays for one last round, staged so the untested step is tried cheaply first. After it no
+further ref build is affordable, so this cannot become an open-ended chase. The A94 and A95 verdicts stand
+as recorded for v2 and v3.
+
+*The change, from A95's cause (a case that never ends, a runner with no time limit on the reference, a lead
+that ends its turn while the gate fails):*
+1. `eccode ref run`: ECCode runs the cases itself. The project writes only `.eccode/ref/adapter.js`: the
+   product's command, what the reference answers for an input, and how the two are compared. ECCode gives
+   every case a time limit on both sides, runs them in parallel, and writes `last-run.jsonl`. A case the
+   reference cannot finish is dropped and reported; a case the product cannot finish is a mismatch.
+   `--items` and `--grep` rerun part of the suite and update those records in place. `eccode ref try` runs
+   one input and prints both answers.
+2. A stop gate: in a session that is doing a reference build, the Stop hook sends the lead back to work
+   while `eccode ref status` is not "passed" (at most 12 times a session). It does not depend on the model
+   remembering the rule.
+3. `eccode ref status` names the next step from the files on disk, and the skill starts from it, so a build
+   that was cut can be resumed by running the command again.
+- Case files have one fixed format: `.eccode/ref/cases/**/*.jsonl`, one `{"input": ...}` per line; files under
+  `cases/gen/` are generated.
+
+*Plan and rule (written now).* Same suite, model and bar. Build caps are set per run inside the $30 ceiling.
+- Before any paid run: the plugin's tests pass; `eccode ref run` is checked on a copy of A95's workspace
+  (real product, real cases; the adapter for that check is written by hand and is used for nothing else); the
+  stop gate is checked end to end at zero cost.
+- Stage 1, cap $4: the v4 command on a copy of A95's final workspace (a resumed build: the product and cases
+  are A95's; v4 must write the adapter and run the fix rounds). Its score is reported as "A95 resumed", never
+  as a from-scratch result.
+  - Below 4,300: stop. Final verdict: with every step working, the method does not close the gap on this
+    suite. Total spend at most $19.31.
+  - At or above 4,300: stage 2.
+- Stage 2, cap $9.50: one cc-ref4 build from scratch (total at most $28.81). Its score E is the result:
+  E at least 4,300 closes half the gap in one build (a second pair to confirm is not affordable, and the
+  report says so); E at least 4,399 is Fable's level in one build.
+- A build a cap stops is graded as it stands. Nothing in a build is fixed by hand.
