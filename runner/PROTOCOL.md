@@ -3613,3 +3613,21 @@ first, and the $30 ceiling counts all of it. The total stays at or under $27.38.
 - *If the $1.00 cap cuts it:* graded as it stands, reported as cut; the four mechanism answers still count.
 - *Limits known now:* one build, a resume, the suite the method was shaped on. A "yes" on the mechanism shows
   the repair can work once with Haiku; it does not show how often.
+
+**A100 result (12 Dec): stopped by the user after 101 requests, $0.079. The repair worked: 4,942 mismatches fell to 203, and the product scores 4,169/4,475 (A98: 4,030).**
+- *Why it stopped:* at 23:01 UTC the user set a new rule, no API money, and asked for the paid build to be stopped.
+  I stopped it through the stop file and `runs.js stop`. It was not cut by its $1.00 cap. Ledger: $26.46 of $30.
+- *The mechanism, the four questions of the rule:*
+  1. A fixer recorded a doubt: yes. Input `CREATE TABLE t(a); INSERT INTO t VALUES (1),(2); SELECT a FROM t`,
+     reason quoting the brief ("the number of rows inserted, updated or deleted").
+  2. The mapper was sent next and repaired `reference()`: yes, commits cf2c8a3 and e372d9a
+     (`ref: the adapter, repaired`), doubt 1 answered "fixed", quoting the brief.
+  3. The repair is right: yes. Only `reference()` changed: INSERT, REPLACE, UPDATE, DELETE and WITH report
+     `run().changes`, DDL and transactions 0. `match()` is unchanged, so the comparison was not loosened.
+     A second doubt (a malformed JSON path) was open, unanswered, when the build stopped.
+  4. Mismatches: 4,942 over 265 items before, 203 over 87 items after (A99's estimate with a hand repair: 582).
+- *Then:* five fixer commits (i345 and six date items, i110, i311/i310, i300/i295, i294).
+- *Score, graded as it stood (the working tree committed as `harness final`, e3524b5):* 4,169/4,475 (93.2%),
+  +139 over A98. In the rule's band 4,031-4,299: the repaired path helps; the bar is not reached. A resumed,
+  stopped build: not a third v5 build.
+- *Limits:* one build, cut short by the stop, on the suite the method was shaped on.
