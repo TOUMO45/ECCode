@@ -3402,3 +3402,37 @@ level; no request above 100K tokens.**
     the quote fits the case.
 - *Spend:* $25.34 of $30; $4.66 is left. The design said no paid run would be possible after this build.
   That was written for a build near its $6.50 cap. No further paid run has been decided.
+
+### A98. ref-build v5, a second from-scratch build (rule written 12 Dec, before the run)
+
+**Why.** A97 is one build: 4,343 for $2.07. Plain Haiku varies by 140 tests between builds, so one build
+says little about what v5 gives from build to build, or how much its cost varies. $4.66 is left of the $30
+cap. After the A97 report the user approved one more v5 build on the same suite, capped at $3.00.
+
+**The run.** One build, from the fixture: label `a98-ref5-s2`, arm `ref-build`, suite `minisql-xl`, cap
+$3.00. The method is not changed: the plugin's code is that of 13fb491. The commit the harness records
+adds records only (this entry, the A97 result and its logs). The ledger stands at $25.34, so the total
+stays at or under $28.34. No plain build is run with it.
+
+**How the result will be read (written before the run).**
+- *Both v5 builds are reported side by side:* score, cost, time, requests, requests above 100K. With two
+  points I give the two numbers and their difference, not a mean with an error bar.
+- *The score, graded as the build stands:*
+  - 4,300 or more: two of two v5 builds hold the bar. With v4's two builds that is four single builds
+    above the bar on this suite. It is still one suite.
+  - 4,116 to 4,299: v5 does not hold the bar every time. The claim becomes "above plain Haiku, at or near
+    the bar".
+  - 4,115 or less: one of two v5 builds is no better than plain Haiku. The gain is not reliable.
+  - 4,399 or more: Fable's level on this build. "v5 reaches Fable's level" would need both builds there,
+    and A97's is not.
+- *If the $3.00 cap stops the build:* it is graded as it stands and reported as a cut build. Its score then
+  says what $3.00 buys, not what the method reaches. It also says v5's cost can be more than 45% above
+  A97's.
+- *Cost:* against A97's $2.07. "Under 100K" holds if fewer than 5% of requests are above it.
+- *The same checks as A97:* case files deleted or changed after they were added, with every removed case
+  run against the final product; each accepted mismatch read against the brief; changes to the adapter;
+  background use; refused stops; agents by type. The build graded at its earlier commits and the failures
+  by group are reported as diagnostics, not results.
+- *Limits known now:* two builds of one method on one suite, the suite the method was shaped on. Nothing
+  here tests a second project.
+- *After it:* if the build costs what A97 cost, about $2.59 is left. No further paid run is decided.

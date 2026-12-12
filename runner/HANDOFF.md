@@ -3,7 +3,7 @@
 ## State on 2026-12-12 (read this first; the rest of the file is the older GLM work)
 
 - The current question: can Claude Haiku 5.5 with ECCode reach Fable 5.2's level inside Claude Code?
-  The record is `runner/PROTOCOL.md`, entries A87 to A97. The test project is `runner/suites/minisql-xl`
+  The record is `runner/PROTOCOL.md`, entries A87 to A98. The test project is `runner/suites/minisql-xl`
   (a SQL engine, 4,475 hidden tests).
 - Numbers: plain Haiku 4,115 (92.0%, one paid build; the two free probes gave 4,005 and 4,145). Fable's mean 4,444
   (99.3%); Fable's level starts at 4,399; the bar is 4,300. Haiku with `/eccode:ref-build`, from an empty
