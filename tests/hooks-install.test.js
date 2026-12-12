@@ -91,9 +91,11 @@ test('project install copies components, rewrites paths, merges hooks idempotent
   assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => /senior-gate\.js/.test(h.command))));
   assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => /ref-stop\.js/.test(h.command))));
   assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => h.command === 'echo bye')));
-  // Two ECCode groups, once each after two installs: the guard and the agent-foreground hook (A95).
-  assert.strictEqual(settings.hooks.PreToolUse.length, 2);
-  assert.deepStrictEqual(settings.hooks.PreToolUse.map((g) => g.matcher.split('|')[0]), ['Bash', 'Agent']);
+  // Three ECCode groups, once each after two installs: the guard, the agent-foreground hook (A95) and the
+  // time limit of a reference build's case runs (A97).
+  assert.strictEqual(settings.hooks.PreToolUse.length, 3);
+  assert.deepStrictEqual(settings.hooks.PreToolUse.map((g) => g.matcher.split('|')[0]), ['Bash', 'Agent', 'Bash']);
+  assert.ok(settings.hooks.PreToolUse[2].hooks.some((h) => /ref-timeout\.js/.test(h.command)));
   assert.strictEqual(settings.hooks.SessionStart.length, 1);
   assert.ok(fs.existsSync(path.join(dir, '.claude', 'agents', 'technical-reviewer.md')));
   const skill = fs.readFileSync(path.join(dir, '.claude', 'skills', 'eccode-orchestrate', 'SKILL.md'), 'utf8');

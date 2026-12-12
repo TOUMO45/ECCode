@@ -1,6 +1,6 @@
 'use strict';
-// The stop gate of the reference-match path (PROTOCOL A96): scripts/hooks/ref-stop.js refuses the end of the
-// lead's turn while `eccode ref status` is not "passed", in a session that ran /eccode:ref-build.
+// The stop gate of the reference-match path (PROTOCOL A96, A97): scripts/hooks/ref-stop.js refuses the end of the
+// lead's turn until the build is over (lib/refnext.js: finished), in a session that ran /eccode:ref-build.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -44,7 +44,7 @@ test('the gate refuses the stop with the step and the next thing to do, while th
   const d = decide({ root: dir, sessionId: 's1', transcriptPath: transcript(dir, REF_SESSION), env: {} });
   assert.strictEqual(d.block, true);
   assert.match(d.reason, /the work is not finished\. Step 2 of 6: the adapter\./);
-  assert.match(d.reason, /\nNext: eccode ref format shows the adapter/);
+  assert.match(d.reason, /\nNext: run `eccode ref next` \(Bash tool, timeout 600000\) and do exactly what it prints\./);
   assert.match(d.reason, /Wait for nothing/);
   assert.match(d.reason, /\(Stop 1 of 12 refused\./);
 });
@@ -70,11 +70,11 @@ test('it refuses at most 12 stops per session, then lets the session end with a 
   }
   const last = decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} });
   assert.strictEqual(last.block, false);
-  assert.match(last.note, /has not passed after 12 refused stops/);
+  assert.match(last.note, /is not over after 12 refused stops/);
   assert.strictEqual(decide({ root: dir, sessionId: 's2', transcriptPath: t, env: {} }).block, true);
 });
 
-test('a build whose gate passed on a whole run may stop', async () => {
+test('a build may stop when eccode ref next said it is over, or asked for the report and the report is there; a passed gate alone is not the end', async () => {
   const dir = project();
   const refDir = path.join(dir, '.eccode', 'ref');
   fs.writeFileSync(path.join(refDir, 'adapter.js'), "module.exports={product:['cat'],reference(input){return input;}};");
@@ -85,6 +85,15 @@ test('a build whose gate passed on a whole run may stop', async () => {
   assert.strictEqual(decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} }).block, true, 'cases not run yet');
   const r = await require('../lib/refrun').run(dir);
   assert.strictEqual(r.code, 0, r.lines.join('\n'));
+  const passed = decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} });
+  assert.strictEqual(passed.block, true, 'the gate passes, but the second round and the report are not done');
+  assert.match(passed.reason, /Step 6 of 6: passed \(the second round and the report are still to do\)\./);
+  fs.writeFileSync(path.join(refDir, 'next.json'), JSON.stringify({ report: { asked: true } }));
+  assert.strictEqual(decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} }).block, true, 'the report was asked for and is not written');
+  fs.writeFileSync(path.join(refDir, 'ref-build-report.md'), '# Report\n');
+  assert.deepStrictEqual(decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} }), { block: false });
+  fs.rmSync(path.join(refDir, 'ref-build-report.md'));
+  fs.writeFileSync(path.join(refDir, 'next.json'), JSON.stringify({ done: true }));
   assert.deepStrictEqual(decide({ root: dir, sessionId: 's1', transcriptPath: t, env: {} }), { block: false });
 });
 

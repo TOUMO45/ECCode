@@ -3,7 +3,7 @@
 ## State on 2026-12-12 (read this first; the rest of the file is the older GLM work)
 
 - The current question: can Claude Haiku 5.5 with ECCode reach Fable 5.2's level inside Claude Code?
-  The record is `runner/PROTOCOL.md`, entries A87 to A96. The test project is `runner/suites/minisql-xl`
+  The record is `runner/PROTOCOL.md`, entries A87 to A97. The test project is `runner/suites/minisql-xl`
   (a SQL engine, 4,475 hidden tests).
 - Numbers: plain Haiku 4,115 (92.0%, one paid build; the two free probes gave 4,005 and 4,145). Fable's mean 4,444
   (99.3%). Haiku with `/eccode:ref-build` (v4), from an empty project: 4,315 (96.4%), $7.16. A resumed
@@ -12,9 +12,12 @@
   is the environment variable `ECCODE_ANTHROPIC_KEY`; never print it, never rename it.
 - One paid build: `bash runner/scripts/cc-build.sh <label> <ref-build|plain> anthropic minisql-xl [cap usd] [seed dir]`,
   started detached. Zero-cost end-to-end checks use a scripted model behind the router (PROTOCOL A96).
-- Open, in order of value: (1) keep each agent's prompt under 100K tokens (82% of the build's cost was
-  above that line); (2) a second suite, to see whether the gain carries over; (3) a confirming pair.
-  All three need a new budget decision from the user.
+- ref-build v5 (PROTOCOL A97) keeps each agent's prompt under 100K tokens (82% of v4's cost was above
+  that line): the lead only runs `eccode ref next` and starts the agents it names. Checked at zero cost
+  (`runner/ops/e2e-ref-build/run.sh <label> [5000]`). One paid from-scratch build with it is the last
+  the $30 cap allows; its result is in A97.
+- Open after that: (1) a second suite, to see whether the gain carries over; (2) a confirming pair. Both
+  need a new budget decision from the user.
 
 Written 2026-11-25. The session that made this could no longer take an API key (too long for the
 secure form), so the work continues in a new one. Everything needed is in the bundle

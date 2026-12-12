@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-// Stop hook: the stop gate of the reference-match path (/eccode:ref-build, PROTOCOL A96).
-// While `eccode ref status` is not "passed", the lead is sent back to work with the next step.
+// Stop hook: the stop gate of the reference-match path (/eccode:ref-build, PROTOCOL A96, A97).
+// Until the build is over, the lead is sent back to work: to `eccode ref next`, which names the
+// agents to start. The build is over when `eccode ref next` said so, or asked for the report
+// and the report is written (lib/refnext.js): the gate passed and the second round ran, or
+// no agent is left to try and the report says what is left.
 // Why: A95's build wrote a whole product and 6,623 cases, then its lead ended its turn to wait
 // for a background command; the fix rounds never ran. Its own instructions said not to stop.
 // A rule in code holds where a rule in text did not.
@@ -49,23 +52,23 @@ function decide(opts) {
   const dir = path.join(root, '.eccode', 'ref');
   if (!fs.existsSync(dir)) return { block: false };
   if (!isRefSession(opts.transcriptPath)) return { block: false };
+  if (require(path.join(__dirname, '..', '..', 'lib', 'refnext')).finished(root)) return { block: false };
   const st = require(path.join(__dirname, '..', '..', 'lib', 'refmatch')).status(root);
-  if (st.passed) return { block: false };
   const max = opts.max || MAX;
   const file = path.join(dir, STATE);
   let state = {};
   try { state = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (e) { state = {}; }
   const id = String(opts.sessionId || 'session');
   const used = Number(state[id]) || 0;
-  if (used >= max) return { block: false, note: `ECCode reference build: the gate has not passed after ${max} refused stops; eccode ref status shows what is left.` };
+  if (used >= max) return { block: false, note: `ECCode reference build: the build is not over after ${max} refused stops; eccode ref status shows what is left.` };
   state = { [id]: used + 1 };
   try { fs.writeFileSync(file, JSON.stringify(state) + '\n'); } catch (e) { return { block: false }; }
   const reason = [
-    `ECCode reference build: the work is not finished. Step ${st.step} of 6: ${st.name}.`,
+    `ECCode reference build: the work is not finished. Step ${st.step} of 6: ${st.name}${st.passed ? ' (the second round and the report are still to do)' : ''}.`,
     ...st.lines.map((l) => `  ${l}`),
-    `Next: ${st.next}`,
-    'Do it now, in this turn. Wait for nothing: run each command in the foreground (never in the background) and start each agent in the foreground. Do not write the report while the gate fails.',
-    `(Stop ${used + 1} of ${max} refused. eccode ref status shows this again.)`,
+    'Next: run `eccode ref next` (Bash tool, timeout 600000) and do exactly what it prints.',
+    'Do it now, in this turn. Wait for nothing: run each command in the foreground (never in the background) and start each agent in the foreground. Write the report only when eccode ref next asks for it.',
+    `(Stop ${used + 1} of ${max} refused. eccode ref next shows what to do.)`,
   ].join('\n');
   return { block: true, reason };
 }

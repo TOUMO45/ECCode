@@ -142,7 +142,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
   build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
-  ref status | tokens | rules | format | run [--items I1,I2] [--grep t] | try '<input>' | check [--map-only] [--no-run] [--items I1,I2] | worst [--items] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite ECCode runs itself, its gate, and the step the build is at
+  ref next [--brief f] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep t] | try '<input>' | check [--map-only] [--no-run] [--items I1,I2 | --share A] | worst [--items | --share A] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite ECCode runs itself, its gate, the step the build is at, and what its coordinator does next
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -501,14 +501,30 @@ function buildCli({ root, sub, arg, flags, print }) {
 
 /** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */
 /**
- * eccode ref <status|tokens|rules|format|run|try|check|worst>: the reference-match path (/eccode:ref-build,
- * PROTOCOL A93-A96). ECCode runs the project's cases against its reference (lib/refrun.js); the gate passes
+ * eccode ref <next|status|share|tokens|rules|format|run|try|check|worst>: the reference-match path (/eccode:ref-build,
+ * PROTOCOL A93-A97). ECCode runs the project's cases against its reference (lib/refrun.js); the gate passes
  * only on a broad, agreeing case suite (lib/refmatch.js).
  */
 function refCli({ root, sub, arg, flags, rest, print }) {
   const ref = require('../lib/refmatch');
-  const usage = 'Usage: eccode ref status | tokens | rules | format | run [--items I1,I2] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n] | worst [--items I1,I2] [--limit n]';
+  const usage = 'Usage: eccode ref next [--brief <file>] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2 | --share A] [--timeout-min n] | worst [--items I1,I2 | --share A] [--limit n]';
   const list = (v) => (v && v !== true ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : null);
+  // --share A stands for the item ids of a tester's share (eccode ref share).
+  const itemsOf = () => {
+    if (!flags.share || flags.share === true) return list(flags.items);
+    const ids = require('../lib/refnext').shareItems(root, flags.share);
+    if (!ids) throw new EccodeError('NOT_FOUND', `No share ${flags.share} in the map (eccode ref share lists the shares)`);
+    return ids;
+  };
+  if (sub === 'next') {
+    // What the coordinator does now (lib/refnext.js): it runs the cases when files changed since the last whole run.
+    return require('../lib/refnext').next(root, { brief: flags.brief }).then((r) => { print(flags, r.lines.join('\n'), r); return 0; });
+  }
+  if (sub === 'share') {
+    const r = require('../lib/refnext').shareText(root, arg);
+    print(flags, r.lines.join('\n'), r);
+    return r.ok ? 0 : 2;
+  }
   if (sub === 'status') {
     const st = ref.status(root);
     print(flags, [`Step ${st.step} of 6: ${st.name}${st.passed ? '' : ' (not passed)'}`, ...st.lines.map((l) => `  ${l}`), `Next: ${st.next}`].join('\n'), st);
@@ -519,7 +535,7 @@ function refCli({ root, sub, arg, flags, rest, print }) {
     const timeoutMs = flags['timeout-ms'] && flags['timeout-ms'] !== true ? Number(flags['timeout-ms']) : undefined;
     const done = (r) => { print(flags, r.lines.join('\n'), r); return r.code; };
     if (sub === 'run') {
-      return refrun.run(root, { items: list(flags.items), grep: flags.grep && flags.grep !== true ? String(flags.grep) : null, out: flags.out && flags.out !== true ? String(flags.out) : null, timeoutMs }).then(done);
+      return refrun.run(root, { items: itemsOf(), grep: flags.grep && flags.grep !== true ? String(flags.grep) : null, out: flags.out && flags.out !== true ? String(flags.out) : null, timeoutMs }).then(done);
     }
     // One input: the argument, the text after "--", a file, or standard input.
     let input = null;
@@ -571,10 +587,10 @@ function refCli({ root, sub, arg, flags, rest, print }) {
     return 0;
   }
   if (sub === 'worst') {
-    const only = flags.items ? String(flags.items).split(',').map((x) => x.trim()).filter(Boolean) : null;
+    const only = itemsOf();
     const w = ref.worst(root, { only, limit: flags.limit ? Number(flags.limit) : 10 });
     if (w.error) throw new EccodeError('NOT_FOUND', w.error);
-    const lines = [`${w.mismatches} of ${w.cases} cases mismatch in the last run; ${w.itemsWithMismatches} item(s) have mismatches. Worst first:`];
+    const lines = [`${w.mismatches} of ${w.cases} cases mismatch in the last run${w.accepted ? ` (and ${w.accepted} accepted, not shown)` : ''}; ${w.itemsWithMismatches} item(s) have mismatches. Worst first:`];
     for (const it of w.items) {
       lines.push(`${it.id} ${it.feature} [${it.probe}]: ${it.mismatches} of ${it.cases} cases`);
       for (const e of it.examples) lines.push(`    ${e.file}: ${e.input}${e.want !== undefined ? `\n      want ${e.want}` : ''}${e.got !== undefined ? `\n      got  ${e.got}` : ''}`);
@@ -583,7 +599,7 @@ function refCli({ root, sub, arg, flags, rest, print }) {
     return 0;
   }
   if (sub === 'check') {
-    const only = flags.items ? String(flags.items).split(',').map((x) => x.trim()).filter(Boolean) : null;
+    const only = itemsOf();
     const timeoutMs = flags['timeout-min'] ? Number(flags['timeout-min']) * 60000 : undefined;
     const r = ref.gate(root, { run: !flags['no-run'], mapOnly: Boolean(flags['map-only']), only, timeoutMs });
     const s = r.summary;

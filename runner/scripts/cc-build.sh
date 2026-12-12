@@ -168,13 +168,19 @@ ENVV=(PATH="$PATHV" HOME="$D/home" CLAUDE_CONFIG_DIR="$D/home/.claude" TERM=dumb
   ANTHROPIC_DEFAULT_OPUS_MODEL=$M ANTHROPIC_DEFAULT_SONNET_MODEL=$M ANTHROPIC_DEFAULT_HAIKU_MODEL=$M
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1
   CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 IS_SANDBOX=1 API_TIMEOUT_MS=10800000)
+# (A97) The ref-build arm sets Claude Code's own compaction window for the main session to 100K tokens (a session
+# setting; the plugin sets the same window for its agents in their files): a prompt above 100K tokens costs five
+# times as much on Haiku 5.5. The skill tells a user to set it too.
+[ "$ARM" = ref-build ] && ENVV+=(CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000)
 TOOLARGS=()
 # shellcheck disable=SC2206 # tool names have no spaces; one argument each
 [ -n "$NOTOOLS" ] && TOOLARGS=(--disallowedTools $NOTOOLS)
 CLAUDE=(claude "${TOOLARGS[@]}" -p --permission-mode bypassPermissions --output-format stream-json --verbose "${PLUGARGS[@]}")
 BRIEF=$(cat "$WS/PROMPT.md")
 # (A93) ref-build runs the reference-match path: /eccode:ref-build <brief>.
-case $ARM in weak-build) FIRST="/eccode:weak-build $BRIEF" ;; ref-build) FIRST="/eccode:ref-build $BRIEF" ;; *) FIRST=$BRIEF ;; esac
+# (A97) The ref-build arm names the brief's file (PROMPT.md, the same text, already in the workspace) instead of
+# pasting it: a pasted brief sits twice in the coordinator's context, which is paid again after every agent.
+case $ARM in weak-build) FIRST="/eccode:weak-build $BRIEF" ;; ref-build) FIRST="/eccode:ref-build PROMPT.md" ;; *) FIRST=$BRIEF ;; esac
 CONT="Continue the build where you stopped. Do not start over."
 
 # Claude Code runs until its session ends; a session cut by an error is resumed (at most 3 times), never one

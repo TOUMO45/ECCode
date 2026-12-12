@@ -3249,3 +3249,76 @@ that ends its turn while the gate fails):*
     between versions as a diagnostic, and no hidden test went into the plugin, but a second suite is the
     only real check that the gain carries over.
 - *Spend:* $23.28 of $30. No further paid run is planned: what is left cannot pay for a confirming build.
+
+### A97. ref-build v5: every agent's prompt under 100K tokens (design written 12 Dec, before the paid run)
+
+**Why.** A96 stage 2 cost $7.16. $5.89 of it came from 285 requests whose prompts were above 100K tokens,
+where Haiku 5.5 costs five times more. The lead was the dearest agent: it wrote the map, read the listings,
+split the items and chose each fix group, and its context reached 238K tokens. The builder reached 324K;
+testers and fixers started near 90K. After that report the user said to go on, inside the same $30 cap.
+$6.72 is left. It pays for one from-scratch build and nothing after it.
+
+**What v5 changes (plugin commit recorded by the harness).**
+- *The lead does one thing.* `eccode ref next` reads the files, runs the whole case suite itself when files
+  changed since the last whole run, and prints the one thing to do now: the agents to start and the exact
+  line to give each. The lead starts them and runs it again, until it prints `Done`. It never reads the
+  brief, the map, the cases or the source. The harness now gives it the brief's path, not the brief's text.
+- *Decided in code, not by the lead:* the testers' shares (at most 6, at most 4 at once, each share at most
+  3 times); the fix groups (the worst items first, up to 10 items or about 40 mismatches for one fixer); an
+  item two fixers in a row could not move is set aside, and gets one last try per round; the second round
+  (the 3 shares that needed the most fixes); the report; the end. Limits: 4 mappers, 3 builders, 60 fixers.
+- *A new agent, `ref-mapper`,* writes the map and the adapter. In v4 the lead did.
+- *Agents are summarised before 100K.* The four ref agents carry `autoCompactWindow: 100000`. The harness
+  sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000` for the main session (a plugin cannot set that). Each
+  agent's instructions say what to do when its earlier work was summarised: its files are on disk; the
+  builder keeps a checklist in `DESIGN.md`.
+- *The builder's checklist is read by code.* If the product starts but `DESIGN.md` still has unticked
+  sections, the builder is sent again before any tester starts (3 builders at most).
+- *A hook gives `eccode ref next|run|check` a 10-minute limit.* A whole run takes about 110 s on 10,000
+  cases; the Bash tool's default limit is 120 s. The hook changes the limit only. It makes no permission
+  decision.
+- *The stop gate* now refuses the end of the turn until `eccode ref next` has said the build is over.
+- *Accepted mismatches:* a fixer on a "last try" may add a mismatch to `accepted.json`, only with the
+  brief's own words that put it out of scope. In v4 the lead decided that.
+
+**Checked at zero cost before the run.**
+- Tests: 1,887 in the plugin (1,821 pass, 66 skipped, 0 fail); 10 of them are new, for `eccode ref next`.
+- A replay on stage 2's own history: at each of its commits, `eccode ref next` names the step that build
+  was at (mapper, adapter, builder, six shares of 46 to 61 items, a first fix group of 10 items and 29
+  mismatches out of 246, then `Round 2, share B/D/E` on the final workspace).
+- End to end, real Claude Code with a scripted model (`runner/ops/e2e-ref-build/run.sh`):
+  - the loop ran from the map to `Done` with `stop=done`: mapper, builder, a second builder for an unticked
+    section, tester, fixer, round-2 tester, fixer, report;
+  - the timeout hook works without a permission decision: a control command with a 2 s limit was cut
+    ("Command timed out after 2s"); `eccode ref next` with the same 2 s limit ran to its end;
+  - the main session is summarised: a response that reported 65,000 prompt tokens did not start it, one
+    that reported 70,000 did, three times in one run, and the lead went on with `eccode ref next` each time;
+  - a plugin agent is summarised too (65,000 no, 80,000 yes; checked earlier for the fixer agent);
+  - the lead's first request no longer holds the brief: about 100 KB of JSON, of which the command is 2.4 KB.
+    In stage 2 the first request held the brief twice.
+- *What these checks do not show:* the scripted model does what its script says. Whether Haiku follows the
+  loop, writes a useful summary, and builds a whole engine across several summaries is what the paid run
+  tests.
+
+**The run.** One build, from the fixture: label `a97-ref5-s1`, arm `ref-build`, suite `minisql-xl`, cap
+$6.50. The ledger stands at $23.28, so the total stays at or under $29.78. No plain build is run with it.
+
+**How the result will be read (written before the run).**
+- *Cost is the first question.* Reported: the build's cost against $7.16; the number of requests with
+  prompts above 100K and what they cost; the largest prompt of each agent type; the number of summaries.
+  "Under 100K" holds if fewer than 5% of requests are above it.
+- *The score, graded as the build stands, also when the cap or the time limit stops it:*
+  - 4,300 or more: v5 holds the bar. It is a second from-scratch build above the bar, by a changed method.
+    It is not a clean confirmation of v4, and it is not a pair.
+  - 4,116 to 4,299: above the paired plain build (4,115), below the bar. The cut in cost cost quality.
+  - 4,115 or less: v5 is no better than plain Haiku here. v4 stays the measured method.
+  - 4,399 or more would be Fable's level on this one build.
+- *One build cannot say why.* v5 differs from v4 in more than the 100K line: the mapper agent, the fix
+  groups chosen by code, the builder sent again for unticked sections, who accepts a mismatch. A change in
+  the score cannot be tied to one of them.
+- *Also reported, as in A96:* cases deleted or changed after they were added; each accepted mismatch,
+  checked against the brief; changes to the adapter's reference side; any background use; refused stops;
+  the number of agents of each type.
+- *Limits known now:* one build; the same suite the method was shaped on; plain Haiku varies by 140 tests
+  between builds, so a difference smaller than that says little.
+- After this build no paid run is possible inside the cap.
