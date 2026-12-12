@@ -3437,7 +3437,7 @@ stays at or under $28.34. No plain build is run with it.
   here tests a second project.
 - *After it:* if the build costs what A97 cost, about $2.59 is left. No further paid run is decided.
 
-**Note added during the run (12 Dec, 18:55 UTC; the build stands at $0.93, in its fix rounds).**
+**Note added during the run (12 Dec, 18:47 UTC; the build stands at $0.93, in its fix rounds).**
 - This build's mapper wrote the adapter's reference side so that every statement without rows answers
   `{"changes": 0}`. The brief asks for the real count on INSERT, UPDATE and DELETE, and the product gives
   it. I checked the adapter on a copy: two inserted rows, an UPDATE and a DELETE all answer 0. The first
