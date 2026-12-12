@@ -3585,3 +3585,31 @@ has tested it, and none is decided.
 - *What these checks do not show:* whether Haiku's fixer records a doubt, and whether Haiku's mapper then
   repairs the adapter correctly. A98 gives a reason to expect the first (eleven fixers of eleven named the
   cause and the brief's line) and none for the second. Only a paid run shows either.
+
+### A100. A98 resumed with v5.1, capped at $1 (rule written 12 Dec, before the run)
+
+**Why.** A99 repaired the fault A98 found (a wrong adapter that no step could fix) but only free checks have
+run it. The cheapest paid test of the repair is to resume A98 where it stopped. The user approved one build,
+capped at $1.00.
+
+**The run.** Label `a100-ref51-resume`, arm `ref-build`, suite `minisql-xl`, cap $1.00 (`CC_RUN_MAX_USD`).
+Seed: A98's final workspace, cloned from `runner/results/cc-a98-ref5-s2.workspace.bundle` (commit fd02a10,
+with its `.eccode/ref` state). The plugin is v5.1 (this commit). A free `eccode ref next` on the seed names
+the fixer A98 did not start (item i106), so the build starts in the fix rounds. Spend before it: $26.38 of
+$30 (A88-A98); this container's ledger holds $1.07 of that, so one row `carried-a89-a98` ($25.31) is added
+first, and the $30 ceiling counts all of it. The total stays at or under $27.38.
+
+**How the result will be read (written before the run).**
+- *The mechanism, the main question:*
+  1. Does a fixer record a doubt (`eccode ref doubt`) quoting the brief?
+  2. Is the mapper sent next, and does it repair `reference()` (a commit `ref: the adapter, repaired`)?
+  3. Is the repair right? Checked by hand: INSERT, UPDATE, DELETE answer the real count of changed rows, and
+     the comparison was not loosened (`match()` diff read line by line).
+  4. Do mismatches fall toward A99's diagnostic (582 over 140 items with a correct adapter)?
+  Each is reported yes or no, with the log line or commit.
+- *The score, graded as the build stands (diagnostic beside A98's 4,030):* this is a resumed build, not a
+  from-scratch one, so it is never counted as a third v5 build. 4,300 or more: the repaired path lifts a
+  stuck build above the bar. 4,031 to 4,299: it helps, the bar is not reached at $1. 4,030 or less: no gain.
+- *If the $1.00 cap cuts it:* graded as it stands, reported as cut; the four mechanism answers still count.
+- *Limits known now:* one build, a resume, the suite the method was shaped on. A "yes" on the mechanism shows
+  the repair can work once with Haiku; it does not show how often.
