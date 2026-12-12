@@ -3168,3 +3168,31 @@ that ends its turn while the gate fails):*
 - *Harness, one more change before the run:* the cap and the seed are also the script's 5th and 6th
   arguments, so the registered command keeps them if the container restarts. Rechecked at zero cost with
   `cc-r4-e2e2` (seed given as an argument): same result as `cc-r4-e2e1`.
+
+**A96 stage 1 result (12 Dec): 4,328/4,475 (96.7%), "A95 resumed". Above the bar; stage 2 follows.**
+- *Build* `cc-a96-resume-s1`: $0.81, 575 requests, 3,968 s of wall time, plugin fffa8a8, `stop=done`. The
+  container restarted in the middle; the harness resumed the same session, and the cap and the seed held.
+- *What the lead did:*
+  - `eccode ref status` said step 2. It wrote `adapter.js` (135 lines) from A95's runner.
+  - Its first whole run: 6,622 cases in 52 s, 220 mismatches, 1 dropped. The same numbers as the free check
+    with the hand-written adapter.
+  - Six fixers, one after another: 220 → 143 → 44 → 3 → 1 mismatch. The last one is accepted with the brief's
+    words ("Out of scope: infinite results"). The gate passed.
+  - Round 2: three testers added 1,841 cases (8,463 in all). They found 72 new mismatches. Three fixers
+    brought them to 0. The gate passed again; the lead wrote the report and ended.
+  - Nine fixers and three testers in all, each in the foreground. The lead never tried to end early, so the
+    stop gate refused nothing: this build does not show whether the gate matters.
+- *The cases were not bent to fit:* one case deleted (the endless query), none changed, 1,841 added. The
+  build changed the adapter's reference side twice; both changes are about how the reference is called
+  (a statement after a leading comment; rows only from statements that return rows). Neither loosens the
+  comparison.
+- *Hidden grade:* +91 over the same product before the fix rounds (4,237 → 4,328). It is above the bar
+  (4,300) and below Fable's level (4,399). It is above every plain Haiku build measured so far (the highest
+  was 4,144). By group: generated printf failures 32 → 1; the hand-written groups 122 → 75; `gen-jsonagg`
+  41 → 41, so the build's cases still do not see that group.
+- *Cost:* 18 of 575 requests had prompts above 100K tokens ($0.24 of the $0.81).
+- *Limits:* one build, and a resumed one: the product and the round-1 cases are A95's ($5.13). The two
+  together cost $5.94. It is not a from-scratch result.
+- *Rule applied:* at or above 4,300, so stage 2 runs. Spend so far: $16.12 of $30.
+- *Stage 2 as it will run:* label `cc-a96-ref4-s1`, arm `ref-build`, suite `minisql-xl`, from the fixture,
+  cap $9.50, the same plugin (fffa8a8; nothing changed after stage 1). Total at most $25.62.
