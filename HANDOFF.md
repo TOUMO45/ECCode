@@ -11,6 +11,7 @@ project like a senior engineer, with as few human touches as possible, always te
 | B: lean | 87-95% (80-86 of 91) | <= 3.5M tokens | <= 3 h |
 
 Read first:
+- `GOAL.md` (the locked goal, 12 Dec) and `STATUS.md` (the single source of truth).
 - `runner/REPORT-2026-12-01.md`: where things stand.
 - `runner/ROADMAP.md` (v3).
 - `runner/PROTOCOL.md` A56-A92b: every rule, written before its run, and every result.

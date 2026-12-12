@@ -4,6 +4,8 @@ ECCode is a toolkit that lets a team of specialised AI agents build and maintain
 
 > Inspired by [ECC](https://github.com/affaan-m/ECC) and built as an independent implementation. Read [docs/ecc-assessment.md](docs/ecc-assessment.md) for the comparison and the reasons for that choice, and [NOTICE](NOTICE) for attribution.
 
+> **Goal and status:** [GOAL.md](GOAL.md) (what ECCode must prove) and [STATUS.md](STATUS.md) (what is proven, what is open, the next decision).
+
 ## What's different
 
 In most agent frameworks, "the reviewer must approve before merging" is a sentence in a prompt. In ECCode it is a state transition that the `eccode` engine **refuses** in these cases:
