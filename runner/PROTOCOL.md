@@ -3722,3 +3722,26 @@ repair still has.**
 - Files: `runner/results/a102-replay-vet.json`, `runner/results/a102-replay-doubts.json`.
 - Not shown: how often a vetter catches a fault like this; whether the trigger fault cost hidden tests in A97,
   A98 or A100 (not measured).
+
+### A103. The light path for easy tasks, and its overhead (rule written 13 Dec, before it is measured)
+
+**Why.** The user's step 4. On easy tasks Haiku alone is at or near 100%, so ECCode can only add cost: on the
+shop it cost 4x the money and 5x the time for +1 test (A88). Target: at most 1.5x plain cost, no loss of
+quality.
+
+**The change (plugin, free).**
+- `eccode route <brief file>`: picks the path from the brief, with the reasons printed. `ref` when the brief
+  names a reference that decides behaviour ("where this brief is silent, X decides" and similar); `full` when
+  the brief is very large (over 20,000 characters or 150 sentences); `light` otherwise.
+- `/eccode:light <brief>`: build in the main session; run the tests once; then one fresh `light-reviewer`
+  agent reads the brief rule by rule against the code, runs the tests, fixes what it finds and commits. No
+  plan files, no slices, no gates.
+
+**Measurement (free, Haiku sub-agents, plan usage).** Task: `wk-spec` (A92 W4; Haiku alone 119/119).
+- Plain: one Haiku probe, the task as given.
+- Light: one Haiku builder probe with `/eccode:light`'s steps 1-2, then one Haiku `light-reviewer` probe on its
+  workspace. Cost = the two probes' tokens added.
+- Overhead = light tokens / plain tokens, from the sub-agent token counts the harness reports.
+- *Kept:* overhead at most 1.5 and light's hidden score at least plain's minus 1 test.
+- *Not kept:* either fails; then the light path is reported as measured and not made the default.
+- *Limits:* one probe each; token counts of sub-agents, not dollars; one easy task.
