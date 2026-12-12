@@ -3746,3 +3746,13 @@ quality.
 - *Kept:* overhead at most 1.5 and light's hidden score at least plain's minus 1 test.
 - *Not kept:* either fails; then the light path is reported as measured and not made the default.
 - *Limits:* one probe each; token counts of sub-agents, not dollars; one easy task.
+
+**A101, candidate 2 result (13 Dec): gx-secure-api is not a gap task. Haiku alone 171/171.**
+- Haiku probe 1 (sub-agent, 6.2 min, 25 tool calls, 232K tokens): 171/171 hidden tests (72 func, 99 security),
+  every one of the 22 planted flaws fixed and no documented behaviour broken. It added 15 regression tests of
+  its own. Graded with `regrade.js` (`runner/results/a101-api-haiku-1.grade.*`).
+- By the rule (Haiku above 90%): dropped, no Fable probe. With A90 (ledger-fix 134/134) and A92 (W1-W5), a
+  vague brownfield brief over a 1,900-line codebase is within Haiku's reach.
+- Caveat: the two concurrent-payment tests can pass by luck on a build that keeps the race; it does not change
+  the verdict (169/171 would still be above 90%).
+- The probe made one call to a session-creation tool, which was denied and had no effect.
