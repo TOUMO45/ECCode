@@ -3763,3 +3763,22 @@ not: a browser UI with many interacting rules. An accessible data grid as one de
 module, built from a written spec (keyboard model, focus management, ARIA roles and states, sorting, filtering,
 selection, inline editing, live announcements). No reference implementation is given. Hidden tests drive real
 Chromium (Playwright) and check the spec's rules one by one. Same build, self-check and probe rules as A101.
+
+**A103 result (13 Dec, free): equal quality, 1.75x plain cost. Not kept as the default.**
+
+| | hidden tests | tokens (sub-agent count) | tool calls | time |
+|---|---|---|---|---|
+| plain Haiku | 119/119 | 207,018 | 29 | 6.7 min |
+| light: builder | - | 197,097 | 8 | 6.3 min |
+| light: reviewer | - | 164,872 | 17 | 3.5 min |
+| light: total | 119/119 | 361,969 | 25 | 9.8 min |
+
+- Overhead 361,969 / 207,018 = **1.75**, above the 1.5 target; quality equal (both 119/119). By the rule:
+  not kept, not made the default.
+- Where the cost is: the review re-reads the whole 23K-character spec and checks 65 rules (165K tokens) and
+  found nothing. The builder's own work cost about what plain Haiku did (0.95x).
+- Compared with the full weak-model path on the shop (A88: 4.2x the money for +1 test), the light path is
+  far cheaper, but on a task Haiku already passes alone any review is pure overhead.
+- What it suggests (not tested): review only when the build gives a reason (failing tests, rules without a
+  test, a brief above a size), or a review that checks only the rules the builder's tests do not cover.
+- Files: `runner/results/a103-spec-{plain,light}.grade.*`. Limits: one probe each, one easy task.
