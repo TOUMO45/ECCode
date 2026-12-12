@@ -507,7 +507,7 @@ function buildCli({ root, sub, arg, flags, print }) {
  */
 function refCli({ root, sub, arg, more, flags, rest, print }) {
   const ref = require('../lib/refmatch');
-  const usage = 'Usage: eccode ref next [--brief <file>] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2 | --share A] [--timeout-min n] | worst [--items I1,I2 | --share A] [--limit n] | doubt \'<input>\' --reason \'<what is wrong; quotes the brief>\' | doubts | answer <n> \'fixed: ...\' | \'kept: ...\'';
+  const usage = 'Usage: eccode ref next [--brief <file>] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2 | --share A] [--timeout-min n] | worst [--items I1,I2 | --share A] [--limit n] | doubt \'<input>\' --reason \'<what is wrong; quotes the brief>\' | doubts | answer <n> \'fixed: ...\' | \'kept: ...\' | vet [add|run|judge] | stop \'<what blocks the build>\'';
   const list = (v) => (v && v !== true ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : null);
   // --share A stands for the item ids of a tester's share (eccode ref share).
   const itemsOf = () => {
@@ -531,6 +531,25 @@ function refCli({ root, sub, arg, more, flags, rest, print }) {
     const r = sub === 'doubt'
       ? ref.addDoubt(root, typeof arg === 'string' ? arg : '', text(flags.reason))
       : ref.answerDoubt(root, arg, (more && more.length ? more.join(' ') : '') || (rest && rest.length ? rest.join(' ') : '') || text(flags.reason));
+    print(flags, r.lines.join('\n'), r);
+    return r.ok ? 0 : 2;
+  }
+  // The vet of the reference (lib/refvet.js, PROTOCOL A102): samples from the brief alone, judged against the reference.
+  if (sub === 'vet') {
+    const vet = require('../lib/refvet');
+    const text = (v) => (v && v !== true ? String(v) : '');
+    const pos = more || [];
+    const done = (r) => { print(flags, r.lines.join('\n'), r); return r.ok ? 0 : 2; };
+    if (arg === 'add') return done(vet.add(root, pos[0] || '', text(flags.expect), text(flags.quote)));
+    if (arg === 'run') return vet.run(root).then(done);
+    if (arg === 'judge') return done(vet.judge(root, pos[0], pos[1], text(flags.why)));
+    if (arg === undefined || arg === true || arg === 'status') { const st = vet.status(root); print(flags, vet.lines(root).join('\n'), st); return st.passed ? 0 : 2; }
+    print(flags, "Usage: eccode ref vet [status] | add '<input>' --expect '<the answer the brief demands>' --quote '<the brief's words, in double quotes>' | run | judge <n> agree | judge <n> disagree --why '<what is wrong; quotes the brief>'", {});
+    return 2;
+  }
+  // The lead's stop request (lib/refnext.js stopRequest, PROTOCOL A102): accepted only when the fix rounds stalled.
+  if (sub === 'stop') {
+    const r = require('../lib/refnext').stopRequest(root, [typeof arg === 'string' ? arg : '', ...(more || [])].join(' ') || (flags.reason && flags.reason !== true ? String(flags.reason) : ''));
     print(flags, r.lines.join('\n'), r);
     return r.ok ? 0 : 2;
   }

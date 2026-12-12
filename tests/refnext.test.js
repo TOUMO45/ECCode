@@ -41,6 +41,15 @@ function empty() {
 }
 const one = (r) => { assert.strictEqual(r.agents.length, 1, r.lines.join('\n')); return `${r.agents[0].type} -> ${r.agents[0].prompt}`; };
 const state = (dir) => JSON.parse(fs.readFileSync(path.join(refDir(dir), 'next.json'), 'utf8'));
+// A vet that passes (lib/refvet.js, PROTOCOL A102): 20 samples over 5 quotes of the brief, each judged "agree".
+const QUOTES = ['"Functions: `upper(x)`"', '"`upper(x)`, `lower(x)`"', '"`lower(x)` and `trim(x)`"', '"and `trim(x)`."', '"A name: `minisql`."'];
+async function passVet(dir) {
+  const vet = require('../lib/refvet');
+  for (let i = 0; i < 20; i++) assert.ok(vet.add(dir, `select upper('v${i}')`, 'the input itself', QUOTES[i % 5]).ok);
+  await vet.run(dir);
+  for (let i = 1; i <= 20; i++) assert.ok(vet.judge(dir, String(i), 'agree').ok);
+  assert.strictEqual(vet.status(dir).passed, true);
+}
 
 test('shares: the items in order, in at most 6 shares of about equal size; a section stays whole unless it is larger than a share', () => {
   const mk = (sizes) => ({ items: sizes.flatMap((n, s) => Array.from({ length: n }, (_, i) => ({ id: `S${s}-${i}`, section: `sec ${s}` }))) });
@@ -92,6 +101,9 @@ test('next: the mapper, then the builder, then the testers, each named with the 
   put(dir, '.eccode/ref/map.json', JSON.stringify(MAP));
   assert.strictEqual(one(await refnext.next(dir)), 'ref-mapper -> The map is done: write the adapter. Brief: PROMPT.md.');
   put(dir, '.eccode/ref/adapter.js', adapter(true));
+  const v = await refnext.next(dir);
+  assert.deepStrictEqual([v.kind, one(v)], ['vetter', 'ref-vetter -> Vet the reference. Brief: PROMPT.md.'], 'the vetter checks the adapter before the builder starts');
+  await passVet(dir);
   const b = await refnext.next(dir);
   assert.deepStrictEqual([b.kind, one(b)], ['builder', 'ref-builder -> Build the whole product. Brief: PROMPT.md.']);
   put(dir, 'notes.txt', 'the builder ran and wrote no product');
@@ -329,7 +341,7 @@ test('the fixer is told how to record a doubt, and the mapper how to answer one'
 
 test('the ref agents are summarised before 100K tokens, and the command sends the coordinator to eccode ref next', () => {
   const root = path.join(__dirname, '..');
-  for (const a of ['ref-mapper', 'ref-builder', 'ref-tester', 'ref-fixer']) {
+  for (const a of ['ref-mapper', 'ref-vetter', 'ref-builder', 'ref-tester', 'ref-fixer']) {
     const text = fs.readFileSync(path.join(root, 'agents', `${a}.md`), 'utf8');
     assert.match(text.split('\n---')[0], /\nautoCompactWindow: 100000$/m, a);
     assert.match(text, /a message says your earlier work was summarised/, a);

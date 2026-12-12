@@ -3672,3 +3672,32 @@ that is reported and no paid run is proposed.
 
 **Limits known now.** Sub-agent probes are not real Claude Code builds; their rules are told, not enforced by a
 sandbox. Two probes per model give a signal, not a distribution.
+
+### A102. The vet of the reference, and a stop the lead can ask for (built 12-13 Dec; rule written before the replay)
+
+**Why.** The user's step 3: "check the checker". A98 failed because its adapter's reference side answered 0
+changed rows for every write; v5.1 (A99) repairs that only after the fixers notice it. A102 checks the adapter
+before the builder starts. A98's lead also knew it was blocked and was refused twelve stops.
+
+**The change (plugin, free).**
+- `ref-vetter`, a new agent, between the adapter and the first builder. It never reads the adapter, the map or
+  the cases. It writes at least 20 samples, each with the answer the brief demands, written before seeing the
+  reference's answer, with the brief's words (`eccode ref vet add`), over at least 5 parts of the brief and
+  every kind of answer. `eccode ref vet run` asks the reference; the vetter judges each sample. A disagreement
+  is a doubt (A99's path): the mapper repairs or keeps it with the brief's words. The builder waits; a
+  disagreement left unexplained refuses the build (`eccode ref next` asks for the report and says why).
+- `eccode ref stop '<why>'`: the lead's stop request. Accepted only when ECCode's own log shows the fix rounds
+  stalled (open mismatches fell less than 1% over the last 3 fixer asks) and no doubt waits. Then the report
+  names the reason and the stop gate lets the session end. The stop gate's message names the command.
+- Tests: `tests/refvet.test.js` (6), the vetter step added to `tests/refnext.test.js`.
+
+**The replay (free, rule fixed now).** On A98's own workspace at commit a4d7139 (the wrong adapter committed,
+no product yet): `eccode ref next` must name the vetter, not the builder. Then one Haiku sub-agent plays the
+vetter with `agents/ref-vetter.md` as its instructions and nothing else about A98.
+- *Caught:* the vet does not pass, and at least one sample with a write is judged "disagree" with the brief's
+  count rule; `eccode ref next` then sends the mapper, not the builder.
+- *Missed:* the vet passes, or no write sample disagrees. Then the vet does not catch A98's fault as built,
+  and that is reported.
+- A stand-in check beside it: the same samples run against the corrected adapter (A100's repair, e372d9a)
+  must then agree on the writes, so the vetter's verdicts track the adapter, not the vetter's habit.
+- *Limits:* one Haiku vetter, one fault. It shows the check can catch this fault, not how often it does.

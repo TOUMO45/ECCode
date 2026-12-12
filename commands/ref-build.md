@@ -12,7 +12,7 @@ $ARGUMENTS
 **You are the coordinator.** Your context is the most expensive one in the build, because all of it is paid again after every agent. Keep it to a few lines per step. You do one thing, in a loop:
 
 1. Run `eccode ref next` with the Bash tool's `timeout: 600000` (the first time: `eccode ref next --brief <the brief's file>`). It reads the build's files, runs the cases when they need a run, and prints the one thing to do now: the agents to start and the exact line to give each.
-2. Do exactly that. Start each agent it names with the Agent tool: `subagent_type` is the printed name (`eccode:ref-mapper`, `eccode:ref-builder`, `eccode:ref-tester`, `eccode:ref-fixer`; without `eccode:` in a project install), `run_in_background: false`, and the printed line as the whole prompt, with nothing added. Agents printed together go in one message.
+2. Do exactly that. Start each agent it names with the Agent tool: `subagent_type` is the printed name (`eccode:ref-mapper`, `eccode:ref-vetter`, `eccode:ref-builder`, `eccode:ref-tester`, `eccode:ref-fixer`; without `eccode:` in a project install), `run_in_background: false`, and the printed line as the whole prompt, with nothing added. Agents printed together go in one message.
 3. When every agent has replied, go back to 1.
 
 Go on until `eccode ref next` prints `Done`. When it asks for the report, write the report from the facts it prints, then run it once more.

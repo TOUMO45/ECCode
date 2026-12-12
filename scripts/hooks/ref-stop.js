@@ -68,6 +68,7 @@ function decide(opts) {
     ...st.lines.map((l) => `  ${l}`),
     'Next: run `eccode ref next` (Bash tool, timeout 600000) and do exactly what it prints.',
     'Do it now, in this turn. Wait for nothing: run each command in the foreground (never in the background) and start each agent in the foreground. Write the report only when eccode ref next asks for it.',
+    'Only if something no agent can fix blocks the build: `eccode ref stop \'<what blocks it>\'`. ECCode accepts it when the fix rounds have stalled, then asks for the report.',
     `(Stop ${used + 1} of ${max} refused. eccode ref next shows what to do.)`,
   ].join('\n');
   return { block: true, reason };
