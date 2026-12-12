@@ -3756,3 +3756,10 @@ quality.
 - Caveat: the two concurrent-payment tests can pass by luck on a build that keeps the race; it does not change
   the verdict (169/171 would still be above 90%).
 - The probe made one call to a session-creation tool, which was denied and had no effect.
+
+**A101, candidate 3 chosen (13 Dec, before it is built): `gx-a11y-grid`, a frontend task with no answer key.**
+gx-secure-api showed vague brownfield security within Haiku's reach. The next candidate tests the area A92 did
+not: a browser UI with many interacting rules. An accessible data grid as one dependency-free JavaScript
+module, built from a written spec (keyboard model, focus management, ARIA roles and states, sorting, filtering,
+selection, inline editing, live announcements). No reference implementation is given. Hidden tests drive real
+Chromium (Playwright) and check the spec's rules one by one. Same build, self-check and probe rules as A101.
