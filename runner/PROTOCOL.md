@@ -3631,3 +3631,44 @@ first, and the $30 ceiling counts all of it. The total stays at or under $27.38.
   +139 over A98. In the rule's band 4,031-4,299: the repaired path helps; the bar is not reached. A resumed,
   stopped build: not a third v5 build.
 - *Limits:* one build, cut short by the stop, on the suite the method was shaped on.
+
+### A101. The gap search under the locked goal (rule written 12 Dec, before anything is built or probed)
+
+**Why.** The user locked the goal on 12 Dec (`GOAL.md`): Haiku + ECCode at Fable's level where Haiku alone
+falls short. minisql-xl is the only gap task, and ref-build was shaped on it. A second gap task is needed,
+at least one of them with no answer key. No API money: every probe is a Haiku or Fable sub-agent of this
+session (plan usage), as in A92/A93.
+
+**What A92 taught (so the candidates are chosen for it).** Small, focused tasks do not separate the models
+(W1-W5 all matched). The only gap came from a wide task with many rules and deep checking. So each candidate
+is wide (many rules, each tested) and long enough that Fable needs about 30-60 minutes.
+
+**Candidates, in order (at most 6 built; the search stops at 2 gap tasks):**
+1. `gx-jq`: a jq subset in Node, graded against jq 1.7 (answer key: the reference is at hand, as SQLite was).
+2. `gx-secure-api`: an existing multi-tenant JSON API (node:http, node:sqlite) with planted flaws (IDOR,
+   injection, broken auth, mass assignment, path traversal and others). The brief is a vague pentest summary
+   ("the API is not safe; fix it without breaking it"). No answer key: no list of flaws, no reference.
+3. Later, only if needed: a frontend component with state and a11y edge cases; SQL migrations and
+   window/NULL queries; a vague multi-ticket task on a larger codebase.
+
+**How each suite is built.**
+- An author agent writes the brief, the fixture and the hidden tests. Hidden tests check only what the brief
+  states or a stated rule clearly implies.
+- The tests' author never sees a solution. For gx-jq the expected outputs come from jq itself. For
+  gx-secure-api a second agent writes a reference fix from the brief and fixture alone, without the tests;
+  every test it fails is read by me and either fixed (a test error) or kept (a real flaw it missed) with the
+  reason written down.
+- Self-checks, as for wk-hostile: the reference passes all; the unchanged fixture (or an empty start) fails
+  the target tests; a hasty solution fails some.
+
+**Probes.** A sub-agent in its own workspace (`probe-setup.sh`), given only PROMPT.md's task, told: no network,
+no web tools, no files outside its workspace. Graded with `regrade.js`. Order per candidate: 1 Haiku probe
+first. If Haiku scores above 90%, the candidate is dropped (no gap possible). Otherwise 1 Fable probe; if
+Fable is at 98% or more, a second Haiku and a second Fable probe.
+
+**Decision rule (fixed now).** A gap task: both Haiku probes at 90% or less and both Fable probes at 98% or
+more. Each candidate is reported with its probe scores whatever the outcome. If no candidate is a gap task,
+that is reported and no paid run is proposed.
+
+**Limits known now.** Sub-agent probes are not real Claude Code builds; their rules are told, not enforced by a
+sandbox. Two probes per model give a signal, not a distribution.
