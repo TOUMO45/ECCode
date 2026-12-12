@@ -3322,3 +3322,83 @@ $6.50. The ledger stands at $23.28, so the total stays at or under $29.78. No pl
 - *Limits known now:* one build; the same suite the method was shaped on; plain Haiku varies by 140 tests
   between builds, so a difference smaller than that says little.
 - After this build no paid run is possible inside the cap.
+
+**A97 result (12 Dec): 4,343/4,475 (97.1%), from an empty project, for $2.07. Above the bar, below Fable's
+level; no request above 100K tokens.**
+- *Build* `cc-a97-ref5-s1`: $2.07, 1,632 requests, 19,810 s of wall time (5 h 30 min), one try, no restart,
+  `stop=done`, inside its $6.50 cap. The plugin commit recorded is 13fb491.
+- *Cost, the first question:*
+  - 0 of the 1,632 requests had a prompt above 100K tokens. In v4 it was 285 of 1,095, and they cost $5.89.
+    "Under 100K" holds. The largest request was 69,190 tokens.
+  - $2.07 against v4's $7.16: 29% of it. Against the paired plain build ($1.58): 1.31 times.
+  - Largest prompt by agent type, from the stream: lead 66,840; mapper 60,320; builder 66,507; testers
+    66,603; fixers 67,460.
+  - Summaries: 30 (lead 1, mapper 1, builder 9, testers 9, fixers 10). The lead was summarised once, five
+    hours in, and went on with `eccode ref next`.
+  - Tokens: 172K input, 51.7M cache read, 4.1M cache write, 2.0M output.
+  - The cut is paid for in time: 5 h 30 min against v4's 2 h 49 min, and 1,632 requests against 1,095.
+- *What the lead did:* it ran `eccode ref next` and started what it printed (`RESULT success turns=64`).
+  - One mapper: a map of 465 items, and the adapter ($0.11, 30 requests).
+  - One builder, about 50 minutes: a 5,222-line engine, all 28 sections of its checklist ticked, so no
+    second builder was sent. The build stood at $0.59 when it handed back; v4's builder alone cost $2.27.
+  - Six testers, four and then two: 10,379 cases. First whole run: 881 mismatches over 157 items.
+  - Round 1: fourteen fixers, groups chosen by code, 881 → 0 open. The gate passed at $1.61.
+  - Round 2, shares D, E and F chosen by code: three testers added 2,939 cases (13,318 in all) and found
+    160 new mismatches over 61 items. Seven fixers brought them to 0 open.
+  - The report, then `Done`, with `eccode ref status` at "Step 6 of 6: passed".
+  - One mapper, one builder, nine testers, twenty-one fixers. No item was set aside; no "last try" ran.
+  - Refused stops: 0. The lead never tried to end early. Still no paid build shows whether the stop gate
+    matters.
+  - Background use: 1. Tester E started one whole run with `run_in_background: true`, against its
+    instructions. It changed nothing: `eccode ref next` runs the suite itself.
+- *Were the cases bent to fit?*
+  - No case file was deleted. The adapter was committed once and never changed.
+  - Two commits changed case files after they were added. One appended 2 cases and removed nothing. The
+    other is a trim: round-2 tester D had written 306 hand cases, above its limit of 250, and removed 56.
+    I ran the 56 against the final product: 54 match the reference, 2 do not (a `DROP TABLE` of a parent
+    table with foreign keys on; a generated column that refers to itself). So the trim took 2 cases the
+    final product fails out of the suite.
+  - Accepted mismatches: 50 of 13,318 cases (0.38%; the gate allows 1%). v4 had 12. Each quotes words
+    that are in the brief (checked by script), and I read each against the reference's answer: JSON5
+    input 12; reals beyond 15 digits turned into text 9; infinite results 9; dates before the year 1 or
+    after 9999, 7; reading `sqlite_master` and its kin 7; row order that no ORDER BY fixes 3; BLOBs 1;
+    `now` 1; a rowid beyond the largest 64-bit integer 1. 49 are plainly inside the brief's words. One is
+    a judgement call, which the build's own report flags: `group_concat(a)` without ORDER BY, over a table
+    whose primary key is not the rowid, accepted under the brief's sentence on the order of rows. That
+    sentence speaks of rows, not of the order inside an aggregate.
+  - The design above says a fixer accepts a mismatch "on a last try". That was inexact. The plugin's rule
+    at 13fb491 is wider: any fixer may accept a mismatch the brief puts out of scope; the gate checks that
+    the quote is in the brief, and the 1% limit. The fixers used it during normal fixes.
+- *Rule applied:* 4,343 is at or above 4,300, so v5 holds the bar. It is a second from-scratch build above
+  the bar, by a changed method. It is not a clean confirmation of v4, and it is not a pair. It is below
+  4,399, so it is not Fable's level: 56 tests short of that line, 101 short of Fable's mean (4,444).
+  Against the paired plain build (4,115) it is +228 tests, 69% of the 329-test gap to Fable's mean.
+  Against v4 (4,315) it is +28, far inside the 140-test spread of plain builds: "v5 scores higher than v4"
+  is not shown. "v5 costs less than a third of v4" is.
+- *Diagnostics only (free, graded after the build, not results):*
+  - The same build graded at two earlier commits of its own: 3,942 when the builder handed back, 4,299
+    after round 1, 4,343 at the end. The builder alone was below plain Haiku (4,115) and below v4's
+    builder (4,198). The cases and fix rounds added +401 (v4: +117); round 2 added +44 of it.
+  - The 132 failures by group: `gen-dml` 20, ALTER 15, foreign keys 12, `gen-groupby` 12, interactions 9,
+    then 6 or fewer per group.
+  - Asked afterwards with each failing group's whole script, the build's own tool reports a mismatch
+    between its reference and its product for 131 of the 132. This is per group, not per check as in A96:
+    it shows a difference the build's tools can see in that group, not that each failed check is that
+    difference. So the failures again look like gaps in the build's cases, not a reference that differs
+    from the hidden tests.
+  - The one other failure: the product answers the smallest 64-bit integer as a real, and the build's own
+    comparison calls an integer and a real of that size equal. The adapter's comparison is too loose there.
+- *Limits:*
+  - One build. Plain Haiku varies by 140 tests between builds. ECCode's side now has three single builds
+    above the bar, by two versions of the method: 4,315 (v4), 4,328 (v4, resumed), 4,343 (v5).
+  - v5 differs from v4 in several ways. A change in the score cannot be tied to one of them. The cut in
+    cost as a whole follows the 100K line: 285 requests above it became 0.
+  - Under summaries the builder alone was weaker (3,942). The fix loop made up for it here. Whether it
+    always does is not known.
+  - The same suite, the one the method was shaped on; a project with a reference implementation. A second
+    suite is still the only real check that the gain carries over.
+  - The checks on the cases are mine, made after the build. Nothing in the build stops a tester from
+    trimming a failing case. The gate checks that an accepted mismatch's quote is in the brief, not that
+    the quote fits the case.
+- *Spend:* $25.34 of $30; $4.66 is left. The design said no paid run would be possible after this build.
+  That was written for a build near its $6.50 cap. No further paid run has been decided.
