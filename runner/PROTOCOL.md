@@ -3454,3 +3454,134 @@ stays at or under $28.34. No plain build is run with it.
   or to its $3.00 cap.
 - I took a copy of the build's committed state at this point, outside the build (its commit c73b58e: the
   map, the adapter, the product, the cases, no fix yet).
+
+**A98 result (12 Dec): 4,030/4,475 (90.1%), from an empty project, for $1.03. Below plain Haiku's paid
+build. The build could not clear its mismatches: its adapter was wrong and v5 has no step that repairs it.**
+- *Build* `cc-a98-ref5-s2`: $1.03, 594 requests, 7,453 s of wall time (2 h 4 min), one try, no restart,
+  `stop=done`, inside its $3.00 cap. The plugin commit recorded is 796e4da; its plugin code is the code of
+  13fb491 (no difference in `lib`, `agents`, `bin`, `skills`, `commands`, `scripts`, `hooks`).
+- *How it ended:* by itself. The cap did not stop it, and I did not: the guard at $1.60 was never reached.
+  The lead tried to end its turn, the stop gate refused 12 times (the most it allows), and the 13th stop
+  went through. No report was written; `eccode ref status` stood at step 5 of 6.
+- *The two v5 builds side by side:*
+
+  | | A97 | A98 |
+  |---|---|---|
+  | hidden tests passed | 4,343 (97.1%) | 4,030 (90.1%) |
+  | cost | $2.07 | $1.03 |
+  | wall time | 5 h 30 min | 2 h 4 min |
+  | requests (above 100K tokens) | 1,632 (0) | 594 (0) |
+  | product when the builder handed back (diagnostic) | 3,942 | 3,860 |
+  | cases; mismatches in the first whole run | 10,379; 881 | 8,017; 4,987 |
+  | mismatches left at the end | 0 open, 50 accepted | 4,942 open, 0 accepted |
+  | the adapter's reference side | right | answers 0 changed rows for every write |
+  | fixers started | 21 | 11 (2 changed the product) |
+  | the end | gate passed, report written | no report, 12 refused stops |
+
+- *Rule applied:* 4,030 is at or below 4,115, so by the rule written before the run **the gain is not
+  reliable**. One v5 build of two reached the bar (4,300). The other is below the paired plain build (4,115)
+  and inside the range of the two free plain probes (4,005 and 4,145). "Haiku with ECCode v5 builds at or
+  above the bar" is not shown. What is shown: it did once, and it failed once, for a cause that is known.
+- *Cost:* 0 of 594 requests above 100K tokens; the largest was 68,627. Largest prompt by agent type: lead
+  66,462; mapper 58,449; builder 63,903; testers 66,897; fixers 37,853. Summaries: 11 (lead 1, mapper 1,
+  builder 2, testers 7). Tokens: 115K input, 17.3M cache read, 1.7M cache write, 1.3M output. Spend by
+  stage: $0.21 when the adapter was committed, $0.51 at the builder's last commit, $0.91 after the testers,
+  $1.03 at the end. The eleven fixers and the twelve refused stops cost $0.12 together.
+- *What the lead did:*
+  - One mapper: a map of 438 items (175 marked for generated cases), and the adapter.
+  - One builder, about 29 minutes: a 5,234-line engine, all 27 sections of its checklist ticked.
+  - Six testers: 8,017 cases, 7,000 of them generated.
+  - Eleven fixers, one item each (`eccode ref next` asked for thirteen; the lead did not start the last
+    two). Mismatches: 4,987 → 4,950 → 4,942.
+  - No background use.
+- *The cause:* line 25 of the adapter the mapper wrote answers `{"changes": 0}` for every statement that
+  returns no rows. Line 23 of the brief asks for the number of rows inserted, updated or deleted, and the
+  product gives it. Every case with a write was a mismatch that no product change could clear.
+- *What the agents did about it:*
+  - All eleven fixers named the cause in their reports, ten of them with the brief's line. None changed the
+    adapter, a case or `accepted.json`; one wrote that the brief does not put it out of scope, so it added no
+    accepted mismatch. Two also found and fixed real product bugs (commits 5939229 and f44451c).
+  - The lead reported the blocker at its first stop and at each one after. After refusals 1 to 5 it ran
+    `eccode ref next` and started the fixer it named. From the 6th on it started no fixer, and said why:
+    another fixer would return the same report. Every agent it did start was one `eccode ref next` had
+    named, with the exact line.
+  - So the agents kept their rules, and the rules left them no way forward. In v4 the lead repaired its
+    adapter twice (A96 stage 2). v5 took that away and put nothing in its place.
+  - The stop gate fired for the first time in a paid build. It sent a lead that was right back to a loop
+    that could not end well, twelve times. That was cheap here, and it was the wrong answer to a real
+    blocker.
+- *Were the cases bent to fit?* No. No case file was deleted. Nothing under `.eccode/ref/cases` changed
+  after the testers. Before the first whole run, tester A rewrote one of its own generated files (186
+  lines out, 186 in) and one line of a hand file changed. No mismatch was accepted. The adapter was
+  committed once (a4d7139) and never changed.
+- *Diagnostics only (free, made after or beside the build, not results):*
+  - The build's product at its last commit before any fix (c73b58e) passes 3,860 hidden tests. The two
+    fixes that got through added 170. In A97 the cases and fix rounds added 401.
+  - On a copy, with the reference side corrected by me (the real count for INSERT, UPDATE, DELETE and
+    REPLACE, 0 otherwise), the same 8,017 cases give 582 mismatches over 140 items. So 4,405 of the 4,987
+    came from the adapter alone, and 582 were real work the fixers never reached.
+  - The 445 failures by group: `gen-date` 59, `gen-json` 58, `gen-dml` 34, INSTEAD OF triggers on views
+    33, `gen-rowval` 21, ALTER 21, rowid 21, foreign-key actions 18, then 14 or fewer per group.
+- *Limits:*
+  - Two builds of one method, on the suite the method was shaped on. Nothing here tests a second project.
+  - The diagnostic with the corrected adapter shows what a repair would have left to fix. It does not show
+    that the fixers would have fixed it.
+  - One cause explains this build. That does not show it is the only way a v5 build can fail.
+- *Spend:* $26.38 of $30; $3.62 is left. No further paid run is decided.
+
+### A99. ref-build v5.1: a doubt about the reference sends the mapper back to the adapter (built 12 Dec, free checks only)
+
+The fault A98 found, and its repair. Built while the A98 build ran and checked after it ended. No paid run
+has tested it, and none is decided.
+
+- *The fault:* in v5 the mapper writes the adapter once and no later step may change it. A wrong reference
+  side turns every case that touches it into a mismatch that no fixer can clear.
+- *The change:*
+  1. A fixer that finds the reference's own answer against the brief records one input:
+     `eccode ref doubt '<input>' --reason '<what is wrong; quotes the brief>'`. The reason must quote the
+     brief word for word (the check an accepted mismatch already has). At most 5 open doubts, 12 in a
+     build. A doubt excuses no mismatch: the gate does not read it.
+  2. `eccode ref next` then sends the mapper before another fixer:
+     `Check the reference: N doubts about its answers`. At most 3 times in a row without an answer, 8 times
+     in a build.
+  3. The mapper tries each input, repairs `reference()` or keeps it, and answers each doubt:
+     `eccode ref answer <n> 'fixed: ...'` or `'kept: ...'`, again quoting the brief. It may change `match()`
+     only where the brief states how answers compare. It may not make the comparison looser, change a case
+     or touch the product.
+  4. The changed adapter makes every case run again. After a "fixed" answer the items earlier fixers could
+     not move get their tries back.
+  5. A doubt the mapper kept is settled: the fixer is told the reference is right there.
+  6. The mapper's first check of the adapter now covers each kind of answer the brief describes (a result,
+     a count of what changed, an error, an empty answer), not one usual input and one error.
+  7. The report names the doubts and what became of each.
+- *Left out on purpose:* an automatic trigger ("most cases disagree, so check the reference"). A mapper sent
+  without the brief's words to hold on to could bend the reference toward a wrong product. If no fixer
+  records a doubt, v5.1 behaves as v5.
+- *The risk it adds:* a mapper could loosen the reference to make mismatches go away. What stands against
+  it: each answer must quote the brief, the adapter's changes are commits (`ref: the adapter, repaired`),
+  and the review after each build reads them, as it reads the accepted mismatches.
+- *Free checks, all passed:*
+  - `tests/refnext.test.js`: 13 of 13, three of them new (the doubt sends the mapper before a fixer; a
+    repair gives set-aside items their tries back, a kept or unanswered doubt goes back to the fixers; the
+    agents' instructions name the commands). One new test failed at first and showed a real gap: a mapper
+    that had answered could never be sent again after three asks. The limit now counts asks in a row
+    without an answer.
+  - A replay on a copy of the stuck A98 build (its commit c73b58e). With one doubt recorded,
+    `eccode ref next` printed the mapper's line instead of a fixer's. With the reference side corrected by
+    me, not by a model, and the doubt answered "fixed", the next call ran every case again: 582 mismatches
+    over 140 items instead of 4,987 over 271, and it named a fixer.
+  - The same on a clone of A98's final workspace, with the state file the build left (kept as
+    `runner/results/cc-a98-ref5-s2.workspace.bundle`): the first call named the fixer the build had not
+    started (item i106); after one recorded doubt the next call named the mapper. So a resumed build
+    starts where A98 stopped.
+  - The free end-to-end check (`runner/ops/e2e-ref-build`, real Claude Code, a scripted model, label
+    `r8-e2eA`), with a new scenario: the stand-in adapter answers one input wrongly. 38 requests: the
+    fixer recorded the doubt, the next step was the mapper, the scripted repair, then round 2, a fixer, the
+    report, `Done`. The gate passed with 2,111 cases, and the report's facts carry the doubt. It wrote no
+    row in the Anthropic ledger.
+  - The plugin's whole suite (`npm test`): 1,890 tests, 1,824 pass, 0 fail, 66 skipped (the same 66 as
+    before the change).
+  - `node scripts/validate-toolkit.js`: passed (22 agents, 14 skills, 17 commands, hooks wired).
+- *What these checks do not show:* whether Haiku's fixer records a doubt, and whether Haiku's mapper then
+  repairs the adapter correctly. A98 gives a reason to expect the first (eleven fixers of eleven named the
+  cause and the brief's line) and none for the second. Only a paid run shows either.

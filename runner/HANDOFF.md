@@ -3,13 +3,17 @@
 ## State on 2026-12-12 (read this first; the rest of the file is the older GLM work)
 
 - The current question: can Claude Haiku 5.5 with ECCode reach Fable 5.2's level inside Claude Code?
-  The record is `runner/PROTOCOL.md`, entries A87 to A98. The test project is `runner/suites/minisql-xl`
+  The record is `runner/PROTOCOL.md`, entries A87 to A99. The test project is `runner/suites/minisql-xl`
   (a SQL engine, 4,475 hidden tests).
 - Numbers: plain Haiku 4,115 (92.0%, one paid build; the two free probes gave 4,005 and 4,145). Fable's mean 4,444
   (99.3%); Fable's level starts at 4,399; the bar is 4,300. Haiku with `/eccode:ref-build`, from an empty
   project: v4 4,315 (96.4%), $7.16, 2 h 49 min; v5 4,343 (97.1%), $2.07, 5 h 30 min, no request above 100K
-  tokens. A resumed v4 build: 4,328. All are single builds; there is no confirming pair.
-- Paid spend: $25.34 of the user's $30 cap; $4.66 is left. The ledger is `/home/user/harness/haiku-ledger.jsonl`. The key
+  tokens. A resumed v4 build: 4,328. A second v5 build (A98): 4,030 (90.1%), $1.03, below plain Haiku. So
+  v5 reached the bar in one build of two, and by the rule written before A98 the gain is not reliable.
+- Why A98 failed: its mapper wrote an adapter that answers 0 changed rows for every write; 4,405 of its
+  4,987 mismatches came from that. All eleven fixers and the lead named the cause; v5 gave them no way to
+  repair the adapter. The stop gate refused the lead's stop 12 times, then the build ended without a report.
+- Paid spend: $26.38 of the user's $30 cap; $3.62 is left. The ledger is `/home/user/harness/haiku-ledger.jsonl`. The key
   is the environment variable `ECCODE_ANTHROPIC_KEY`; never print it, never rename it.
 - One paid build: `bash runner/scripts/cc-build.sh <label> <ref-build|plain> anthropic minisql-xl [cap usd] [seed dir]`,
   started detached. Zero-cost end-to-end checks use a scripted model behind the router (PROTOCOL A96).
@@ -18,10 +22,16 @@
   (`runner/ops/e2e-ref-build/run.sh <label> [5000]`). One paid from-scratch build with it ran; its
   result and its limits are in A97 (50 accepted mismatches, one a judgement call; a tester trimmed 56
   cases, 2 of which the final product fails; the builder alone scored 3,942 and the fix loop added 401).
-- Open after that: (1) a second suite, to see whether the gain carries over; (2) a second v5 build or a
-  confirming pair on this suite (a v5 build cost $2.07, a plain build $1.58). No paid run is decided; the
-  user decides. Known weak points to work on at zero cost: the adapter's comparison calls an integer and
-  a real of the same size equal; nothing stops a tester from trimming a failing case.
+- ref-build v5.1 (PROTOCOL A99) is the repair: a fixer records a doubt about the reference
+  (`eccode ref doubt`), `eccode ref next` sends the mapper to check the adapter, the mapper answers
+  (`eccode ref answer`), every case runs again. Checked at zero cost only (unit tests, a replay on the stuck
+  A98 build, the end-to-end check with a scripted model). No paid run has tested it with Haiku.
+- Open after that: (1) a paid test of v5.1 on the real failure: resume A98's workspace with v5.1. The
+  workspace is kept as `runner/results/cc-a98-ref5-s2.workspace.bundle` (`git clone` it to get the seed
+  directory, the 6th argument of `cc-build.sh`); A97's fix rounds cost about $1.1; (2) a second suite, to see
+  whether the gain carries over. No paid run is decided; the user decides. Known weak points to work on at
+  zero cost: the adapter's comparison calls an integer and a real of the same size equal; nothing stops a
+  tester from trimming a failing case; the stop gate answers a real blocker with a refusal.
 
 Written 2026-11-25. The session that made this could no longer take an API key (too long for the
 secure form), so the work continues in a new one. Everything needed is in the bundle
