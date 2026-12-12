@@ -1,0 +1,1 @@
+Empty for now. A separate agent writes `../_reference` (the fixture, fixed) from `prompt.md` and the fixture alone, without seeing `_hidden` or `_planted`. Calibration builds (for example a hasty fix) can be added here later as `_selftest/<name>/`.
