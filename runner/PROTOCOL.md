@@ -3732,7 +3732,8 @@ quality.
 **The change (plugin, free).**
 - `eccode route <brief file>`: picks the path from the brief, with the reasons printed. `ref` when the brief
   names a reference that decides behaviour ("where this brief is silent, X decides" and similar); `full` when
-  the brief is very large (over 20,000 characters or 150 sentences); `light` otherwise.
+  the brief is very large (over 60,000 characters or 500 sentences; set before the measurement: 20,000 would
+  have sent wk-spec, which Haiku alone passes 119/119, to the full path); `light` otherwise.
 - `/eccode:light <brief>`: build in the main session; run the tests once; then one fresh `light-reviewer`
   agent reads the brief rule by rule against the code, runs the tests, fixes what it finds and commits. No
   plan files, no slices, no gates.

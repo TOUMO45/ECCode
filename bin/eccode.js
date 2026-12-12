@@ -1226,6 +1226,16 @@ function main(argv) {
     print(flags, text, list);
     return 0;
   }
+  // Which path fits a brief (lib/route.js, PROTOCOL A103): light by default, ref or full on the brief's own signals.
+  if (group === 'route') {
+    const target = args._[1];
+    if (!target) { print(flags, 'Usage: eccode route <brief file>', {}); return 2; }
+    const f = path.resolve(root, String(target));
+    if (!fs.existsSync(f)) throw new EccodeError('NOT_FOUND', `No file at ${target}`);
+    const r = require('../lib/route').route(fs.readFileSync(f, 'utf8'));
+    print(flags, [`${r.path}: ${r.command}`, ...r.reasons.map((x) => `  ${x}`)].join('\n'), r);
+    return 0;
+  }
   if (group === 'map' || group === 'debt') {
     const lean = require('../lib/lean');
     if (group === 'debt') {
