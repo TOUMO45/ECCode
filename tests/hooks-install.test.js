@@ -87,8 +87,9 @@ test('project install copies components, rewrites paths, merges hooks idempotent
   install({ target: dir }); // idempotent
   const settings = JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8'));
   assert.deepStrictEqual(settings.permissions, { allow: ['Bash(npm test)'] }, 'existing settings preserved');
-  assert.strictEqual(settings.hooks.Stop.length, 2, 'the user\'s own Stop hook is kept beside the senior check (A53)');
+  assert.strictEqual(settings.hooks.Stop.length, 3, 'the user\'s own Stop hook is kept beside the senior check (A53) and the reference stop gate (A96)');
   assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => /senior-gate\.js/.test(h.command))));
+  assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => /ref-stop\.js/.test(h.command))));
   assert.ok(settings.hooks.Stop.some((g) => g.hooks.some((h) => h.command === 'echo bye')));
   // Two ECCode groups, once each after two installs: the guard and the agent-foreground hook (A95).
   assert.strictEqual(settings.hooks.PreToolUse.length, 2);

@@ -38,6 +38,12 @@ mkdir -p /tmp/rb "$R/results"
 RESUMES=$(node "$R/scripts/runs.js" start "cc-$L" --pid $$ -- "$R/scripts/cc-build.sh" "$L" "$ARM" "$UP" "$SUITE") || { echo "CC-END $L not started (see the error above)"; exit 1; }
 [ "${RESUMES:-0}" -gt 0 ] && echo "resumed after a container restart ($RESUMES)" >&2
 
+# (A96) A resumed build: with CC_SEED_DIR set at the first start, the workspace starts as a copy of an earlier
+# build's workspace (its files and its git history), not from the fixture.
+if [ ! -e "$WS" ] && [ -n "${CC_SEED_DIR:-}" ]; then
+  [ -d "$CC_SEED_DIR/.git" ] && [ -f "$CC_SEED_DIR/PROMPT.md" ] || { echo "CC-END $L no workspace at $CC_SEED_DIR"; exit 1; }
+  cp -a "$CC_SEED_DIR" "$WS"
+fi
 # The workspace: the fixture and the brief, committed (as full-build.sh).
 if [ ! -e "$WS" ]; then
   mkdir -p "$WS" && cp -r "$SU/c01/fixture/." "$WS/"
@@ -83,7 +89,10 @@ case $UP in
     # A88: Claude Haiku 5.5 on the Anthropic API, the key from ECCODE_ANTHROPIC_KEY (the router's environment only,
     # never the sandbox's). $18 for the whole experiment, $4.50 a build, at list prices (lib/pricing.js).
     UPSTREAM='{"provider":"anthropic","model":"claude-haiku-5-5","keyEnv":"ECCODE_ANTHROPIC_KEY"}'
-    LEDGER="{\"file\":\"/home/user/harness/haiku-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":30,\"runMaxUsd\":7,\"runMaxTokens\":400000000}" ;;
+    # (A96) A build's own cap: CC_RUN_MAX_USD at its first start (default 7), kept in the build's files for a resume.
+    [ -e "$D/runmax" ] || echo "${CC_RUN_MAX_USD:-7}" > "$D/runmax"
+    RUNMAX=$(cat "$D/runmax"); case $RUNMAX in ''|*[!0-9.]*) echo "CC-END $L bad CC_RUN_MAX_USD: $RUNMAX"; exit 1 ;; esac
+    LEDGER="{\"file\":\"/home/user/harness/haiku-ledger.jsonl\",\"run\":\"cc-$L\",\"config\":\"cc-$ARM\",\"ceilingUsd\":30,\"runMaxUsd\":$RUNMAX,\"runMaxTokens\":400000000}" ;;
   fake-anthropic=*)
     # A local stand-in for the Anthropic API (zero-cost checks): billed in the ledger at Haiku's prices all the same.
     export ECCODE_FAKE_ANTHROPIC_KEY=fake

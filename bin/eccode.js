@@ -142,7 +142,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
   build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
-  ref tokens | rules | format | check [--map-only] [--no-run] [--items I1,I2] | worst [--items] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite, its gate
+  ref status | tokens | rules | format | run [--items I1,I2] [--grep t] | try '<input>' | check [--map-only] [--no-run] [--items I1,I2] | worst [--items] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite ECCode runs itself, its gate, and the step the build is at
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -501,12 +501,38 @@ function buildCli({ root, sub, arg, flags, print }) {
 
 /** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */
 /**
- * eccode ref <tokens|format|check>: the reference-match path (/eccode:ref-build, PROTOCOL A93). The gate runs
- * the project's differential runner and passes only on a broad, agreeing case suite (lib/refmatch.js).
+ * eccode ref <status|tokens|rules|format|run|try|check|worst>: the reference-match path (/eccode:ref-build,
+ * PROTOCOL A93-A96). ECCode runs the project's cases against its reference (lib/refrun.js); the gate passes
+ * only on a broad, agreeing case suite (lib/refmatch.js).
  */
-function refCli({ root, sub, flags, print }) {
+function refCli({ root, sub, arg, flags, rest, print }) {
   const ref = require('../lib/refmatch');
-  const usage = 'Usage: eccode ref tokens | rules | format | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n] | worst [--items I1,I2] [--limit n]';
+  const usage = 'Usage: eccode ref status | tokens | rules | format | run [--items I1,I2] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2] [--timeout-min n] | worst [--items I1,I2] [--limit n]';
+  const list = (v) => (v && v !== true ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : null);
+  if (sub === 'status') {
+    const st = ref.status(root);
+    print(flags, [`Step ${st.step} of 6: ${st.name}${st.passed ? '' : ' (not passed)'}`, ...st.lines.map((l) => `  ${l}`), `Next: ${st.next}`].join('\n'), st);
+    return st.passed ? 0 : 2;
+  }
+  if (sub === 'run' || sub === 'try') {
+    const refrun = require('../lib/refrun');
+    const timeoutMs = flags['timeout-ms'] && flags['timeout-ms'] !== true ? Number(flags['timeout-ms']) : undefined;
+    const done = (r) => { print(flags, r.lines.join('\n'), r); return r.code; };
+    if (sub === 'run') {
+      return refrun.run(root, { items: list(flags.items), grep: flags.grep && flags.grep !== true ? String(flags.grep) : null, out: flags.out && flags.out !== true ? String(flags.out) : null, timeoutMs }).then(done);
+    }
+    // One input: the argument, the text after "--", a file, or standard input.
+    let input = null;
+    if (flags.file && flags.file !== true) {
+      const f = path.resolve(root, String(flags.file));
+      if (!fs.existsSync(f)) throw new EccodeError('NOT_FOUND', `No file at ${flags.file}`);
+      input = fs.readFileSync(f, 'utf8');
+    } else if (rest && rest.length) input = rest.join(' ');
+    else if (typeof arg === 'string') input = arg;
+    else if (!process.stdin.isTTY) { try { input = fs.readFileSync(0, 'utf8'); } catch { input = null; } }
+    if (input === null || input === '') throw new EccodeError('USAGE', "Usage: eccode ref try '<input>' | eccode ref try --file <path> | eccode ref try -- <input that starts with a dash>");
+    return refrun.tryOne(root, input, { timeoutMs }).then(done);
+  }
   if (sub === 'format') {
     print(flags, ref.FORMAT, { format: ref.FORMAT, limits: ref.LIMITS });
     return 0;
@@ -1164,7 +1190,7 @@ function main(argv) {
     return 0;
   }
   if (group === 'build') return buildCli({ root, sub, arg, flags, print });
-  if (group === 'ref') return refCli({ root, sub, arg, flags, print });
+  if (group === 'ref') return refCli({ root, sub, arg, flags, rest: args.rest, print });
   const memoryGroups = { memory: '../lib/memory/cli', improve: '../lib/memory/improve-cli' };
   if (memoryGroups[group]) return require(memoryGroups[group]).run({ store, config, sub, arg, flags, rest: args.rest, actor, print, need, loadJsonFile, root });
   store.assertInitialized();

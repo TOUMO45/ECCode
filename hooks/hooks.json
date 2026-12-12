@@ -1,5 +1,5 @@
 {
-  "description": "ECCode: resume brief at session start; identity, ownership and record-integrity guard before tool calls; ECCode agents run in the foreground. Disable with ECCODE_HOOKS=off; at stop, the senior done check when the project turned it on (/eccode:senior).",
+  "description": "ECCode: resume brief at session start; identity, ownership and record-integrity guard before tool calls; ECCode agents run in the foreground. Disable with ECCODE_HOOKS=off; at stop, the senior done check when the project turned it on (/eccode:senior), and the stop gate of a reference build (/eccode:ref-build) while its gate fails.",
   "hooks": {
     "SessionStart": [
       {
@@ -42,6 +42,15 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/senior-gate.js\"",
             "timeout": 1200
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/ref-stop.js\"",
+            "timeout": 60
           }
         ]
       }

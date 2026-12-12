@@ -1,5 +1,7 @@
 'use strict';
 // The reference-match gate (/eccode:ref-build, PROTOCOL A93, v2 in A94): eccode ref tokens | rules | format | check | worst.
+// These projects have their own runner ("runner" in map.json), as builds before A96 did; tests/refrun.test.js
+// covers the cases ECCode runs itself.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -109,6 +111,8 @@ test('a mismatch fails; accepted only with a reason that quotes the brief, and a
 test('a runner that writes nothing, or bad lines, fails; --items reports only a share; --map-only skips the run', () => {
   const dir = project({ ...MAP, runner: 'true' });
   assert.ok(ref.gate(dir).problems.some((p) => /did not write .eccode\/ref\/last-run.jsonl/.test(p)));
+  const none = project({ ...MAP, runner: undefined });
+  assert.ok(ref.gate(none, { run: false }).problems.some((p) => /no .eccode\/ref\/adapter.js/.test(p)), 'a build with neither an adapter nor a runner cannot run its cases');
   const bad = project(MAP, { cases: [{ input: 1 }] });
   assert.ok(ref.gate(bad).problems.some((p) => /needs "input"/.test(p)));
   const share = ref.gate(project(MAP, { cases: goodCases().filter((c) => !c.input.includes('lower(')) }), { only: ['I1', 'I3'] });

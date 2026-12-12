@@ -3130,3 +3130,38 @@ that ends its turn while the gate fails):*
   E at least 4,300 closes half the gap in one build (a second pair to confirm is not affordable, and the
   report says so); E at least 4,399 is Fable's level in one build.
 - A build a cap stops is graded as it stands. Nothing in a build is fixed by hand.
+
+**A96 as built and checked (12 Dec, before any paid run).**
+- *Built:* `lib/refrun.js` and `lib/refrun-worker.js` (the case runner), `eccode ref run | try | status` in the
+  CLI, `status()` in `lib/refmatch.js`, the stop gate `scripts/hooks/ref-stop.js` (wired in `hooks/hooks.json`
+  and in the installer), and the skill, command and three agents rewritten around them.
+- *Added while building, beyond the design:*
+  - `last-run.meta.json` records whether `last-run.jsonl` is one whole run. A run of part of the suite cannot
+    make the build "passed": a fix can break a case that passed before.
+  - `status` counts only records that `eccode ref run` wrote, and names cases on disk that have not been run.
+    A95's workspace holds a 1,013-line `last-run.jsonl` from its own runner; without this rule `status` would
+    have read it as the state of the suite.
+  - A whole run stops itself after 540 s and says how many cases are left, so it always ends inside the
+    10-minute limit of one command.
+  - Harness: `CC_SEED_DIR` (the workspace starts as a copy of an earlier build's) and `CC_RUN_MAX_USD` (a
+    build's own cap, kept in the build's files for a resume). The ledger ceiling stays $30.
+- *Checks, all at zero cost:*
+  - Tests: 14 new (`tests/refrun.test.js`, `tests/ref-stop.test.js`); the whole suite has 1,877 tests, 1,811
+    pass, 0 fail, 66 skipped; the toolkit validator passes.
+  - Real data: on a copy of A95's workspace with a hand-written adapter (used for this check only),
+    `eccode ref run` ran 6,622 cases in 59 s: 220 mismatches, 1 dropped. The dropped case is the endless
+    query that hung A95's runner; it is named with its file and line. `status` then says "Step 5 of 6: the
+    fix rounds", and the stop gate refuses a stop there. Before the adapter exists, `status` says "Step 2 of
+    6: the adapter" and tells the lead to move the old runner's code into it.
+  - End to end (`cc-r4-e2e1`, a scripted model in real Claude Code, in the sandbox, on a seeded workspace):
+    the lead ran the cases (2,109 in 1 s, 1 mismatch) and tried to end its turn with "I'll pick it up when
+    its notification arrives". The stop gate refused, and the next request carried "Step 5 of 6: the fix
+    rounds" and the next step. After the mismatch was fixed and every case run, the stop was allowed. 5
+    requests, `stop=done`.
+- *What these checks do not show:* the scripted model does what its script says. Whether Haiku writes a
+  correct adapter from A95's runner and whether its fixers lift the hidden score is what stage 1 measures.
+- *Stage 1 as it will run:* label `cc-a96-resume-s1`, arm `ref-build`, suite `minisql-xl`, seed
+  `/tmp/rb/cc-a95-ref3-s1` (A95's final workspace, commit e6686c9), cap $4.
+- *One rule added now, before the run:* a cap can cut a build in the middle of an edit. The grade of the
+  working tree is still the result. The grade of the last commit the build made itself is reported beside it
+  as a diagnostic only.
