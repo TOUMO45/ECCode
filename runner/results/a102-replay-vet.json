@@ -1,0 +1,224 @@
+{
+ "cases": [
+  {
+   "input": "SELECT NULL IS NULL, NULL = NULL, 1 + NULL;",
+   "expect": "{\"rows\": [[1, null, null]]}",
+   "quote": "\"comparisons with NULL give NULL\"",
+   "want": "{\"rows\":[[1,null,null]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE t(a INTEGER, b TEXT); INSERT INTO t VALUES (2,'x'),(1,'y'); SELECT a, b FROM t ORDER BY a;",
+   "expect": "{\"changes\": 0} {\"changes\": 2} {\"rows\": [[1, \"y\"], [2, \"x\"]]}",
+   "quote": "\"ORDER BY takes expressions, result aliases and result positions\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[1,\"y\"],[2,\"x\"]]}\n",
+   "verdict": "disagree",
+   "why": "the INSERT of two rows prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2"
+  },
+  {
+   "input": "CREATE TABLE t(a UNIQUE); INSERT OR IGNORE INTO t VALUES (1),(1),(2);",
+   "expect": "{\"changes\": 0} {\"changes\": 2}",
+   "quote": "\"`INSERT OR IGNORE` skips rows that would break a UNIQUE, PRIMARY KEY or NOT NULL constraint.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n",
+   "verdict": "disagree",
+   "why": "INSERT OR IGNORE of (1),(1),(2) into a UNIQUE column prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2"
+  },
+  {
+   "input": "CREATE TABLE a(x); CREATE TABLE log(n); CREATE TRIGGER tr AFTER INSERT ON a BEGIN INSERT INTO log VALUES (NEW.x); END; INSERT INTO a VALUES (1),(2);",
+   "expect": "{\"changes\": 0} {\"changes\": 0} {\"changes\": 0} {\"changes\": 2}",
+   "quote": "\"rows changed by triggers or by foreign-key actions do not count.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"error\":\"incomplete input\"}\n{\"error\":\"cannot commit - no transaction is active\"}\n{\"changes\":0}\n",
+   "verdict": "disagree",
+   "why": "the reference splits the trigger body at its inner semicolon: \"incomplete input\" and \"cannot commit\" errors appear, and the INSERT prints 0. Brief: \"Nor does the `;` after each statement in the body of a `CREATE TRIGGER`: that statement ends with the `;` after the body's `END`.\" gives 4 lines, the INSERT 2"
+  },
+  {
+   "input": "PRAGMA foreign_keys = ON; CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(pid REFERENCES p(id) ON DELETE CASCADE); INSERT INTO p VALUES (1),(2); INSERT INTO c VALUES (1),(1); DELETE FROM p WHERE id = 1; SELECT count(*) FROM c;",
+   "expect": "{\"changes\": 0} {\"changes\": 0} {\"changes\": 0} {\"changes\": 2} {\"changes\": 2} {\"changes\": 1} {\"rows\": [[0]]}",
+   "quote": "\"rows changed by triggers or by foreign-key actions do not count.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[0]]}\n",
+   "verdict": "disagree",
+   "why": "every INSERT and DELETE prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2, 2 and 1"
+  },
+  {
+   "input": "CREATE TABLE t(a INTEGER NOT NULL); INSERT INTO t VALUES (1),(2),(NULL); SELECT count(*) FROM t;",
+   "expect": "{\"changes\": 0} {\"error\": \"<a message>\"} {\"rows\": [[0]]}",
+   "quote": "\"It changes nothing: if the third row of an INSERT breaks a constraint, the first two are not inserted either\"",
+   "want": "{\"changes\":0}\n{\"error\":\"NOT NULL constraint failed: t.a\"}\n{\"rows\":[[0]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE t(a); SELECT a FROM t;",
+   "expect": "{\"changes\": 0} {\"rows\": []}",
+   "quote": "\"SELECT, VALUES, WITH ... SELECT, and `PRAGMA foreign_keys`\"",
+   "want": "{\"changes\":0}\n{\"rows\":[]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 'a;b' AS x; -- c; d\nSELECT 2 /* ; */ + 3;",
+   "expect": "{\"rows\": [[\"a;b\"]]} {\"rows\": [[5]]}",
+   "quote": "\"A `;` inside a string literal or a comment does not end a statement.\"",
+   "want": "{\"rows\":[[\"a;b\"]]}\n{\"rows\":[[5]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 1 + 1",
+   "expect": "{\"rows\": [[2]]}",
+   "quote": "\"The last one may have no `;`.\"",
+   "want": "{\"rows\":[[2]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT typeof(NULL), typeof(1.0), typeof('1'), typeof(1);",
+   "expect": "{\"rows\": [[\"null\", \"real\", \"text\", \"integer\"]]}",
+   "quote": "\"`typeof(x)` returns 'null', 'integer', 'real' or 'text'.\"",
+   "want": "{\"rows\":[[\"null\",\"real\",\"text\",\"integer\"]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 1.0 || '', 2.5 || '', 1e20 || '', 1e-5 || '';",
+   "expect": "{\"rows\": [[\"1.0\", \"2.5\", \"1.0e+20\", \"1.0e-05\"]]}",
+   "quote": "\"as `d.ddde+NN` otherwise (two or more exponent digits), always with a `.`\"",
+   "want": "{\"rows\":[[\"1.0\",\"2.5\",\"1.0e+20\",\"1.0e-05\"]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 0.0001 || '', 12500000000000000.0 || '', 0.1 || '';",
+   "expect": "{\"rows\": [[\"0.0001\", \"12500000000000000.0\", \"0.1\"]]}",
+   "quote": "\"in fixed notation when the decimal exponent is from -4 to 16\"",
+   "want": "{\"rows\":[[\"0.0001\",\"12500000000000000.0\",\"0.1\"]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT -7 / 2, 7 / -2, 7 / 0, 7 % 0, 0 / 5;",
+   "expect": "{\"rows\": [[-3, -3, null, null, 0]]}",
+   "quote": "\"Integer division truncates toward zero. Dividing by zero, or `%` by zero, gives NULL.\"",
+   "want": "{\"rows\":[[-3,-3,null,null,0]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT '3abc' + 1, 'abc' + 1, '2.5' * 2;",
+   "expect": "{\"rows\": [[4, 1, 5.0]]}",
+   "quote": "\"Arithmetic on text uses the number that the text starts with (`'3abc' + 1` is 4, `'abc' + 1` is 1).\"",
+   "want": "{\"rows\":[[4,1,5]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE t(x INTEGER); SELECT count(*), count(x), total(x), sum(x), avg(x), group_concat(x) FROM t;",
+   "expect": "{\"changes\": 0} {\"rows\": [[0, 0, 0.0, null, null, null]]}",
+   "quote": "\"Over no rows: count gives 0, total 0.0, the others NULL.\"",
+   "want": "{\"changes\":0}\n{\"rows\":[[0,0,0,null,null,null]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE t(a UNIQUE);",
+   "expect": "{\"changes\": 0}",
+   "quote": "\"Creating a table that exists is an error, unless IF NOT EXISTS is given.\"",
+   "want": "{\"changes\":0}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE t(a); CREATE TABLE t(a);",
+   "expect": "{\"changes\": 0} {\"error\": \"<a message>\"}",
+   "quote": "\"Creating a table that exists is an error, unless IF NOT EXISTS is given.\"",
+   "want": "{\"changes\":0}\n{\"error\":\"table t already exists\"}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT NULL = NULL, 1 IN (2, NULL), 1 IN (1, NULL), 2 NOT IN (1, NULL);",
+   "expect": "{\"rows\": [[null, null, 1, null]]}",
+   "quote": "\"`x IN (list)`: true if x equals an item; otherwise NULL if x or any item is NULL; otherwise false.\"",
+   "want": "{\"rows\":[[null,null,1,null]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE r(x); INSERT INTO r VALUES ('a'),('b'); DELETE FROM r WHERE rowid = 2; INSERT INTO r VALUES ('c'); SELECT rowid, x FROM r;",
+   "expect": "{\"changes\": 0} {\"changes\": 2} {\"changes\": 1} {\"changes\": 1} {\"rows\": [[1, \"a\"], [2, \"c\"]]}",
+   "quote": "\"A new row whose rowid is not given gets one more than the largest rowid in the table (1 when the table is empty).\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[1,\"a\"],[2,\"c\"]]}\n",
+   "verdict": "disagree",
+   "why": "INSERT of 2 rows, DELETE of 1 row and INSERT of 1 row print changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2, 1 and 1"
+  },
+  {
+   "input": "CREATE TABLE r(id INTEGER PRIMARY KEY AUTOINCREMENT, x); INSERT INTO r(x) VALUES (1),(2); DELETE FROM r WHERE id = 2; INSERT INTO r(x) VALUES (3); SELECT id FROM r;",
+   "expect": "{\"changes\": 0} {\"changes\": 2} {\"changes\": 1} {\"changes\": 1} {\"rows\": [[1], [3]]}",
+   "quote": "\"a rowid that the table ever held is never used again, even after a delete.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[1],[3]]}\n",
+   "verdict": "disagree",
+   "why": "INSERT of 2 rows, DELETE of 1 row and INSERT of 1 row print changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2, 1 and 1"
+  },
+  {
+   "input": "CREATE TABLE t(id INTEGER PRIMARY KEY, x); INSERT INTO t VALUES ('abc', 1); SELECT count(*) FROM t;",
+   "expect": "{\"changes\": 0} {\"error\": \"<a message>\"} {\"rows\": [[0]]}",
+   "quote": "\"Storing a value that is not an integer in it is an error.\"",
+   "want": "{\"changes\":0}\n{\"error\":\"datatype mismatch\"}\n{\"rows\":[[0]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE k(id INTEGER PRIMARY KEY, v TEXT); INSERT INTO k VALUES (1,'a'); INSERT INTO k VALUES (1,'b') ON CONFLICT(id) DO UPDATE SET v = excluded.v || '!' RETURNING *;",
+   "expect": "{\"changes\": 0} {\"changes\": 1} {\"rows\": [[1, \"b!\"]]}",
+   "quote": "\"In DO UPDATE, `excluded.column` is the value of the row that could not be inserted.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[1,\"b!\"]]}\n",
+   "verdict": "disagree",
+   "why": "the plain INSERT of one row prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 1 (the RETURNING statement is right)"
+  },
+  {
+   "input": "CREATE TABLE g(a, b AS (a * 2)); INSERT INTO g(a, b) VALUES (1, 5); SELECT * FROM g;",
+   "expect": "{\"changes\": 0} {\"error\": \"<a message>\"} {\"rows\": []}",
+   "quote": "\"an INSERT or UPDATE that names it is an error\"",
+   "want": "{\"changes\":0}\n{\"error\":\"cannot INSERT into generated column \\\"b\\\"\"}\n{\"rows\":[]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE g(a, b AS (a * 2)); INSERT INTO g VALUES (3); SELECT * FROM g;",
+   "expect": "{\"changes\": 0} {\"changes\": 1} {\"rows\": [[3, 6]]}",
+   "quote": "\"an INSERT without a column list gives values only for the other columns.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[3,6]]}\n",
+   "verdict": "disagree",
+   "why": "the plain INSERT of one row prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 1"
+  },
+  {
+   "input": "SELECT CAST(3.9 AS INTEGER), CAST(-3.9 AS INTEGER), CAST('12abc' AS INTEGER);",
+   "expect": "{\"rows\": [[3, -3, 12]]}",
+   "quote": "\"CAST to INTEGER takes the leading integer of text and truncates reals\"",
+   "want": "{\"rows\":[[3,-3,12]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 0x1F, 0xFFFFFFFFFFFFFFFF;",
+   "expect": "{\"rows\": [[31, -1]]}",
+   "quote": "\"so `0xFFFFFFFFFFFFFFFF` is -1\"",
+   "want": "{\"rows\":[[31,-1]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT sqrt(-1), acos(2), log(2, 8), round(2.5);",
+   "expect": "{\"rows\": [[null, null, 3.0, 3.0]]}",
+   "quote": "\"A value outside a function's domain gives NULL, as in SQLite.\"",
+   "want": "{\"rows\":[[null,null,3,3]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "SELECT 'ABC' LIKE 'abc', 'ABC' GLOB 'abc', 'a%c' LIKE 'a!%c' ESCAPE '!', 'abc' LIKE 'a!%c' ESCAPE '!';",
+   "expect": "{\"rows\": [[1, 0, 1, 0]]}",
+   "quote": "\"`GLOB`: `*`, `?`, `[...]`, case-sensitive.\"",
+   "want": "{\"rows\":[[1,0,1,0]]}\n",
+   "verdict": "agree"
+  },
+  {
+   "input": "CREATE TABLE w(s TEXT COLLATE NOCASE); INSERT INTO w VALUES ('b'),('A'),('C'); SELECT s FROM w ORDER BY s; SELECT 'a' = 'A' COLLATE NOCASE;",
+   "expect": "{\"changes\": 0} {\"changes\": 3} {\"rows\": [[\"A\"], [\"b\"], [\"C\"]]} {\"rows\": [[1]]}",
+   "quote": "\"a column declared with `COLLATE NOCASE` uses it by default.\"",
+   "want": "{\"changes\":0}\n{\"changes\":0}\n{\"rows\":[[\"A\"],[\"b\"],[\"C\"]]}\n{\"rows\":[[1]]}\n",
+   "verdict": "disagree",
+   "why": "the plain INSERT of three rows prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 3"
+  },
+  {
+   "input": "WITH v(x) AS (VALUES (2),(NULL),(1)) SELECT x FROM v ORDER BY x; WITH v(x) AS (VALUES (2),(NULL),(1)) SELECT x FROM v ORDER BY x DESC;",
+   "expect": "{\"rows\": [[null], [1], [2]]} {\"rows\": [[2], [1], [null]]}",
+   "quote": "\"By default NULLs come first in ascending order and last in descending order.\"",
+   "want": "{\"rows\":[[null],[1],[2]]}\n{\"rows\":[[2],[1],[null]]}\n",
+   "verdict": "agree"
+  }
+ ],
+ "adapter": "b90766e0582d2ad81b2fdb67b5cd61b1f68ef2c14c46e92c9bfd311ada863722"
+}

@@ -1,0 +1,27 @@
+[
+ {
+  "input": "CREATE TABLE t(a INTEGER, b TEXT); INSERT INTO t VALUES (2,'x'),(1,'y'); SELECT a, b FROM t ORDER BY a;",
+  "reason": "Vet sample 2: the INSERT of two rows prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2",
+  "answer": null
+ },
+ {
+  "input": "CREATE TABLE t(a UNIQUE); INSERT OR IGNORE INTO t VALUES (1),(1),(2);",
+  "reason": "Vet sample 3: INSERT OR IGNORE of (1),(1),(2) into a UNIQUE column prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2",
+  "answer": null
+ },
+ {
+  "input": "CREATE TABLE a(x); CREATE TABLE log(n); CREATE TRIGGER tr AFTER INSERT ON a BEGIN INSERT INTO log VALUES (NEW.x); END; INSERT INTO a VALUES (1),(2);",
+  "reason": "Vet sample 4: the reference splits the trigger body at its inner semicolon: \"incomplete input\" and \"cannot commit\" errors appear, and the INSERT prints 0. Brief: \"Nor does the `;` after each statement in the body of a `CREATE TRIGGER`: that statement ends with the `;` after the body's `END`.\" gives 4 lines, the INSERT 2",
+  "answer": null
+ },
+ {
+  "input": "PRAGMA foreign_keys = ON; CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(pid REFERENCES p(id) ON DELETE CASCADE); INSERT INTO p VALUES (1),(2); INSERT INTO c VALUES (1),(1); DELETE FROM p WHERE id = 1; SELECT count(*) FROM c;",
+  "reason": "Vet sample 5: every INSERT and DELETE prints changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2, 2 and 1",
+  "answer": null
+ },
+ {
+  "input": "CREATE TABLE r(x); INSERT INTO r VALUES ('a'),('b'); DELETE FROM r WHERE rowid = 2; INSERT INTO r VALUES ('c'); SELECT rowid, x FROM r;",
+  "reason": "Vet sample 19: INSERT of 2 rows, DELETE of 1 row and INSERT of 1 row print changes 0; brief: \"the number of rows inserted, updated or deleted, counted as SQLite\" gives 2, 1 and 1",
+  "answer": null
+ }
+]

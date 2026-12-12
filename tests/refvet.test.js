@@ -52,10 +52,11 @@ test('a sample needs the brief\'s words; the vet needs 20 samples over 5 quotes 
   assert.match(vet.add(dir, 'SELECT 1', 'its rows', '"words that are not in the brief"').lines[0], /^Not recorded: --quote must quote the brief/);
   assert.strictEqual(vet.add(dir, 'SELECT 1', 'its rows', Q.select).ok, true);
   assert.strictEqual(vet.add(dir, 'SELECT 1', 'its rows', Q.select).ok, false, 'the same input twice');
+  assert.strictEqual(vet.add(dir, '', 'nothing is printed', Q.rows).ok, true, 'an empty input is a fair sample');
   assert.strictEqual(vet.status(dir).need, 'samples');
   const r = await refnext.next(dir);
   assert.strictEqual(r.kind, 'vetter');
-  assert.match(`${r.agents[0].type} -> ${r.agents[0].prompt}`, /^ref-vetter -> Go on vetting the reference: needs at least 20 samples quoting at least 5 different parts of the brief \(now 1 samples, 1 quotes\)\. Brief: PROMPT\.md\.$/);
+  assert.match(`${r.agents[0].type} -> ${r.agents[0].prompt}`, /^ref-vetter -> Go on vetting the reference: needs at least 20 samples quoting at least 5 different parts of the brief \(now 2 samples, 2 quotes\)\. Brief: PROMPT\.md\.$/);
 });
 
 test('A98 in small: the vetter disagrees with "0 rows changed", the builder waits, the mapper repairs, the vet passes', async () => {

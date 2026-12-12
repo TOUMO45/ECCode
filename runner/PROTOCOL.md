@@ -3701,3 +3701,24 @@ vetter with `agents/ref-vetter.md` as its instructions and nothing else about A9
 - A stand-in check beside it: the same samples run against the corrected adapter (A100's repair, e372d9a)
   must then agree on the writes, so the vetter's verdicts track the adapter, not the vetter's habit.
 - *Limits:* one Haiku vetter, one fault. It shows the check can catch this fault, not how often it does.
+
+**A102 replay result (13 Dec, free): caught. The vet also found a second fault in A98's adapter that A100's
+repair still has.**
+- `eccode ref next` on A98's workspace at a4d7139 named `ref-vetter -> Vet the reference.`, not the builder.
+- One Haiku vetter (instructions: `agents/ref-vetter.md` only; told not to read the adapter, map or cases;
+  3.6 min) wrote 30 samples: 21 agree, 9 disagree. 8 of the 9 are writes judged against "the number of rows
+  inserted, updated or deleted": the reference answered `{"changes":0}`. Doubts recorded: 5 (the open limit).
+  `eccode ref vet` does not pass; `eccode ref next` then names the mapper ("the vetter disagrees with its
+  answers"), not the builder. By the rule: **caught**.
+- The 9th disagreement is new: a `CREATE TRIGGER ... BEGIN ...; END;` sample. The adapter's `splitStatements`
+  ends a statement at every `;` outside strings and comments, so the reference answers "incomplete input".
+  The brief (line 15) says the `;` after each statement of a trigger body does not end the statement. A98's
+  fixers never recorded this, and A100's repaired adapter (e372d9a) still splits this way.
+- Stand-in check: the same 30 samples against A100's repaired adapter. Every write sample now answers its real
+  count (`{"changes":2}`, ...), and the 9 changed answers lost their verdicts, to be judged again. The trigger
+  sample still errors. So the verdicts follow the adapter.
+- Two gaps the vetter hit, fixed after the replay: `vet add` refused an empty input (a fair sample) and the
+  30-sample cap stopped it before it covered every part of the brief (now 40).
+- Files: `runner/results/a102-replay-vet.json`, `runner/results/a102-replay-doubts.json`.
+- Not shown: how often a vetter catches a fault like this; whether the trigger fault cost hidden tests in A97,
+  A98 or A100 (not measured).
