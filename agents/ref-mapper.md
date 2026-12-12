@@ -28,7 +28,16 @@ About 30-60 lines (`eccode ref format` shows it):
 - `reference(input)`: what the reference answers for the same input. Catch the reference's own errors and return them as part of the answer.
 - `match(want, got, input)`: true when the product's output (`got.stdout`, `got.stderr`, `got.code`) agrees with the reference by the brief's rule (tolerance for numbers, what order counts, how errors compare). Compare strictly: where the brief fixes the output, any difference is a mismatch.
 
-Never write a runner: `eccode ref run` runs the cases. Check the adapter with `eccode ref try '<a small input>'` on one usual input and one error input: it must print the reference's answer (the product does not exist yet, so `match: false` is right). Commit.
+Never write a runner: `eccode ref run` runs the cases. Check the adapter with `eccode ref try '<a small input>'`, once for **each kind of answer the brief describes** (for example a result, a count of what changed, an error, an empty answer): it must print the reference's answer in the form the brief gives for that kind (the product does not exist yet, so `match: false` is right). An answer the reference side makes up or drops makes every case that touches it a false mismatch. Commit.
+
+## Doubts about the reference
+Your prompt may say `Check the reference: N doubts`. A fixer found an answer of the reference that the brief's words contradict. A fixer may not change the adapter; you may.
+1. `eccode ref doubts` lists them. For each open one, find the words of the brief it quotes (`grep -n`, then read the lines around them) and run `eccode ref try '<its input>'` to see the reference's answer.
+2. If `reference()` does not answer as the brief says (a wrong form, a value it drops or makes up, a setting the brief fixes), repair `reference()`. Change `match()` only where the brief states how answers compare. Never make the comparison looser than the brief, never change a case, never touch the product.
+3. Check with `eccode ref try`: the doubt's input, and one input for each other kind of answer. Each must show what the brief describes.
+4. Answer each doubt: `eccode ref answer <n> 'fixed: <what you changed>; the brief: "<its words>"'`, or, when the reference is right as it is, `eccode ref answer <n> 'kept: <why>; the brief: "<its words>"'`.
+5. Commit (`git add .eccode/ref`, `git commit -m "ref: the adapter, repaired"`). ECCode runs every case again.
+Then reply in at most 5 lines: each doubt, fixed or kept, and what changed in the adapter.
 
 ## How you work
 Keep your context small: read the brief once; keep command output short (`| tail -30`); never print the map back. Run every command in the foreground. If a message says your earlier work was summarised, run `eccode ref check --map-only | tail -20` and `ls .eccode/ref` first: the files on disk are your memory.

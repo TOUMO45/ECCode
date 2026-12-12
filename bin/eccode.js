@@ -142,7 +142,7 @@ Behavior diff (fix, feature and refactor tracks; see docs/behavior-diff.md)
   security matrix | idor | authflow | input --actor <owner>        Executed access-control probes against the app (.eccode/security.json)
   build check spec|design|plan|review | build gate --slice <id>   the lean path (/eccode:build): checks of .eccode/plan/, and a slice's acceptance gate
   build defaults | check-format | check checks|alternatives | final-check   the weak-model path (/eccode:weak-build): senior defaults, plan-time acceptance checks, their final run
-  ref next [--brief f] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep t] | try '<input>' | check [--map-only] [--no-run] [--items I1,I2 | --share A] | worst [--items | --share A] [--limit n]   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite ECCode runs itself, its gate, the step the build is at, and what its coordinator does next
+  ref next [--brief f] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep t] | try '<input>' | check [--map-only] [--no-run] [--items I1,I2 | --share A] | worst [--items | --share A] [--limit n] | doubt '<input>' --reason '<..>' | doubts | answer <n> '<fixed|kept>: ..'   the reference-match path (/eccode:ref-build): a brief's features and rules mapped, a differential case suite ECCode runs itself, its gate, the step the build is at, and what its coordinator does next
   standards show [--limit n] | standards extract --actor <role>   Phase 3: the team's observed conventions (git history, configs); never enforced; shown at onboard
   plan contracts --file <contracts.json> --actor <designer>   Phase 3: interfaces agreed before implementation; a rescope cites the contract it changes
   plan checkpoint --evidence ev:<id>,... --actor orchestrator  An integration checkpoint after every N tasks; a task over budget needs task waive-budget
@@ -501,13 +501,13 @@ function buildCli({ root, sub, arg, flags, print }) {
 
 /** Where the weak-model path keeps its acceptance checks: written at plan time, not shown to the builders. */
 /**
- * eccode ref <next|status|share|tokens|rules|format|run|try|check|worst>: the reference-match path (/eccode:ref-build,
- * PROTOCOL A93-A97). ECCode runs the project's cases against its reference (lib/refrun.js); the gate passes
+ * eccode ref <next|status|share|tokens|rules|format|run|try|check|worst|doubt|doubts|answer>: the reference-match path
+ * (/eccode:ref-build, PROTOCOL A93-A98). ECCode runs the project's cases against its reference (lib/refrun.js); the gate passes
  * only on a broad, agreeing case suite (lib/refmatch.js).
  */
-function refCli({ root, sub, arg, flags, rest, print }) {
+function refCli({ root, sub, arg, more, flags, rest, print }) {
   const ref = require('../lib/refmatch');
-  const usage = 'Usage: eccode ref next [--brief <file>] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2 | --share A] [--timeout-min n] | worst [--items I1,I2 | --share A] [--limit n]';
+  const usage = 'Usage: eccode ref next [--brief <file>] | status | share [A] | tokens | rules | format | run [--items I1,I2 | --share A] [--grep <text>] [--out <file>] | try \'<input>\' | try --file <path> | check [--map-only] [--no-run] [--items I1,I2 | --share A] [--timeout-min n] | worst [--items I1,I2 | --share A] [--limit n] | doubt \'<input>\' --reason \'<what is wrong; quotes the brief>\' | doubts | answer <n> \'fixed: ...\' | \'kept: ...\'';
   const list = (v) => (v && v !== true ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : null);
   // --share A stands for the item ids of a tester's share (eccode ref share).
   const itemsOf = () => {
@@ -524,6 +524,20 @@ function refCli({ root, sub, arg, flags, rest, print }) {
     const r = require('../lib/refnext').shareText(root, arg);
     print(flags, r.lines.join('\n'), r);
     return r.ok ? 0 : 2;
+  }
+  // Doubts about the reference (lib/refmatch.js): a fixer records one, the mapper answers it.
+  if (sub === 'doubt' || sub === 'answer') {
+    const text = (v) => (v && v !== true ? String(v) : '');
+    const r = sub === 'doubt'
+      ? ref.addDoubt(root, typeof arg === 'string' ? arg : '', text(flags.reason))
+      : ref.answerDoubt(root, arg, (more && more.length ? more.join(' ') : '') || (rest && rest.length ? rest.join(' ') : '') || text(flags.reason));
+    print(flags, r.lines.join('\n'), r);
+    return r.ok ? 0 : 2;
+  }
+  if (sub === 'doubts') {
+    const lines = ref.doubtLines(root);
+    print(flags, lines.join('\n'), { doubts: ref.readDoubts(root) });
+    return 0;
   }
   if (sub === 'status') {
     const st = ref.status(root);
@@ -1206,7 +1220,7 @@ function main(argv) {
     return 0;
   }
   if (group === 'build') return buildCli({ root, sub, arg, flags, print });
-  if (group === 'ref') return refCli({ root, sub, arg, flags, rest: args.rest, print });
+  if (group === 'ref') return refCli({ root, sub, arg, more: args._.slice(3), flags, rest: args.rest, print });
   const memoryGroups = { memory: '../lib/memory/cli', improve: '../lib/memory/improve-cli' };
   if (memoryGroups[group]) return require(memoryGroups[group]).run({ store, config, sub, arg, flags, rest: args.rest, actor, print, need, loadJsonFile, root });
   store.assertInitialized();

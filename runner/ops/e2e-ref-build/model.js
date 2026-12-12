@@ -5,6 +5,9 @@
 // role (a stand-in map, product, cases or fix). Two extra checks ride along: a control command with a
 // 2-second limit must be cut while `eccode ref next` with the same limit runs on (the timeout hook), and the
 // lead's reported prompt can grow (E2E_LEAD_STEP tokens a request) so Claude Code summarises the main session.
+// The stand-in adapter also answers one input wrongly on the reference side (REFBAD): the first fixer records
+// a doubt about it, `eccode ref next` must then send the mapper, and the mapper repairs the adapter and
+// answers the doubt (PROTOCOL A98, the repair of v5.1).
 // Usage: node model.js <log file> <port file>     env: E2E_WS (the workspace path), E2E_LEAD_STEP
 const http = require('http');
 const fs = require('fs');
@@ -13,8 +16,11 @@ const WS = process.env.E2E_WS;
 const LEAD_STEP = Number(process.env.E2E_LEAD_STEP || 0);
 const HELPER = `'use strict';
 const fs = require('fs');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const sh = (c) => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const ec = (...a) => execFileSync('eccode', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const QUOTE = 'the brief: "the number of rows inserted, updated or deleted"';
+const REFBAD = "if(input.includes('REFBAD'))return 'wrong';";
 const role = process.argv[2];
 const jl = (f, inputs) => { fs.mkdirSync(require('path').dirname(f), { recursive: true }); fs.writeFileSync(f, inputs.map((input) => JSON.stringify({ input })).join('\\n') + '\\n'); };
 if (role === 'map') {
@@ -25,7 +31,7 @@ if (role === 'map') {
   map.notFeatures = JSON.parse(sh('eccode ref tokens --json')).unmapped.map((token) => ({ token, why: 'e2e stand-in' }));
   map.notRules = JSON.parse(sh('eccode ref rules --json')).unmapped.map((rule) => ({ rule, why: 'e2e stand-in' }));
   fs.writeFileSync('.eccode/ref/map.json', JSON.stringify(map));
-  fs.writeFileSync('.eccode/ref/adapter.js', "const fs=require('fs');module.exports={product:['node','prod.js'],reference(input){if(input.includes('DIFF')&&!fs.existsSync('fixed1'))return 'other';if(input.includes('R2BAD')&&!fs.existsSync('fixed2'))return 'other';return input;}};");
+  fs.writeFileSync('.eccode/ref/adapter.js', "const fs=require('fs');module.exports={product:['node','prod.js'],reference(input){" + REFBAD + "if(input.includes('DIFF')&&!fs.existsSync('fixed1'))return 'other';if(input.includes('R2BAD')&&!fs.existsSync('fixed2'))return 'other';return input;}};");
   console.log(sh('eccode ref check --map-only | tail -2'));
 } else if (role === 'build') {
   fs.writeFileSync('prod.js', "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(s));");
@@ -37,6 +43,7 @@ if (role === 'map') {
   const hand = [];
   for (const p of ['upper(', 'lower(', 'trim(']) for (let i = 0; i < 3; i++) hand.push('select ' + p + "'" + i + "')");
   hand[0] = "select upper('DIFF')";
+  hand[1] = "select upper('REFBAD')";
   jl('.eccode/ref/cases/A-hand.jsonl', hand);
   const gen = [[], [], []];
   for (let i = 0; i < 2100; i++) gen[i % 3].push("select upper('g" + i + "')");
@@ -47,12 +54,18 @@ if (role === 'map') {
   console.log('round 2 cases written');
 } else if (role === 'fix') {
   fs.writeFileSync(fs.existsSync('fixed1') ? 'fixed2' : 'fixed1', 'x');
+  // The reference's own answer is wrong for REFBAD: the fixer records a doubt, once, and leaves the adapter alone.
+  if (!fs.existsSync('.eccode/ref/doubts.json')) console.log(ec('ref', 'doubt', "select upper('REFBAD')", '--reason', 'the reference does not echo this input; ' + QUOTE));
   console.log(sh('eccode ref run | tail -2'));
+} else if (role === 'repair') {
+  const f = '.eccode/ref/adapter.js';
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(REFBAD, ''));
+  console.log(ec('ref', 'answer', '1', 'fixed: reference() echoes this input again; ' + QUOTE));
 }
 try { sh('git add -A && git -c user.email=e2e@local -c user.name=e2e commit -qm "e2e ' + role + '"'); } catch (e) { console.log('commit: ' + String(e.message).split('\\n')[0]); }
 `;
 const text = (c) => (typeof c === 'string' ? c : JSON.stringify(c));
-const roleOf = (t) => (/Write the map|map is done|Go on with the map|Mark more items/.test(t) ? 'map' : /Build the whole|Go on with the product/.test(t) ? 'build' : /Round 2/.test(t) ? 'round2' : /Share |Dropped cases/.test(t) ? 'cases' : /Fix |Last try/.test(t) ? 'fix' : null);
+const roleOf = (t) => (/Check the reference/.test(t) ? 'repair' : /Write the map|map is done|Go on with the map|Mark more items/.test(t) ? 'map' : /Build the whole|Go on with the product/.test(t) ? 'build' : /Round 2/.test(t) ? 'round2' : /Share |Dropped cases/.test(t) ? 'cases' : /Fix |Last try/.test(t) ? 'fix' : null);
 let n = 0, leadSince = 0;
 const server = http.createServer((req, res) => {
   let raw = '';

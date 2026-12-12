@@ -248,6 +248,85 @@ test('ref-timeout: a command that runs the reference cases gets the 10-minute li
   assert.ok(plugin.some((g) => g.matcher === 'Bash' && g.hooks.some((h) => /ref-timeout\.js/.test(h.command))));
 });
 
+// PROTOCOL A98: a mapper wrote a reference side that answered wrongly; every fixer saw it and none could act.
+const QUOTE = 'the brief: "Functions: `upper(x)`, `lower(x)` and `trim(x)`."';
+async function stuck() {
+  const dir = empty();
+  put(dir, '.eccode/ref/map.json', JSON.stringify(MAP));
+  put(dir, '.eccode/ref/adapter.js', adapter(true));              // the reference answers "other" on DIFF
+  put(dir, 'prod.js', PRODUCT);
+  cases(dir, broad({ diff: true }));
+  assert.strictEqual(one(await refnext.next(dir, { brief: 'PROMPT.md' })), 'ref-fixer -> Fix item I1 (1 mismatch). Brief: PROMPT.md.');
+  return dir;
+}
+
+test('next: a doubt about the reference sends the mapper before another fixer; a repaired adapter is run again', async () => {
+  const dir = await stuck();
+  const stamp = refrun.treeStamp(dir);
+  assert.strictEqual(ref.addDoubt(dir, "select upper('DIFF')", 'the reference answers other, the brief says upper').ok, false, 'a doubt quotes the brief');
+  assert.strictEqual(ref.addDoubt(dir, '', QUOTE).ok, false, 'a doubt names an input');
+  const d = ref.addDoubt(dir, "select upper('DIFF')", `the reference answers "other"; ${QUOTE}`);
+  assert.deepStrictEqual([d.ok, /^Recorded as doubt 1\. ECCode sends the mapper/.test(d.lines[0])], [true, true]);
+  assert.match(ref.addDoubt(dir, "select  upper('DIFF')", QUOTE).lines[0], /already recorded/);
+  assert.strictEqual(refrun.treeStamp(dir), stamp, 'a doubt is a note: it calls for no new run');
+  const m = await refnext.next(dir);
+  assert.deepStrictEqual([m.kind, one(m)], ['mapper', 'ref-mapper -> Check the reference: 1 doubt about its answers (eccode ref doubts lists them). Brief: PROMPT.md.']);
+  // The mapper's answer names what it did, with the brief's words.
+  assert.strictEqual(ref.answerDoubt(dir, 1, 'I fixed it').ok, false);
+  assert.strictEqual(ref.answerDoubt(dir, 1, 'fixed: reference() answers the input').ok, false, 'an answer quotes the brief');
+  assert.strictEqual(ref.answerDoubt(dir, 2, `kept: ${QUOTE}`).ok, false, 'no such doubt');
+  put(dir, '.eccode/ref/adapter.js', adapter(false));
+  const cli = (...a) => spawnSync(process.execPath, [CLI, 'ref', ...a], { cwd: dir, encoding: 'utf8' });
+  const ans = cli('answer', '1', `fixed: reference() answers the input itself; ${QUOTE}`);
+  assert.deepStrictEqual([ans.status, ans.stdout.trim()], [0, 'Doubt 1 is answered (fixed). No doubt is open.']);
+  assert.match(cli('doubts').stdout, /^1 doubt\(s\) about the reference, 0 open:\n1\. \[fixed\] input: select upper\('DIFF'\)\n {3}reason: .*\n {3}answer: fixed: /);
+  assert.strictEqual(cli('doubt', "select trim('x')", '--reason', 'no words of the brief').status, 2);
+  const after = await refnext.next(dir);
+  assert.deepStrictEqual([after.kind, after.passed, state(dir).repaired], ['round2', true, 1], 'the cases ran again on the repaired adapter and agree');
+});
+
+test('next: after a repair the items fixers could not move get their tries back; a kept or unanswered doubt goes back to the fixers', async () => {
+  const dir = await stuck();
+  // Two fixers change files and move nothing: I1 is set aside (its next ask would be the last try).
+  put(dir, 'fix-1.txt', 'x'); await refnext.next(dir);
+  put(dir, 'fix-2.txt', 'x');
+  assert.match(one(await refnext.next(dir)), /^ref-fixer -> Last try for item I1 /);
+  assert.strictEqual(ref.addDoubt(dir, "select upper('DIFF')", `the reference answers "other"; ${QUOTE}`).ok, true);
+  // A mapper that answers nothing is asked three times, each after a change on disk; then the fixers go on.
+  for (let i = 0; i < 3; i++) {
+    put(dir, `m-${i}.txt`, 'x');
+    assert.strictEqual((await refnext.next(dir)).kind, 'mapper', `mapper ask ${i + 1}`);
+  }
+  put(dir, 'm-3.txt', 'x');
+  assert.notStrictEqual((await refnext.next(dir)).kind, 'mapper', 'no fourth mapper for the same doubts');
+  // The repair, late: the set-aside item is an ordinary fix group again.
+  put(dir, '.eccode/ref/adapter.js', adapter('NEVER'));
+  put(dir, 'prod.js', PRODUCT.replace('process.stdout.write(s)', "process.stdout.write(s.replace('lower','LOWER'))"));   // one real bug is left
+  assert.strictEqual(ref.answerDoubt(dir, 1, `fixed: reference() answers the input; ${QUOTE}`).ok, true);
+  const f = await refnext.next(dir);
+  assert.strictEqual(one(f), 'ref-fixer -> Fix item I2 (3 mismatches). Brief: PROMPT.md.');
+  assert.deepStrictEqual([state(dir).repaired, state(dir).items.I1.fails], [1, 0]);
+  // A second doubt, which the mapper keeps: no repair is counted, and the report names both.
+  assert.strictEqual(ref.addDoubt(dir, "select lower('0')", `the reference answers lower; ${QUOTE}`).ok, true);
+  assert.strictEqual((await refnext.next(dir)).kind, 'mapper');
+  assert.strictEqual(ref.answerDoubt(dir, 2, `kept: the reference is right, the product writes LOWER; ${QUOTE}`).ok, true);
+  let r = await refnext.next(dir);
+  assert.strictEqual(r.kind, 'fixer');
+  for (let i = 0; i < 14 && r.kind !== 'report'; i++) { put(dir, `late-${i}.txt`, 'x'); r = await refnext.next(dir); }
+  assert.strictEqual(r.kind, 'report');
+  assert.match(r.lines.join('\n'), /doubts about the reference \(eccode ref doubts\): 2; the adapter was repaired for 1, kept for 1, 0 not answered/);
+  assert.strictEqual(state(dir).repaired, 1);
+});
+
+test('the fixer is told how to record a doubt, and the mapper how to answer one', () => {
+  const root = path.join(__dirname, '..');
+  const read = (a) => fs.readFileSync(path.join(root, 'agents', `${a}.md`), 'utf8');
+  assert.match(read('ref-fixer'), /eccode ref doubt '<one small input that shows it>' --reason/);
+  assert.match(read('ref-mapper'), /Your prompt may say `Check the reference: N doubts`[\s\S]*eccode ref answer <n> 'fixed: /);
+  assert.match(read('ref-mapper'), /once for \*\*each kind of answer the brief describes\*\*/);
+  assert.match(ref.FORMAT, /doubts\.json \(written by eccode ref doubt and eccode ref answer, never by hand\)/);
+});
+
 test('the ref agents are summarised before 100K tokens, and the command sends the coordinator to eccode ref next', () => {
   const root = path.join(__dirname, '..');
   for (const a of ['ref-mapper', 'ref-builder', 'ref-tester', 'ref-fixer']) {
