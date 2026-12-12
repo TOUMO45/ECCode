@@ -1,0 +1,161 @@
+minisql-xl @8c70123: target FAIL (4315/4475 tests)
+    FAIL 02-types #28: SELECT abs(-3), abs(-3.5), abs('-2'), typeof(abs('-2')), abs(NULL)
+    FAIL 15-recursive #3: WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n LIMIT 5) SELECT x FROM n
+    FAIL 20-errors #57: WITH t(a, b) AS (SELECT 1) SELECT * FROM t
+    FAIL 22-rowid #57: CREATE TABLE bad2 (id INT PRIMARY KEY AUTOINCREMENT)
+    FAIL 22-rowid #58: CREATE TABLE bad3 (id TEXT PRIMARY KEY AUTOINCREMENT)
+    FAIL 23-upsert #38: INSERT INTO two (email, name) VALUES ('q@x', 'q') ON CONFLICT DO NOTHING ON CONFLICT (emai
+    FAIL 23-upsert #40: SELECT id, email FROM two ORDER BY id
+    FAIL 23-upsert #43: INSERT INTO two (email, name) SELECT email, name || '2' FROM two WHERE true ON CONFLICT (e
+    FAIL 23-upsert #44: SELECT email, name, hits FROM two ORDER BY email
+    FAIL 23-upsert #48: SELECT count(*), sum(hits) FROM two
+    FAIL 25-views #32: SELECT * FROM cols2
+    FAIL 27-triggers-raise #51: SELECT msg FROM clog ORDER BY rowid
+    FAIL 27-triggers-raise #52: DELETE FROM clog
+    FAIL 27-triggers-raise #54: SELECT msg FROM clog ORDER BY rowid
+    FAIL 27-triggers-raise #55: DELETE FROM clog
+    FAIL 27-triggers-raise #60: SELECT msg FROM clog ORDER BY rowid
+    FAIL 27-triggers-raise #62: DELETE FROM clog
+    FAIL 27-triggers-raise #65: SELECT msg FROM clog ORDER BY rowid
+    FAIL 27-triggers-raise #67: DELETE FROM clog
+    FAIL 28-views-instead #5: SELECT id, v, w FROM t WHERE v = 50
+    FAIL 28-views-instead #7: SELECT v, w FROM t WHERE v >= 60 ORDER BY v
+    FAIL 28-views-instead #10: SELECT v, w FROM t WHERE v = 50
+    FAIL 28-views-instead #12: SELECT id, v FROM t ORDER BY id
+    FAIL 28-views-instead #13: SELECT msg FROM log ORDER BY msg
+    FAIL 28-views-instead #15: SELECT count(*) FROM t
+    FAIL 28-views-instead #16: SELECT msg FROM log WHERE msg LIKE 'del%' ORDER BY msg
+    FAIL 28-views-instead #24: SELECT w, s FROM totals ORDER BY w
+    FAIL 28-views-instead #35: INSERT INTO tv (v) VALUES (1)
+    FAIL 28-views-instead #36: CREATE TRIGGER tv_ins INSTEAD OF INSERT ON tv BEGIN INSERT INTO t (v, w) VALUES (new.v * 1
+    FAIL 28-views-instead #38: SELECT v, w FROM t WHERE w = 'again' ORDER BY v
+    FAIL 28-views-instead #40: SELECT aid, bid, s FROM j ORDER BY aid
+    FAIL 28-views-instead #43: SELECT id FROM t ORDER BY id
+    FAIL 29-foreign-keys #13: UPDATE emp SET name = 'A' WHERE id = 1
+    FAIL 29-foreign-keys #37: INSERT INTO site VALUES (1, 'x', 1)
+    FAIL 29-foreign-keys #41: DELETE FROM loc WHERE city = 'x'
+    FAIL 29-foreign-keys #43: SELECT city, code FROM loc
+    FAIL 29-foreign-keys #54: INSERT INTO node VALUES (4, 4)
+    FAIL 29-foreign-keys #55: INSERT INTO node VALUES (5, 6), (6, 5)
+    FAIL 29-foreign-keys #58: DELETE FROM node WHERE id IN (2, 3)
+    FAIL 29-foreign-keys #59: SELECT id, parent FROM node ORDER BY id
+    FAIL 29-foreign-keys #60: UPDATE node SET id = 10 WHERE id = 1
+    FAIL 29-foreign-keys #61: DELETE FROM node WHERE id = 5
+    FAIL 29-foreign-keys #62: UPDATE node SET parent = NULL WHERE id = 6
+    FAIL 29-foreign-keys #63: DELETE FROM node WHERE id = 5
+    FAIL 29-foreign-keys #64: SELECT id, parent FROM node ORDER BY id
+    FAIL 29-foreign-keys #65: DROP TABLE par
+    FAIL 29-foreign-keys #67: DROP TABLE par
+    FAIL 30-fk-actions #22: DELETE FROM tag WHERE name = 'misc'
+    FAIL 30-fk-actions #23: SELECT count(*) FROM tag
+    FAIL 30-fk-actions #40: DELETE FROM n_par WHERE id = 1
+    FAIL 30-fk-actions #90: DELETE FROM sd_par WHERE id = 1
+    FAIL 31-generated #41: CREATE TABLE bad1 (a INTEGER, b INTEGER AS (a) DEFAULT 3)
+    FAIL 31-generated #42: CREATE TABLE bad2 (a INTEGER, b INTEGER AS (b + 1))
+    FAIL 31-generated #43: CREATE TABLE bad3 (a INTEGER, b INTEGER AS (c), c INTEGER AS (b))
+    FAIL 31-generated #44: CREATE TABLE bad4 (a INTEGER, b INTEGER AS (nosuch + 1))
+    FAIL 31-generated #45: CREATE TABLE bad5 (a INTEGER AS (1))
+    FAIL 31-generated #58: CREATE TABLE gpk (a INTEGER, b INTEGER AS (a) PRIMARY KEY)
+    FAIL 33-alter #45: ALTER TABLE people DROP COLUMN years
+    FAIL 33-alter #47: ALTER TABLE people DROP COLUMN years
+    FAIL 33-alter #79: ALTER TABLE c DROP COLUMN pid
+    FAIL 33-alter #80: ALTER TABLE c DROP COLUMN note
+    FAIL 33-alter #81: SELECT * FROM c
+    FAIL 33-alter #83: ALTER TABLE c ADD COLUMN ref2 INTEGER REFERENCES parent (pid) DEFAULT 1
+    FAIL 33-alter #85: ALTER TABLE c ADD COLUMN ref2 INTEGER REFERENCES parent (pid) DEFAULT 1
+    FAIL 33-alter #86: SELECT * FROM c
+    FAIL 34-row-values #22: SELECT CASE (1, 2) WHEN (1, 2) THEN 'yes' ELSE 'no' END
+    FAIL 36-window-frames #30: SELECT id, sum(v) OVER (ORDER BY v GROUPS BETWEEN 'x' PRECEDING AND CURRENT ROW) FROM s OR
+    FAIL 37-json #28: SELECT json_object(1, 2)
+    FAIL 37-json #46: SELECT json_group_array(x ORDER BY x DESC), json_group_object(k, x ORDER BY x) FROM (SELEC
+    FAIL 37-json #47: SELECT id, json_object('id', id, 'name', body ->> 'name', 'n', json_array_length(body ->> 
+    FAIL 38-json-table #22: SELECT o.id, j.value ->> 'note' FROM orders o LEFT JOIN json_each(o.items) j ON j.value ->
+    FAIL 38-json-table #31: SELECT json_group_object(key, value ORDER BY key) FROM json_each('{"z":1,"y":[2],"x":"s"}'
+    FAIL 39-dates #18: SELECT date('2024-01-31', '+1 month', 'floor'), date('2024-01-31', '+1 month', 'ceiling'),
+    FAIL 39-dates #44: SELECT datetime('2024-01-31 12:00', '+1 month', '-1 month'), date('2000-02-29', '+100 year
+    FAIL 41-math-bits #1: SELECT pi(), sqrt(16), sqrt(2), sqrt(-1), sqrt(0), typeof(sqrt(16))
+    FAIL 41-math-bits #2: SELECT exp(0), exp(1), ln(1), ln(exp(2)), ln(0), ln(-1), log(100), log10(1000), log2(8), l
+    FAIL 41-math-bits #3: SELECT pow(2, 10), power(2, 0.5), pow(-8, 1.0/3), pow(0, 0), pow(2, -1), typeof(pow(2, 2))
+    FAIL 41-math-bits #4: SELECT ceil(1.2), ceil(-1.2), ceiling(5), floor(1.8), floor(-1.8), trunc(2.7), trunc(-2.7)
+    FAIL 41-math-bits #5: SELECT ceil('3.2'), floor('x'), trunc(NULL), ceil(NULL), floor(-0.5)
+    FAIL 41-math-bits #6: SELECT mod(7, 3), mod(-7, 3), mod(7, -3), mod(7.5, 2), mod(5, 0), mod(5, 0.0), typeof(mod(
+    FAIL 41-math-bits #7: SELECT sin(0), cos(0), tan(0), round(sin(pi() / 2), 12), round(cos(pi()), 12), round(tan(p
+    FAIL 41-math-bits #8: SELECT asin(1), acos(1), atan(1), atan2(1, 1), atan2(0, -1), atan2(-1, 0), asin(2), acos(-
+    FAIL 41-math-bits #9: SELECT sinh(0), cosh(0), tanh(0), sinh(1), cosh(1), tanh(1), asinh(1), acosh(1), acosh(0.5
+    FAIL 41-math-bits #10: SELECT degrees(pi()), radians(180), degrees(1), radians(90) * 2 = pi()
+    FAIL 41-math-bits #11: SELECT id, sqrt(x), ln(x), exp(x) FROM m ORDER BY id
+    FAIL 41-math-bits #12: SELECT id, floor(x), ceil(x), trunc(x), round(x) FROM m ORDER BY id
+    FAIL 41-math-bits #13: SELECT id, mod(k, 4), pow(k, 2), log2(k) FROM m ORDER BY id
+    FAIL 41-math-bits #14: SELECT sum(sqrt(k)), avg(ln(k)), max(pow(2, k)) FROM m WHERE k > 0
+    FAIL 41-math-bits #15: SELECT ln('abc'), sqrt('4'), pow('2', '3'), exp(NULL), log(NULL, 2), log(2, NULL)
+    FAIL 41-math-bits #16: SELECT log(1, 10), log(-2, 8), log(0, 5), log10(-1), log2(0)
+    FAIL 41-math-bits #17: SELECT 6 & 3, 6 | 3, ~6, ~0, ~-1, 1 << 4, 256 >> 4, -16 >> 2, -1 << 63, 1 << 62
+    FAIL 41-math-bits #18: SELECT 1 << 64, 1 << 63, 5 << -1, 5 >> -1, 1 << 100, -1 >> 100, 1 >> 64, -8 >> 64, 7 << 0
+    FAIL 41-math-bits #19: SELECT 0xFF, 0x10, 0xff + 1, 0x7FFFFFFFFFFFFFFF, 0xFFFFFFFFFFFFFFFF, 0x8000000000000000, -
+    FAIL 41-math-bits #20: SELECT 12 & NULL, NULL | 1, ~NULL, NULL << 1, 3 >> NULL
+    FAIL 41-math-bits #21: SELECT 6.9 & 3, '6' | 1, 5.5 << 1, ~2.5, '12abc' & 15, 'x' | 0
+    FAIL 41-math-bits #22: SELECT 1 | 2 & 3, (1 | 2) & 3, 1 + 2 << 1, 1 << 2 + 1, 2 * 3 & 5, ~1 + 1, 6 & 3 = 2, 3 | 4
+    FAIL 41-math-bits #23: SELECT 3 = 3 & 1, -~5, ~~5, - ~ - 5, ~(1 << 63), (1 << 63) - 1
+    FAIL 41-math-bits #24: SELECT id, k & 3, k | 8, k << 2, k >> 1, ~k FROM m ORDER BY id
+    FAIL 41-math-bits #25: SELECT id FROM m WHERE k & 1 = 1 ORDER BY id
+    FAIL 41-math-bits #26: SELECT k & 1 AS odd, count(*) FROM m WHERE k IS NOT NULL GROUP BY odd ORDER BY odd
+    FAIL 41-math-bits #27: SELECT sum(1 << k) FROM m WHERE k BETWEEN 0 AND 10
+    FAIL 41-math-bits #28: SELECT hex(0xFF), hex(-1), 0x1F * 2, typeof(0x1F), 0x0, 0X1f
+    FAIL 41-math-bits #29: SELECT 0x10000000000000000
+    FAIL 41-math-bits #30: SELECT 0x
+    FAIL 41-math-bits #31: SELECT 0xG1
+    FAIL 41-math-bits #32: SELECT abs(-5), abs(5.5), sign(-3), sign(0), sign(2.5), sign(NULL)
+    FAIL 41-math-bits #33: SELECT round(sqrt(2) * sqrt(2), 10), round(exp(ln(10)), 10), round(pow(10, log10(7)), 10),
+    FAIL 41-math-bits #34: SELECT CAST(pow(2, 53) AS INTEGER), CAST(floor(-7.5) AS INTEGER), ceil(-7.5), floor(7)
+    FAIL 41-math-bits #35: SELECT 9223372036854775807 & -1, -9223372036854775808 | 0, 9223372036854775807 >> 62, -922
+    FAIL 41-math-bits #36: SELECT x, k, CASE WHEN k & 2 THEN 'two' ELSE 'no' END FROM m WHERE id <= 4 ORDER BY id
+    FAIL 41-math-bits #37: SELECT pi() * 2 = 2 * pi(), mod(10, 3) + 0.5, trunc(-0.5), ceil(-0.5)
+    FAIL 43-interactions #10: SELECT json_object('cust', c.name, 'orders', json_group_array(o.amount ORDER BY o.id)) FRO
+    FAIL 43-interactions #43: SELECT what ->> 'amt' FROM audit ORDER BY n DESC LIMIT 1
+    FAIL 44-errors-xl #4: CREATE TRIGGER bad4 AFTER INSERT ON t BEGIN INSERT INTO log VALUES ('x') RETURNING *; END
+    FAIL 44-errors-xl #15: SELECT msg FROM log ORDER BY msg
+    FAIL 44-errors-xl #29: SELECT * FROM v_cols
+    FAIL 44-errors-xl #50: SELECT json_group_array(1, 2)
+    FAIL 44-errors-xl #61: SELECT id, sum(b) OVER (ORDER BY a, b RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t
+    FAIL 44-errors-xl #85: CREATE TABLE gen (a INTEGER, b AS (a + 1), c AS (sum(a)))
+    FAIL gen-where-05 #28: SELECT id, c < f, a + 1 FROM g WHERE b >= 10 ORDER BY length(c) DESC, id
+    FAIL gen-groupby-01 #1: SELECT length(c), sum(a), string_agg(f, '/' ORDER BY f, id), count(*) FROM g GROUP BY leng
+    FAIL gen-groupby-01 #28: SELECT lower(f), upper(f), string_agg(f, '/' ORDER BY f, id) FROM g WHERE NOT (f LIKE '%b%
+    FAIL gen-groupby-01 #31: SELECT length(c), e, avg(DISTINCT b), group_concat(id, '-' ORDER BY id DESC), string_agg(f
+    FAIL gen-groupby-02 #2: SELECT lower(f), string_agg(f, '/' ORDER BY f, id), sum(e) FROM g WHERE NOT (b BETWEEN 0 A
+    FAIL gen-groupby-02 #8: SELECT abs(a) / 10, c IS NULL, string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY abs(a) / 
+    FAIL gen-groupby-02 #13: SELECT b > 2, c, group_concat(c, ',' ORDER BY id), string_agg(f, '/' ORDER BY f, id), min(
+    FAIL gen-groupby-02 #22: SELECT avg(DISTINCT b), avg(b), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a IS NOT NU
+    FAIL gen-groupby-02 #28: SELECT a % 3, avg(a), max(a) - min(a), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY a
+    FAIL gen-groupby-02 #35: SELECT length(c), string_agg(f, '/' ORDER BY f, id) FROM g WHERE a <= 2.0 GROUP BY length(
+    FAIL gen-groupby-02 #37: SELECT e, max(c), string_agg(f, '/' ORDER BY f, id), max(b) FROM g WHERE b IS NOT NULL GRO
+    FAIL gen-groupby-03 #5: SELECT length(c), max(e), string_agg(f, '/' ORDER BY f, id) FROM g GROUP BY length(c) ORDE
+    FAIL gen-json-01 #2: SELECT json_array(doc ->> '$.Tag', json_quote(doc -> '$.id')) FROM j WHERE id = 5
+    FAIL gen-json-01 #13: SELECT json_array(doc ->> '$', json_quote(doc -> '$')) FROM j WHERE id = 5
+    FAIL gen-json-01 #52: SELECT json_insert(doc, '$.list[#-1]', '') FROM j WHERE id = 5
+    FAIL gen-json-03 #25: SELECT json_set(doc, '$.list[#-1]', '[1,2]') FROM j WHERE id = 8
+    FAIL gen-jsonagg #10: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #16: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #21: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #24: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #28: SELECT cat, json_group_object(name, tags ORDER BY name DESC) FROM s GROUP BY cat HAVING co
+    FAIL gen-jsonagg #35: SELECT cat, json_group_object(name, name || '!' ORDER BY v, id) FROM s GROUP BY cat HAVING
+    FAIL gen-jsonagg #36: SELECT json_group_object(name, v * 2 ORDER BY r DESC, id) FILTER (WHERE json_array_length(
+    FAIL gen-jsonagg #52: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #54: SELECT json_group_object(name, v * 2 ORDER BY v, id) FROM s WHERE v > 5
+    FAIL gen-jsonagg #56: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #58: SELECT json_object('cat', cat, 'n', count(*), 'sum', sum(v), 'names', json_group_array(nam
+    FAIL gen-jsonagg #60: SELECT cat, json_group_object(name, v ORDER BY v, id) FROM s GROUP BY cat HAVING count(*) 
+    FAIL gen-jsonagg #62: SELECT json_group_object(name, v * 2 ORDER BY r DESC, id) FROM s
+    FAIL gen-jsonagg #65: SELECT json_group_object(name, name ORDER BY r DESC, id) FROM s WHERE name > 'n15'
+    FAIL gen-jsonagg #66: SELECT json_group_object(name, v > 10 ORDER BY r DESC, id) FROM s WHERE cat IS NOT NULL
+    FAIL gen-jsonagg #70: SELECT json_group_object(name, v * 2 ORDER BY v, id) FROM s
+    FAIL gen-printf-01 #47: SELECT printf('x=%17Q%0#*x ', 'hello', 13, 0x5a5dffff0000)
+    FAIL gen-printf-01 #73: SELECT printf('x=%.*f[%*.1w: ', 4, 58.125, -1, 'hello')
+    FAIL gen-cast #34: SELECT CAST('-9223372036854775809' AS INTEGER), typeof(CAST('-9223372036854775809' AS NUME
+    FAIL gen-cast #42: SELECT CAST('-9223372036854775809' AS INTEGER), typeof(CAST('-9223372036854775809' AS NUME
+    FAIL gen-cast #65: SELECT CAST('-9223372036854775809' AS INTEGER), typeof(CAST('-9223372036854775809' AS NUME
+    FAIL gen-frames #5: SELECT id, max(id) OVER (PARTITION BY grp ORDER BY k NULLS LAST RANGE 0 PRECEDING EXCLUDE 
+    FAIL gen-frames #6: SELECT id, count(k) OVER (ORDER BY k NULLS LAST RANGE BETWEEN 3 FOLLOWING AND UNBOUNDED FO
+    FAIL gen-frames #10: SELECT id, avg(v) OVER (ORDER BY k NULLS LAST RANGE BETWEEN 0 FOLLOWING AND 1 FOLLOWING EX
+    FAIL gen-frames #15: SELECT id, count(k) OVER (PARTITION BY grp ORDER BY k NULLS LAST RANGE BETWEEN 1 FOLLOWING

@@ -3196,3 +3196,56 @@ that ends its turn while the gate fails):*
 - *Rule applied:* at or above 4,300, so stage 2 runs. Spend so far: $16.12 of $30.
 - *Stage 2 as it will run:* label `cc-a96-ref4-s1`, arm `ref-build`, suite `minisql-xl`, from the fixture,
   cap $9.50, the same plugin (fffa8a8; nothing changed after stage 1). Total at most $25.62.
+
+**A96 stage 2 result (12 Dec): 4,315/4,475 (96.4%), from an empty project. Above the bar, below Fable's level.**
+- *Build* `cc-a96-ref4-s1`: $7.16, 1,095 requests, 10,166 s of wall time (2 h 49 min), one try, no restart,
+  `stop=done`, inside its $9.50 cap. The plugin commit recorded is 0b3d89e: the code of fffa8a8 plus the
+  stage 1 records, nothing else.
+- *What the lead did:*
+  - Step 1, the map: 331 items, 217 sentences of the brief. Step 2, the adapter (172 lines), with SQLite
+    3.54.1 through `node:sqlite` as the reference.
+  - Step 3, one builder: a 5,510-line engine, $2.27.
+  - Step 4, six testers: 5,295 cases (3,692 generated). First whole run: 51 s, 246 mismatches.
+  - Step 5, round 1: nine fixers, one group at a time, 246 → 0. Nothing accepted.
+  - Round 2, started by the lead itself: three testers added 5,020 cases (10,315 in all). They found 90
+    new mismatches. Four fixers brought them to 12, all 12 accepted. The gate passed, the lead wrote the
+    report and ended with `eccode ref status` at "Step 6 of 6: passed".
+  - One builder, nine testers and thirteen fixers, each in the foreground; no background use in the stream.
+    The lead never tried to end early, so the stop gate refused nothing here either. No paid build has
+    shown yet whether the gate matters.
+- *The cases were not bent to fit:* no case file was deleted or changed after it was added. The 12 accepted
+  mismatches each quote the brief, and I checked each against the reference's answer: 11 turn a real with
+  16 or 17 significant digits into text (the brief: "Only reals that 15 digits represent exactly are
+  converted to text in the tests"), and one gives JSON with a trailing comma (the brief: JSON5 input is out
+  of scope). The build changed the adapter's reference side twice: foreign keys start off, as the brief
+  says, and statements the brief lists as `{"changes": 0}` answer that way. Neither loosens the comparison.
+- *Rule applied:* 4,315 is at or above 4,300, so this one build closes more than half the gap. It is below
+  4,399, so it is not Fable's level. Against the paired plain build (4,115) it is +200 tests, 61% of the
+  329-test gap to Fable's mean (4,444). It is above every plain Haiku build measured: the highest is 4,145,
+  170 below it (the stage 1 record says 4,144; the A93 table says 4,145).
+- *Diagnostics only (free, graded after the build, not results):*
+  - The same build graded at two earlier commits of its own: 4,198 when the builder handed back, 4,291
+    after round 1, 4,315 at the end. So the cases and fix rounds added +117, and round 2 added +24 of it.
+  - One bug costs 37 of the 160 failures: the engine reads the whole script before it runs any of it, so a
+    malformed number (`0x`, `0xG1`) turns the whole script into one error. Every check of that hidden
+    group fails; with the two statements taken out, the engine agrees with its own reference on 34 of the
+    other 35. No case of the build put a malformed token in the middle of a script.
+  - The other 123 failures: asked afterwards, the build's own reference disagrees with its product on
+    every one of them. So they are gaps in the build's cases, not a reference that differs from the
+    hidden tests. The largest groups: `gen-jsonagg` 16, foreign keys 15, INSTEAD OF views 13,
+    `gen-groupby` 11.
+- *Cost:* 4.5 times the plain build ($7.16 against $1.58). 285 of the 1,095 requests had prompts above
+  100K tokens, where the price is five times higher: $5.89 of the $7.16. The builder's one session grew to
+  324K tokens; testers and fixers started near 90K and passed 100K within a few turns. Keeping each agent
+  under 100K is the clearest way to cut the cost; it is not built.
+- *Limits:*
+  - One build per arm. The rule said a second pair to confirm is not affordable inside $30, and it is not:
+    $6.72 is left, less than this build cost.
+  - Plain Haiku varies from build to build: 4,005 and 4,145 in the two free probes, 4,115 in the paid
+    build, a spread of 140. ECCode's side has one from-scratch point (4,315) and one resumed point (4,328).
+  - One project, of one kind: a product with a reference implementation to compare against. The method
+    does nothing for a project without one.
+  - The method was shaped on this same suite, over A93 to A96. The hidden failures were read by group
+    between versions as a diagnostic, and no hidden test went into the plugin, but a second suite is the
+    only real check that the gain carries over.
+- *Spend:* $23.28 of $30. No further paid run is planned: what is left cannot pay for a confirming build.
