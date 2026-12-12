@@ -35,7 +35,10 @@ command -v bwrap >/dev/null || { echo "CC-END $L no bwrap"; exit 1; }
 [ -x /opt/claude-code/bin/claude ] || { echo "CC-END $L no Claude Code at /opt/claude-code/bin/claude"; exit 1; }
 [ -n "${HTTPS_PROXY:-}" ] || { echo "CC-END $L no HTTPS_PROXY: the filtering proxy needs the machine's proxy"; exit 1; }
 mkdir -p /tmp/rb "$R/results"
-RESUMES=$(node "$R/scripts/runs.js" start "cc-$L" --pid $$ -- "$R/scripts/cc-build.sh" "$L" "$ARM" "$UP" "$SUITE") || { echo "CC-END $L not started (see the error above)"; exit 1; }
+# (A96) Two optional arguments, kept in the registered command so a restart keeps them: the build's own USD cap
+# and a seed workspace. The environment variables CC_RUN_MAX_USD and CC_SEED_DIR set the same things.
+CC_RUN_MAX_USD=${5:-${CC_RUN_MAX_USD:-}}; CC_SEED_DIR=${6:-${CC_SEED_DIR:-}}
+RESUMES=$(node "$R/scripts/runs.js" start "cc-$L" --pid $$ -- "$R/scripts/cc-build.sh" "$L" "$ARM" "$UP" "$SUITE" "$CC_RUN_MAX_USD" "$CC_SEED_DIR") || { echo "CC-END $L not started (see the error above)"; exit 1; }
 [ "${RESUMES:-0}" -gt 0 ] && echo "resumed after a container restart ($RESUMES)" >&2
 
 # (A96) A resumed build: with CC_SEED_DIR set at the first start, the workspace starts as a copy of an earlier

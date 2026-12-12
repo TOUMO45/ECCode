@@ -3165,3 +3165,6 @@ that ends its turn while the gate fails):*
 - *One rule added now, before the run:* a cap can cut a build in the middle of an edit. The grade of the
   working tree is still the result. The grade of the last commit the build made itself is reported beside it
   as a diagnostic only.
+- *Harness, one more change before the run:* the cap and the seed are also the script's 5th and 6th
+  arguments, so the registered command keeps them if the container restarts. Rechecked at zero cost with
+  `cc-r4-e2e2` (seed given as an argument): same result as `cc-r4-e2e1`.
