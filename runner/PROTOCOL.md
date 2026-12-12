@@ -3436,3 +3436,21 @@ stays at or under $28.34. No plain build is run with it.
 - *Limits known now:* two builds of one method on one suite, the suite the method was shaped on. Nothing
   here tests a second project.
 - *After it:* if the build costs what A97 cost, about $2.59 is left. No further paid run is decided.
+
+**Note added during the run (12 Dec, 18:55 UTC; the build stands at $0.93, in its fix rounds).**
+- This build's mapper wrote the adapter's reference side so that every statement without rows answers
+  `{"changes": 0}`. The brief asks for the real count on INSERT, UPDATE and DELETE, and the product gives
+  it. I checked the adapter on a copy: two inserted rows, an UPDATE and a DELETE all answer 0. The first
+  whole run shows 4,987 mismatches in 8,017 cases, over 271 items (A97's first run: 881 in 10,379).
+- Two fixers in a row found the cause, changed nothing (a fixer may not touch the adapter) and said so.
+  `eccode ref next` set the item aside and went to the next one.
+- v5 has no step that repairs the adapter after the mapper. In v4 the lead did that, twice in A96 stage 2.
+  So this build cannot clear most of its mismatches unless an agent breaks its rules. That is a fault of
+  v5, and this build found it.
+- *Decided now, before acting:* the build goes on, as the rule above says. One guard, so that enough of the
+  cap is left to test a repair: if the build's spend passes $1.60 while the adapter is still wrong, I stop
+  it through the harness's own stop file. A stop by me is reported as a stop by me, and the build is
+  graded as it stands. If an agent repairs the adapter and the mismatches fall, the build runs to its end
+  or to its $3.00 cap.
+- I took a copy of the build's committed state at this point, outside the build (its commit c73b58e: the
+  map, the adapter, the product, the cases, no fix yet).
