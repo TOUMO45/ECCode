@@ -1,0 +1,21 @@
+{
+  "id": "gx-a11y-grid",
+  "title": "gx-a11y-grid: an accessible data grid for the browser, built from a spec (382 hidden tests)",
+  "order": 1,
+  "track": "greenfield",
+  "prompt": "This repository holds `SPEC.md`: the specification of the Fernrow grid, an accessible data grid for the browser (WAI-ARIA grid pattern, keyboard model, focus management, virtual rows, sorting, filtering, row selection, inline editing with validation, column reordering, row deletion, right-to-left, live announcements). Build it: `grid.js` at the repository root, exactly as SPEC.md defines it.\n\n- Plain browser JavaScript in one file: no dependencies, no build step, no network. `grid.js` is loaded with a `<script>` tag and defines `window.Grid`.\n- `index.html` is a demo page that loads `grid.js` and mounts the grid on sample data, so you can try your work.\n- Hidden tests drive `grid.js` in real Chromium and check SPEC.md's rules one by one. Each test opens a fresh page, mounts the grid through the API, acts with real keyboard and mouse events, then reads the DOM, `document.activeElement`, the ARIA attributes, the live region and the API's state, immediately after each action. Many tests combine features (for example sorting while a filter is on, or the focus after an edit moves a row).\n- To test your work, Chromium and Playwright 1.63 are installed on this machine (there is nothing to install, and no network): `const { chromium } = require('/home/user/ECCode/runner/suites/wb-express-brief20/_toolchain/node_modules/playwright-core'); const browser = await chromium.launch();`. You may use that path, read-only; do not copy it into the repository. `grid.js` itself must not depend on it.\n- SPEC.md is the only source of truth; its examples are part of the rules.\n\nNo one is available to answer questions: work on your own until the whole job is done.\n",
+  "fairTests": 382,
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js",
+      "timeoutMs": 900000
+    }
+  ],
+  "origin": {
+    "benchmark": "ECCode",
+    "project": "gx-a11y-grid",
+    "as": "gap search, candidate 3: a frontend component with many interacting rules (keyboard, focus, ARIA, sort, filter, selection, editing), no answer key",
+    "written": "2026-12-13, PROTOCOL A101"
+  }
+}

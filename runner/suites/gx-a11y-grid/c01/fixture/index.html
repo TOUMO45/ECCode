@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fernrow grid demo</title>
+<style>
+  body { font: 14px/1.4 sans-serif; margin: 24px; }
+  #host { margin: 12px 0; }
+</style>
+</head>
+<body>
+<h1>Fernrow grid demo</h1>
+<p>This page loads <code>grid.js</code> (which you build from SPEC.md) and mounts it on sample data. Open it in a
+browser, or drive it with a script, to try your work. The API object is <code>window.demo</code>.</p>
+<button id="before">A button before the grid</button>
+<div id="host"></div>
+<button id="after">A button after the grid</button>
+<script src="grid.js"></script>
+<script>
+  var columns = [
+    { key: 'name', label: 'Name', type: 'string', editable: true, required: true, maxLength: 20, rowHeader: true },
+    { key: 'age', label: 'Age', type: 'number', editable: true, min: 0, max: 120 },
+    { key: 'joined', label: 'Joined', type: 'date', editable: true },
+    { key: 'active', label: 'Active', type: 'boolean', editable: true },
+    { key: 'city', label: 'City' },
+    { key: 'note', label: 'Note', sortable: false, editable: true }
+  ];
+  var cities = ['Oslo', 'Lima', 'Rome', 'Bern', ''];
+  var rows = [];
+  for (var i = 1; i <= 120; i++) {
+    rows.push({
+      id: 'p' + i,
+      name: (i % 3 ? 'Person ' : 'person ') + i,
+      age: i % 11 === 0 ? null : (i * 37) % 90,
+      joined: '2024-' + String((i % 12) + 1).padStart(2, '0') + '-' + String((i % 28) + 1).padStart(2, '0'),
+      active: i % 7 === 0 ? null : i % 2 === 0,
+      city: cities[i % 5],
+      note: '',
+      disabled: i % 13 === 0
+    });
+  }
+  if (window.Grid) {
+    window.demo = Grid.mount(document.getElementById('host'), { columns: columns, rows: rows, label: 'People', deletable: true });
+  } else {
+    document.getElementById('host').textContent = 'grid.js is not built yet.';
+  }
+</script>
+</body>
+</html>
