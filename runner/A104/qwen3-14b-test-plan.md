@@ -72,14 +72,24 @@ Record every answer in `%USERPROFILE%\eccode-qwen\RUNLOG.md`.
    CRLF on disk). If it is not 0, the clone was made before `core.autocrlf false` took effect: delete the clone,
    run `git clone -c core.autocrlf=false ...` and check again. A CRLF in a `.sh` script breaks it in Git Bash
    (`$'\r': command not found`).
-2. `git -C eccode switch -c local/qwen3-14b-A104`.
+2. The branch `local/qwen3-14b-A104` already exists on GitHub (it holds this plan and the Linux dry-run log,
+   commit `29b87189`). Do NOT create it with `switch -c`: that would make a second branch of the same name from
+   `6b0699b0`. Instead:
+   ```
+   git -C eccode fetch origin local/qwen3-14b-A104
+   git -C eccode switch local/qwen3-14b-A104
+   ```
+   Check: `git -C eccode log --oneline -3` shows `29b87189` (or a later plan-only commit on top of it) above
+   `6b0699b0`, and `git -C eccode diff --stat 6b0699b0 HEAD` lists only files under `runner/A104/`, so the
+   plugin code is exactly `6b0699b0`'s. If anything else differs, STOP and report.
 3. `cd eccode && npm test` (ECCode's own unit tests, no model). Record pass/fail. If tests fail only for Windows reasons (paths, line endings, shell), record which. Do NOT fix the plugin. If a failure touches the hooks or the `eccode` CLI that the build commands use (`eccode route`, `eccode ref next`), STOP and report to me, because then the ECCode arm would fail for a Windows bug, not for the model.
    **Linux baseline** (same commit, cloud container, 13 Dec): 1,900 tests, 1,833 pass, 1 fail, 66 skipped, ~11 min.
    The one Linux failure is `tests/gf-iso-sandbox.test.js:190` "A1: authorizeRun runs a canary ..." (the cloud
    runner's bubblewrap/Landlock sandbox, not used by the plugin's commands or hooks); on Windows those sandbox
    tests are expected to skip or fail and are not a blocker. List every Windows failure that is NOT in the
    gf-iso sandbox tests, with its file, and judge each against the STOP rule above.
-4. Make the plugin copy the same way `runner/scripts/cc-build.sh` does, so the tested model never sees the hidden tests: copy `.claude-plugin agents bin commands hooks lib schemas scripts skills templates package.json` into `%USERPROFILE%\eccode-qwen\plugin\`, and `runner\lib` into `plugin\runner\lib`. Record the commit hash in `plugin\plugin.commit`.
+4. Make the plugin copy the same way `runner/scripts/cc-build.sh` does, so the tested model never sees the hidden tests: copy `.claude-plugin agents bin commands hooks lib schemas scripts skills templates package.json` into `%USERPROFILE%\eccode-qwen\plugin\`, and `runner\lib` into `plugin\runner\lib`. Record `29b87189` in `plugin\plugin.commit` (first line), and the actual `git -C eccode rev-parse HEAD` on a
+   second line if it differs (a later plan-only commit). The plugin files are the same in both (Step 1.2 check).
 5. **Windows check, the ECCode CLI from the plugin copy** (no model). Make a wk-spec and a minisql-xl workspace
    (Step 4.1, which also proves `probe-setup.sh` runs in Git Bash) and in each run
    `node <working folder>/plugin/bin/eccode.js route PROMPT.md`. Expected, as on Linux: wk-spec gives
