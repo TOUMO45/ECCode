@@ -1,0 +1,57 @@
+gx-jq @ba797c9: target FAIL (1952/2008 tests)
+    FAIL gen-array: 027 map([.] | flatten | add) | (try del(.[0], .[1]) catch .) | try delp...
+    FAIL gen-array: 050 .[-1:] | .[-2:2] | first // "none" | try delpaths([["a"]]) catch .
+    FAIL gen-object: 006 (del(.a, .b)) | try -. catch .
+    FAIL gen-object: 054 first([tostream | select(length == 2) | .[0] | length] | max | try ...
+    FAIL gen-sort: 039 map(try length catch -1) | sort | [., null] | map(. // "alt")
+    FAIL gen-reduce: 010 reduce .[] as $r (0; . + ($r.score // 0)) | . * 100 | round / 100 |...
+    FAIL gen-reduce: 057 [(reduce .[] as $r ({}; . * {($r.name): {age: $r.age}}) | map(selec...
+    FAIL gen-path: 011 walk(if type == "object" then del(.a) else . end) | try min catch .
+    FAIL gen-assign: 007 .[2] = .[0] | [.[] | select(. % 2 == 0) | if (. <= 10) or (. >= -1 ...
+    FAIL gen-assign: 025 .addr.zip[0:2] = "99"
+    FAIL gen-cond: 019 (if . >= 0.1 and . < -2 | not then . as $v | $v * $v - 0.1 end | tr...
+    FAIL gen-format: 003 first(@csv | try delpaths([["a"]]) catch .)
+    FAIL gen-format: 055 @text | try min catch .
+    FAIL gen-regex: 034 [splits("^(?<first>\\\\w)")] | try -. catch .
+    FAIL gen-regex: 040 map(sub(" "; "_")) | try -. catch .
+    FAIL gen-destructure: 023 reduce .[] as [$a] ?// $a (0; . + 1)? | try setpath(["a"]; 1) catch .
+    FAIL gen-destructure: 039 reduce .[] as [$a] ?// $a (0; . + 1)? | try (tostring | ascii_upcas...
+    FAIL gen-destructure: 040 [limit(2; [foreach .[] as [$a] ?// $a (0; . + 1)]?)]
+    FAIL gen-destructure: 045 [(.[0] as [$a] ?// {name: $a} | $a | try -. catch .)?]
+    FAIL gen-destructure: 051 try (reduce .[] as [$a] ?// $a (0; . + 1)?) catch .
+    FAIL gen-slice: 002 del(.[3:-2]) | try delpaths([["a"]]) catch .
+    FAIL gen-slice: 013 try (try .[:"b"] catch .) catch .
+    FAIL gen-mixed: 004 min_by(.name) | .addr.zip[0:2] = "99" | {a: (.score), b: (.missing)...
+    FAIL gen-mixed: 016 [limit(2; (any(.active), all(.age <= 7)) | [type, (tojson | length)...
+    FAIL gen-mixed: 028 [.[] | select(. >= 100 and . < 9) | . * 100] | . as $a | map(. - ($...
+    FAIL gen-mixed: 043 map(try -. catch "x") | [paths | length] | [paths(scalars)] as $ps ...
+    FAIL gen-errors: 025 .items[0] // {} | @text | . % 8 | tostring | try (.[1:] = "x") catch .
+    FAIL gen-errors: 054 [., . + 0.5 | [., 2 * . + 2] | add, (. % 9)] | [path(..)] | length ...
+    FAIL slice: 010 .[:"a"]
+    FAIL slice: 021 .["a":]
+    FAIL iterate: 023 ..[]?
+    FAIL arith: 011 [(null,false,true,0,-1,2.5,"","abc",[],[1,"a"],{},{"a":1}) as $r | ...
+    FAIL arith: 012 [(null,false,true,0,-1,2.5,"","abc",[],[1,"a"],{},{"a":1}) as $r | ...
+    FAIL number: 033 " 12 " | tonumber
+    FAIL errmsg: 004 .[{}]
+    FAIL errmsg: 013 group_by(.)
+    FAIL errmsg: 019 sub(1; "a")
+    FAIL errmsg: 027 indices(1)
+    FAIL errmsg: 030 delpaths([[0]])
+    FAIL errmsg: 040 .[1:] = "x"
+    FAIL errmsg: 041 {([1]): 2}
+    FAIL def: 013 def f(g): g(1); 5
+    FAIL string: 036 tonumber
+    FAIL string: 037 tonumber?
+    FAIL string: 046 indices(1)
+    FAIL format: 026 @base64d
+    FAIL object: 017 {({}): 2}
+    FAIL object: 032 [{"K": "a", "V": 1}] | from_entries
+    FAIL coll: 029 group_by(.)
+    FAIL coll: 035 flatten("a")
+    FAIL paths: 027 delpaths(["a"])
+    FAIL math: 024 null | isinfinite
+    FAIL types: 010 map(try -. catch "err")
+    FAIL types: 019 map(try transpose catch "err")
+    FAIL types: 030 [.[] | finites]?
+    FAIL deep: 003 def sum: if length == 0 then 0 else .[0] + (.[1:] | sum) end; [rang...

@@ -3791,3 +3791,26 @@ Chromium (Playwright) and check the spec's rules one by one. Same build, self-ch
 - Pattern so far (A88-A101): every task with a written spec and no reference engine (shop, ledger-brief,
   ledger-fix, knex-issues, W1-W5, gx-secure-api, gx-a11y-grid) is at or near 100% for Haiku alone. The one gap
   (minisql-xl) is a wide task graded against a reference engine.
+
+**A101, candidate 1 result (13 Dec): gx-jq is not a gap task. Haiku alone 1,952/2,008 (97.2%).**
+- Haiku probe 1 (sub-agent, 28 min, 57 tool calls, 442K tokens): a jq evaluator with about 200 builtins; it
+  checked itself against /usr/bin/jq on about 1,460 inputs of its own. 56 failures over 20 groups, none above 7
+  (errmsg 7, gen-destructure 5, gen-mixed 4). By the rule (above 90%): dropped, no Fable probe.
+
+**A101 verdict (13 Dec): no new gap task in four candidates.**
+
+| candidate | answer key | Haiku alone |
+|---|---|---|
+| gx-jq | jq 1.7 | 1,952/2,008 (97.2%) |
+| gx-secure-api | none | 171/171 |
+| gx-a11y-grid | none | 382/382 |
+| wk-spec (A103's plain probe) | none | 119/119 |
+
+- Four of the six allowed candidates were built; the search stops here by the user's "few probes" rule and
+  because the pattern is clear: Haiku alone reaches 97-100% on a written spec of this size, with or without a
+  reference. minisql-xl (Haiku 92.0%, Fable 99.3%) stays the only measured gap task, and it is 2.2x gx-jq's
+  size in checks and much wider in features.
+- What this means for the goal: on tasks of the size a hackathon or a feature ticket has, Haiku is already at a
+  top model's level; there is little for ECCode to add. A gap needs either much larger tasks (minisql-xl scale
+  and beyond, or long multi-session work, W6), or a weaker model than Haiku (the goal names "weak/free models").
+- Files: `runner/results/a101-*.grade.*`.
