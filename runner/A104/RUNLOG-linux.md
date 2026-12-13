@@ -78,3 +78,13 @@ tools except Agent).
   exactly `6b0699b0`'s), else STOP.
 - Plan Step 1.4 changed with it: `plugin.commit` line 1 = `29b87189`; line 2 = the actual HEAD if later
   (e.g. `00c3e5d0` or a later plan-only commit). Same plugin files either way.
+- Step 3 dry-check scripts committed (commit `99208749`, pushed) in `runner/A104/dry/`:
+  - `fake-ollama.js`: stands in for Ollama on 127.0.0.1:11434; logs each request (model, sizes, tool names,
+    first message; no auth values) to requests.jsonl and answers "OK", or, when the prompt holds `SPAWN_TEST`,
+    asks for an `eccode:architecture-reviewer` (opus) then an `eccode:backend-engineer` (sonnet) agent.
+    Run: `node fake-ollama.js requests.jsonl 11434`.
+  - `run-arm.sh`: starts `claude` from `env -i` with the Step 4.2 variables (`W=` overrides the folder,
+    `CTX=` the window). LINUX DRY RUN ONLY: never on Windows (env -i drops SYSTEMROOT; see plan Step 4.2).
+    Traced with `strace -f -qq -e trace=connect`.
+  - Run outputs (.out/.err, requests.jsonl, strace files) were not committed; their results are the Step 3
+    table above. All commits since `6b0699b0` touch only `runner/A104/`, so the plugin code is unchanged.
