@@ -3782,3 +3782,12 @@ Chromium (Playwright) and check the spec's rules one by one. Same build, self-ch
 - What it suggests (not tested): review only when the build gives a reason (failing tests, rules without a
   test, a brief above a size), or a review that checks only the rules the builder's tests do not cover.
 - Files: `runner/results/a103-spec-{plain,light}.grade.*`. Limits: one probe each, one easy task.
+
+**A101, candidate 3 result (13 Dec): gx-a11y-grid is not a gap task. Haiku alone 382/382.**
+- Haiku probe 1 (sub-agent, 10.7 min, 16 tool calls, 244K tokens): 382/382 in Chromium, all 33 groups. It
+  tested its own work with Playwright (about 90 assertions on the spec's examples). A hasty build scores 123.
+- By the rule: dropped, no Fable probe. Limit: the suite's tests and reference share one author (no blind
+  check), so a shared misreading of SPEC.md would not be caught; a perfect Haiku score makes that moot here.
+- Pattern so far (A88-A101): every task with a written spec and no reference engine (shop, ledger-brief,
+  ledger-fix, knex-issues, W1-W5, gx-secure-api, gx-a11y-grid) is at or near 100% for Haiku alone. The one gap
+  (minisql-xl) is a wide task graded against a reference engine.
