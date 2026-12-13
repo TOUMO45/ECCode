@@ -67,3 +67,14 @@ Not tested here (needs the PC): Ollama env vars, Modelfile, tokens/s, `ollama ps
 counts, server.log, and `--permission-mode bypassPermissions` (Claude Code refuses it as root in this
 container; the dry runs used default mode, which does not change what is sent while the fake model calls no
 tools except Agent).
+
+## Plan changes after the Linux checks (2026-12-13)
+- Branch `local/qwen3-14b-A104` pushed to GitHub (with the user's yes): `29b87189` = this plan + this log on
+  top of `6b0699b0`. No pull request.
+- Plan Step 1.2 changed (commit `00c3e5d0`, pushed): the branch now exists on GitHub, so the PC must NOT run
+  `git switch -c local/qwen3-14b-A104` (that would fork a second branch of the same name from `6b0699b0`).
+  Instead: `git -C eccode fetch origin local/qwen3-14b-A104` then `git -C eccode switch local/qwen3-14b-A104`,
+  and check that `git -C eccode diff --stat 6b0699b0 HEAD` lists only `runner/A104/` files (plugin code is
+  exactly `6b0699b0`'s), else STOP.
+- Plan Step 1.4 changed with it: `plugin.commit` line 1 = `29b87189`; line 2 = the actual HEAD if later
+  (e.g. `00c3e5d0` or a later plan-only commit). Same plugin files either way.
