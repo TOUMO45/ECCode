@@ -1,0 +1,165 @@
+TAP version 13
+# Subtest: I6: a Read of a file in the hidden dir is denied (main session and subagent) and logged once with GF-HID-1
+ok 1 - I6: a Read of a file in the hidden dir is denied (main session and subagent) and logged once with GF-HID-1
+  ---
+  duration_ms: 724.4691
+  type: 'test'
+  ...
+# Subtest: I6: Bash commands that reference the hidden path are denied: cat, relative, ../ traversal, cd, glob prefix, recursive readers
+not ok 2 - I6: Bash commands that reference the hidden path are denied: cat, relative, ../ traversal, cd, glob prefix, recursive readers
+  ---
+  duration_ms: 635.9866
+  type: 'test'
+  location: 'C:\\Users\\E16\\eccode\\tests\\gf-hidden.test.js:80:1'
+  failureType: 'testCodeFailure'
+  error: '["Bash",{"command":"cat accept*/x.py"}] -> null'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    denied (C:\Users\E16\eccode\tests\gf-hidden.test.js:54:10)
+    TestContext.<anonymous> (C:\Users\E16\eccode\tests\gf-hidden.test.js:87:3)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: I6: a ../ traversal and a symlink into the hidden dir are denied for the file tools
+not ok 3 - I6: a ../ traversal and a symlink into the hidden dir are denied for the file tools
+  ---
+  duration_ms: 400.2816
+  type: 'test'
+  location: 'C:\\Users\\E16\\eccode\\tests\\gf-hidden.test.js:95:1'
+  failureType: 'testCodeFailure'
+  error: "EPERM: operation not permitted, symlink 'C:\\Users\\E16\\AppData\\Local\\Temp\\eccode-gf-flow-PMmuXV\\acceptance-hidden' -> 'C:\\Users\\E16\\AppData\\Local\\Temp\\eccode-gf-flow-PMmuXV\\innocent'"
+  code: 'EPERM'
+  stack: |-
+    Object.symlinkSync (node:fs:1885:11)
+    TestContext.<anonymous> (C:\Users\E16\eccode\tests\gf-hidden.test.js:99:6)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: I6: Grep and Glob over the hidden dir, or over a directory that contains it, are denied
+ok 4 - I6: Grep and Glob over the hidden dir, or over a directory that contains it, are denied
+  ---
+  duration_ms: 769.8564
+  type: 'test'
+  ...
+# Subtest: I6: a read of a non-hidden file is allowed and not logged; ECCODE_GF_HIDDEN adds a hidden path
+ok 5 - I6: a read of a non-hidden file is allowed and not logged; ECCODE_GF_HIDDEN adds a hidden path
+  ---
+  duration_ms: 537.8961
+  type: 'test'
+  ...
+# Subtest: I6: the engine acceptance runner function reads the hidden suite; it reads nothing outside it
+ok 6 - I6: the engine acceptance runner function reads the hidden suite; it reads nothing outside it
+  ---
+  duration_ms: 275.8187
+  type: 'test'
+  ...
+# Subtest: I6: the hooks matcher sends Read, Grep and Glob to the guard (plugin hooks.json and the project install)
+ok 7 - I6: the hooks matcher sends Read, Grep and Glob to the guard (plugin hooks.json and the project install)
+  ---
+  duration_ms: 19.8607
+  type: 'test'
+  ...
+# Subtest: I6 sandbox: a command in the group sandbox (bubblewrap) cannot read a masked hidden file; the control without the mask can
+ok 8 - I6 sandbox: a command in the group sandbox (bubblewrap) cannot read a masked hidden file; the control without the mask can # SKIP bubblewrap is not usable here
+  ---
+  duration_ms: 0.1605
+  type: 'test'
+  ...
+# Subtest: I6 sandbox end to end: a group role's gf_run command cannot read the hidden suite (outside or inside the project)
+ok 9 - I6 sandbox end to end: a group role's gf_run command cannot read the hidden suite (outside or inside the project) # SKIP bubblewrap is not usable here
+  ---
+  duration_ms: 0.3599
+  type: 'test'
+  ...
+# Subtest: listCases reads every .jsonl under cases/, marks cases/gen/ as generated, and names lines that are not a case
+ok 10 - listCases reads every .jsonl under cases/, marks cases/gen/ as generated, and names lines that are not a case
+  ---
+  duration_ms: 22.2394
+  type: 'test'
+  ...
+# Subtest: a run: a match, a wrong answer, a crash and a product that never ends are records; a reference that hangs or throws is dropped
+ok 11 - a run: a match, a wrong answer, a crash and a product that never ends are records; a reference that hangs or throws is dropped
+  ---
+  duration_ms: 897.0287
+  type: 'test'
+  ...
+# Subtest: a run of part of the suite (--items, --grep) updates those records and keeps the others; a deleted case is forgotten
+not ok 12 - a run of part of the suite (--items, --grep) updates those records and keeps the others; a deleted case is forgotten
+  ---
+  duration_ms: 1033.8003
+  type: 'test'
+  location: 'C:\\Users\\E16\\eccode\\tests\\refrun.test.js:96:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /^1 case \(0 generated\) in \d+ s: 0 mismatches$/. Input:
+    
+    '1 case (0 generated) in 1 s: 1 mismatch'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: '1 case (0 generated) in 1 s: 1 mismatch'
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\E16\eccode\tests\refrun.test.js:103:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: an adapter that is missing, does not load or lacks its parts stops the run with the reason; no case stops it too
+ok 13 - an adapter that is missing, does not load or lacks its parts stops the run with the reason; no case stops it too
+  ---
+  duration_ms: 561.9338
+  type: 'test'
+  ...
+# Subtest: eccode ref try prints both answers and the match; an input the reference cannot answer is not a case
+ok 14 - eccode ref try prints both answers and the match; an input the reference cannot answer is not a case
+  ---
+  duration_ms: 2215.6717
+  type: 'test'
+  ...
+# Subtest: a build with its own runner still runs, under a time limit, and is told how to move to the adapter
+ok 15 - a build with its own runner still runs, under a time limit, and is told how to move to the adapter
+  ---
+  duration_ms: 1214.2239
+  type: 'test'
+  ...
+# Subtest: a timed-out runner is stopped with everything it started (process tree, Windows too): a child sleeping 30 s under a 1 s limit ends in under 5 s
+ok 16 - a timed-out runner is stopped with everything it started (process tree, Windows too): a child sleeping 30 s under a 1 s limit ends in under 5 s
+  ---
+  duration_ms: 1148.6453
+  type: 'test'
+  ...
+# Subtest: eccode ref run and eccode ref check from the command line: the gate runs every case and passes on a broad, agreeing suite
+ok 17 - eccode ref run and eccode ref check from the command line: the gate runs every case and passes on a broad, agreeing suite
+  ---
+  duration_ms: 25482.221
+  type: 'test'
+  ...
+# Subtest: eccode ref status names the step from the files on disk: map, adapter, builder, testers, fix rounds, passed
+ok 18 - eccode ref status names the step from the files on disk: map, adapter, builder, testers, fix rounds, passed
+  ---
+  duration_ms: 27336.2592
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 13
+# fail 3
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 60010.4462
