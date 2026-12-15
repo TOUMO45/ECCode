@@ -160,6 +160,16 @@ test('a build with its own runner still runs, under a time limit, and is told ho
   assert.deepStrictEqual([fine.code, fine.lines[0]], [0, 'ran']);
 });
 
+test('a timed-out runner is stopped with everything it started (process tree, Windows too): a child sleeping 30 s under a 1 s limit ends in under 5 s', async () => {
+  // The sleeper is a grandchild (sh -> node): it holds the output pipe open, so the run only ends once it is killed too.
+  const dir = project({ adapter: null, map: { ...MAP, runner: 'node -e "setTimeout(() => {}, 30000)"' } });
+  const started = Date.now();
+  const r = await refrun.run(dir, { legacySeconds: 1 });
+  assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
+  assert.strictEqual(r.code, 124);
+  assert.ok(r.lines.some((l) => /did not finish in 1 s and was stopped/.test(l)));
+});
+
 test('eccode ref run and eccode ref check from the command line: the gate runs every case and passes on a broad, agreeing suite', () => {
   const dir = project({ adapter: CAT_ADAPTER, product: null, cases: broadCases() });
   const run = cli(dir, 'run');
