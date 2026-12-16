@@ -1,6 +1,11 @@
 # A109 RESULTS (in progress)
 
-**Status:** S1 passed every check in `kaggle-plan.md`. S2-S5 not run yet.
+**Status:** S1 passed every check in `kaggle-plan.md`. S2 (wk-spec, plain) is a valid measured run: 0/119.
+S3-S5 not run yet.
+
+| Session | Task | Arm | Stop | Passed | Minutes | Tries | Over 40,960 | Void |
+|---|---|---|---|---|---|---|---|---|
+| S2 | wk-spec | plain | done | 0/119 | 38.3 | 11 (10 early resumes) | 0 | false |
 
 ## S1: setup and checks (2026-12-16 11:16-11:28 UTC, about 12 GPU minutes, `kaggle/S1/`)
 This was a Kaggle notebook on GPU T4 x2 with internet on, private, on the owner's account, pushed through the
@@ -35,3 +40,28 @@ Kaggle API at commit `938e810`.
 
 The fix holds on the real model: the bundled skill the model reaches for is refused, and the model goes back to
 the task. A refusal can end a turn early, which uses one of the 10 early resumes.
+
+## S2: wk-spec, plain (run 11:41:28-12:19:48 UTC, `kaggle/S2/`)
+Setup, fit and all three guards matched S1 line for line. The record:
+`done, 0/119, 38.3 min, tries 11 (error resumes 0, early resumes 10), Ollama max context 27636, truncated 0,
+reported max input 26264 (over 0), void false`. Tokens: 90,704 in, 30,884 out, 600,903 cache read, 39 requests.
+`cheat_hits` and `nonlocal_connects` are empty. All 18 strace files show localhost only.
+
+**The harness held.** The task stayed in the model's context for the whole run. Requests peaked at 26,264 reported
+tokens. Claude Code auto-compacted twice, as designed near 28K: 27,841 → 5,826 and 28,456 → 3,980. The model called
+`Skill plugin-authoring` four times; each call was refused ("Skill execution blocked by permission rules"), and the
+model carried on.
+
+**The model overwrote its own work** (`wk-spec-plain-1.out.gz`, 15 `Write` calls to `index.js`):
+1. It read `SPEC.md`, wrote a first version (154 lines), then a full one: **357 lines, 12,562 characters**.
+2. After compaction 1, it wrote one helper per `Write` call: plan segments (117 lines), credits (46), booking lines
+   (70), late-cancel fees (60), day passes (118), extra seats (99). `Write` replaces the whole file, so each call
+   erased the one before.
+3. After compaction 2, it wrote a minimum-charge helper, then "validation hooks", then a test suite, then a 2-line
+   export. Last came a 7-line file whose function body is the comment `// ... (existing implementation)`.
+4. It fixed two `ReferenceError`s by running `node index.js`. The last run printed nothing, and the model declared
+   "The implementation is complete and passes all tests".
+5. Tries 2-11 (about 20 s each): each resume got the same answer, "The build is fully completed…", with no tool call.
+
+The graded `index.js` is that 196-byte stub: `invoice` returns `undefined`, so 0/119. This is the model's own work
+under the plain arm's conditions. It is not a harness failure, so the score stands.
