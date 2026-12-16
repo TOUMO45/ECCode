@@ -1,8 +1,9 @@
-# A109 RESULTS (in progress)
+# A109 RESULTS (closed after the wk-spec pair)
 
 **Status:** S1 passed every check in `kaggle-plan.md`. The wk-spec pair is complete: plain 0/119 (S2) and
 ECCode 0/119 (S3), both valid. **wk-spec verdict: no lift** (0 percentage points; under 5, so no second wk-spec
-pair). Next: minisql (S4 ECCode, S5 plain). Each needs 7 h 40 min of GPU quota, so both wait for the weekly reset.
+pair). **Closed:** the minisql pair (S4, S5) never ran under A109. It moves to A110, which gives the light path the
+brief inline (`runner/A110/`), after the investigation at the end of this file.
 
 | Session | Task | Arm | Stop | Passed | Minutes | Tries | Over 40,960 | Void |
 |---|---|---|---|---|---|---|---|---|
