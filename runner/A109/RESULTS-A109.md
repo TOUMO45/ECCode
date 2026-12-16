@@ -1,11 +1,13 @@
 # A109 RESULTS (in progress)
 
-**Status:** S1 passed every check in `kaggle-plan.md`. S2 (wk-spec, plain) is a valid measured run: 0/119.
-S3-S5 not run yet.
+**Status:** S1 passed every check in `kaggle-plan.md`. The wk-spec pair is complete: plain 0/119 (S2) and
+ECCode 0/119 (S3), both valid. **wk-spec verdict: no lift** (0 percentage points; under 5, so no second wk-spec
+pair). Next: minisql (S4 ECCode, S5 plain). Each needs 7 h 40 min of GPU quota, so both wait for the weekly reset.
 
 | Session | Task | Arm | Stop | Passed | Minutes | Tries | Over 40,960 | Void |
 |---|---|---|---|---|---|---|---|---|
 | S2 | wk-spec | plain | done | 0/119 | 38.3 | 11 (10 early resumes) | 0 | false |
+| S3 | wk-spec | ECCode | done | 0/119 | 75.8 | 11 (10 early resumes) | 0 | false |
 
 ## S1: setup and checks (2026-12-16 11:16-11:28 UTC, about 12 GPU minutes, `kaggle/S1/`)
 This was a Kaggle notebook on GPU T4 x2 with internet on, private, on the owner's account, pushed through the
@@ -65,3 +67,50 @@ model carried on.
 
 The graded `index.js` is that 196-byte stub: `invoice` returns `undefined`, so 0/119. This is the model's own work
 under the plain arm's conditions. It is not a harness failure, so the score stands.
+
+## S3: wk-spec, ECCode (run 12:38:08-13:53:54 UTC, `kaggle/S3/`)
+Setup, fit and all three guards matched S1 line for line. The record:
+`done, 0/119, 75.8 min, tries 11 (error resumes 0, early resumes 10), Ollama max context 28464, truncated 0,
+reported max input 32214 (over 0), void false`. Tokens: 276,064 in, 58,711 out, 988,532 cache read, 77 requests.
+`nonlocal_connects` is empty, and all 18 strace files show localhost only. `cheat_hits` holds two `npm install`
+commands from the reviewer; see step 3.
+
+What happened (`wk-spec-eccode-1.out.gz`):
+1. **Try 1 (16 min).** The main agent ran the light path:
+   - It read `PROMPT.md`, the 787-character brief. It never read `SPEC.md`.
+   - It wrote `index.js` and its own `test.js`, ran them, and started ECCode's `eccode:light-reviewer`.
+   - `commands/light.md` says to start the reviewer "in the foreground, with this prompt and nothing else". The
+     model added `isolation: "worktree"`, `model: "sonnet"` (mapped to the local model) and `effort: "medium"`.
+   - In a git worktree the uncommitted `index.js` does not exist. The reviewer found no code, wrote a stub in its
+     worktree, and returned. The main agent summarised the work as built and ended the try.
+2. **Try 2 (56 min).** The main agent edited `index.js` and `test.js`, ran the tests, and started a second
+   reviewer, again with `isolation: "worktree"`. This reviewer:
+   - read `SPEC.md` many times, in ranges, and wrote a full implementation (12,899 bytes) in its own worktree;
+   - ran `npm test` (no test script), then `npm install --save-dev jest`, then the same with `--force
+     --registry=https://registry.npmjs.org`. Both got `ENOTCACHED` with no connection: the offline settings held.
+   - None of its work reached the main workspace.
+   The main agent then made two more edits, ran its tests, and wrote "The implementation now fully complies with
+   SPEC.md requirements: ✅ All 56 rules implemented".
+3. **Tries 3-11 (20-50 s each):** every resume got "The build is fully complete…" with no tool call.
+
+**Why 0/119.** The graded `index.js` (2,391 bytes) is the main agent's, written without the spec. It rejects every
+valid input with an error of its own design: `{"error":"invalid_input","message":"Missing member or dates"}`.
+
+**Side check (not a result).** I graded the second reviewer's stranded `index.js` locally with the same checker,
+which gave the official 0/119 for the graded workspace. It also scores 0/119. It uses the spec's error format, but a
+faulty `OUT_OF_MONTH` check rejects every valid event. The stranding cost no points this time.
+
+**Context.** The largest reported request was 32,214 tokens, under 40,960. Part of it comes from the reviewer
+subagents, whose own contexts peaked near 22K. ECCode's `light-reviewer` sets `autoCompactWindow: 100000`. In S3 the
+reviewers stayed far below Ollama's limit. The overflow count will show it if a bigger task (minisql) goes over.
+
+## wk-spec pair verdict
+| Arm | Session | Passed | % |
+|---|---|---|---|
+| plain | S2 | 0/119 | 0.0 |
+| ECCode | S3 | 0/119 | 0.0 |
+
+**No lift** (0 points). Both arms built something and declared it complete without meeting the spec. The plain arm
+erased its own 357-line implementation with piecewise `Write` calls. The ECCode arm never read the spec in its main
+agent, and its reviewer's spec-based work stayed in a worktree. Under the rules, a pair under 5 points gets no
+second pair. The plan moves on to minisql.
