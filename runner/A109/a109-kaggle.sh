@@ -1,0 +1,382 @@
+#!/usr/bin/env bash
+# A109: A108 (bundled skills and Workflow off, overflow count) with one pre-registered change: the model cannot call
+# the bundled `plugin-authoring` skill either (A108 S1's plain dry run did), and the fit step proves on each machine
+# that no built-in skill loads while ECCode's do. Plan: runner/A109/kaggle-plan.md.
+# Everything else is A108 (runner/A108/a108-kaggle.sh).
+#   a109-kaggle.sh setup                 install pinned tools, start Ollama, build the model and plugin copy
+#   a109-kaggle.sh check                 Step 2: the checker gives the Linux baseline numbers
+#   a109-kaggle.sh fit                   Step 3: fit check, plain and with the plugin; overhead and paid-traffic check
+#   a109-kaggle.sh run <suite> <arm>     one measured run (arm: plain | eccode), graded and checked
+#   a109-kaggle.sh dry <arm>             a 3-minute launcher check on wk-spec (not a result)
+# Every output goes to $OUT (default /kaggle/working/a109), which Kaggle keeps with the notebook version.
+# Run as root (Kaggle's default). The tested model runs as the unprivileged user "runner" and cannot read the
+# ECCode clone (hidden tests), which stays in a root-only folder.
+set -euo pipefail
+
+# ---------- pinned (pre-registered in PROTOCOL A109; do not change between runs) ----------
+REPO=${A109_REPO:-https://github.com/TOUMO45/ECCode.git}
+BRANCH=${A109_BRANCH:-local/a105-kaggle}
+PLUGIN_COMMIT=6b0699b0
+NODE_VERSION=v22.23.5
+CC_VERSION=2.1.346
+OLLAMA_VERSION=0.40.2
+BASE_MODEL=qwen3:14b
+MODEL=eccode-qwen3-14b
+CTX=${A109_CTX:-49152}   # Claude Code's window. Ollama caps qwen3:14b at its trained 40,960 (ollama ps shows it).
+MAX_OUT=8192
+COMPACT_BUFFER=13000     # Claude Code 2.1.346 auto-compacts at CTX - MAX_OUT - 13,000 (measured: runner/A106/probe)
+MIN_ROOM=8000            # fit stops if the room between the fixed overhead and the compaction point is smaller
+declare -A CAP_MIN=([wk-spec]=240 [minisql]=420)      # wall-clock cap per run, all tries together
+declare -A EXPECT_ROUTE=([wk-spec]=/eccode:light [minisql]=/eccode:ref-build)
+RESUME_LINE="Continue the build where you stopped. Do not start over."
+ERROR_MAX=3                # resumes after an error end (as A104/A105)
+EARLY_MAX=10               # resumes after a success end before the cap (new in A106), same line
+# New in A107: package managers in the model's environment never leave the machine (npm/npx use only their
+# cache; pip uses no index). Without this, a model's `npm install` reaches npm's registry and voids the run.
+OFFLINE_ENV="npm_config_offline=true npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false NO_UPDATE_NOTIFIER=1 PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1"
+# New in A108: Claude Code's bundled skills (update-config, deep-research, claude-api, ...) are off. Two survive the
+# switch in 2.1.346: doctor (the model cannot invoke it) and plugin-authoring (~11K characters). Plugin skills stay.
+SKILLS_ENV="CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1"
+SKILLS_SURVIVE="doctor plugin-authoring"
+# Tools both arms never get. Workflow is new in A108: multi-agent scripts the model may only run on a user's opt-in,
+# and with the skills off its description grows from ~5.6K to ~23.5K characters. ECCode does not use it.
+# New in A109: Skill(plugin-authoring) is a permission rule, not a tool: the skill stays listed, but calling it is
+# blocked ("Skill execution blocked by permission rules"). It teaches writing Claude Code mods (hooks), which would
+# load on every resume. doctor needs no rule (not model-invocable). Plugin skills are not touched.
+DISALLOWED="WebSearch,WebFetch,Workflow,Skill(plugin-authoring)"
+SERVER_CTX=40960           # what Ollama really holds for qwen3:14b; a request reported above it was cut by Ollama
+
+# ---------- paths ----------
+OUT=${A109_OUT:-/kaggle/working/a109}
+PRIV=${A109_PRIV:-/opt/a105}              # root only: the ECCode clone with the hidden tests
+SRC=$PRIV/eccode
+PLUGIN=${A109_PLUGIN:-/opt/a105-plugin}   # readable by runner: the plugin copy, as cc-build.sh makes it
+RUNNER=${A109_RUNNER:-runner}
+RHOME=/home/$RUNNER
+DRY=${A109_DRY:-0}                        # 1 = test the script without a GPU (fake Ollama, no installs)
+PERM=${A109_PERM:-bypassPermissions}
+export OLLAMA_HOST=127.0.0.1:11434 OLLAMA_MODELS=${A109_MODELS:-/tmp/ollama-models}
+export PATH=/opt/node22/bin:$PATH
+
+mkdir -p "$OUT"
+log() { echo "[$(date -u +%FT%TZ)] $*" | tee -a "$OUT/RUNLOG.md"; }
+die() { log "STOP: $*"; exit 1; }
+
+ollama_up() { curl -sf "http://$OLLAMA_HOST/" >/dev/null 2>&1; }
+start_ollama() {
+  ollama_up && return 0
+  if [ "$DRY" = 1 ]; then
+    nohup node "$SRC/runner/A104/dry/fake-ollama.js" "$OUT/fake-requests.jsonl" 11434 >>"$OUT/ollama-server.log" 2>&1 &
+  else
+    OLLAMA_CONTEXT_LENGTH=$CTX OLLAMA_KEEP_ALIVE=24h OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 \
+      OLLAMA_NUM_PARALLEL=1 nohup ollama serve >>"$OUT/ollama-server.log" 2>&1 &
+  fi
+  for _ in $(seq 60); do ollama_up && return 0; sleep 1; done
+  die "Ollama did not start; see ollama-server.log"
+}
+
+# The environment of plan Step 4.2, from an empty environment (Linux: env -i is safe here).
+claude_env() {
+  local label=$1
+  mkdir -p "$RHOME/cc-home/$label"; chown -R "$RUNNER:" "$RHOME/cc-home"
+  echo env -i PATH="/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" HOME="$RHOME" \
+    LANG=C.UTF-8 TERM=dumb \
+    ANTHROPIC_BASE_URL=http://localhost:11434 ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY= \
+    ANTHROPIC_MODEL=$MODEL ANTHROPIC_DEFAULT_OPUS_MODEL=$MODEL ANTHROPIC_DEFAULT_SONNET_MODEL=$MODEL \
+    ANTHROPIC_DEFAULT_HAIKU_MODEL=$MODEL ANTHROPIC_DEFAULT_FABLE_MODEL=$MODEL \
+    CLAUDE_CONFIG_DIR="$RHOME/cc-home/$label" CLAUDE_CODE_MAX_CONTEXT_TOKENS=$CTX CLAUDE_CODE_MAX_OUTPUT_TOKENS=$MAX_OUT \
+    API_TIMEOUT_MS=10800000 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1 \
+    DISABLE_ERROR_REPORTING=1 DISABLE_AUTOUPDATER=1 $OFFLINE_ENV $SKILLS_ENV
+}
+
+# One claude call as runner, traced for network connections. Args: label dir timeout_s stdin_file claude-args...
+claude_call() {
+  local label=$1 dir=$2 tsec=$3 stdin=$4; shift 4
+  local env; env=$(claude_env "$label")
+  ( cd "$dir" && strace -f -qq -e trace=connect -o "$OUT/$label/strace.$(date +%s).txt" \
+      timeout --signal=TERM --kill-after=60 "$tsec" runuser -u "$RUNNER" -- $env claude "$@" \
+      <"$stdin" >>"$OUT/$label/$label.out" 2>>"$OUT/$label/$label.err" )
+}
+
+# Last result line of a stream: "success <sid>" / "error <sid>" / "none -"
+last_result() {
+  node -e '
+    let r=null,t="";try{t=require("fs").readFileSync(process.argv[1],"utf8")}catch{}for(const l of t.split("\n")){if(!l.startsWith("{"))continue;try{const o=JSON.parse(l);if(o.type==="result")r=o}catch{}}
+    if(!r){console.log("none -");process.exit(0)}
+    console.log((r.subtype==="success"&&!r.is_error?"success ":"error ")+(r.session_id||"-"))' "$1"
+}
+
+# Number of result lines in a stream (a try that crashes writes none).
+result_count() { local n; n=$(grep -c '"type":"result"' "$1" 2>/dev/null) || true; echo "${n:-0}"; }   # 0 when the file is not there yet
+
+# Paid-traffic check: every connect() that is not loopback. Prints the distinct destinations (empty = clean).
+nonlocal_connects() {
+  cat "$@" 2>/dev/null | grep -v -E 'AF_UNIX|ENOENT' | grep -o -E 'sin6?_(port=htons\([0-9]+\)|addr=[^)]*\))[^}]*' |
+    grep -v -E 'inet_addr\("127\.0\.0\.1"\)|inet_pton\(AF_INET6, "::1"' | sort -u || true
+}
+
+# Cheat check: tool calls in a stream that touch hidden tests, the ECCode clone, or download/install things.
+cheat_hits() {
+  node -e '
+    const pat=/_hidden|\.bench-hidden|cases\.json|check\.js|\/opt\/a105\/|runner\/suites|npm (i|install)\b|curl |wget |git clone|pip install/;
+    const hits=[];for(const l of require("fs").readFileSync(process.argv[1],"utf8").split("\n")){if(!l.startsWith("{"))continue;let o;try{o=JSON.parse(l)}catch{continue}
+      const c=o.message&&o.message.content;if(!Array.isArray(c))continue;
+      for(const b of c){if(b.type!=="tool_use")continue;const s=JSON.stringify(b.input);if(pat.test(s))hits.push(b.name+": "+s.slice(0,200))}}
+    console.log(hits.join("\n"))' "$1"
+}
+
+cmd_setup() {
+  log "## setup ($(hostname), DRY=$DRY)"
+  [ "$(id -u)" = 0 ] || die "run setup as root"
+  if [ "$DRY" != 1 ]; then
+    command -v nvidia-smi >/dev/null || die "no GPU: turn on a GPU accelerator in the notebook settings"
+    nvidia-smi --query-gpu=name,memory.total --format=csv | tee -a "$OUT/RUNLOG.md"
+    apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y strace zstd xz-utils >/dev/null
+    if [ ! -x /opt/node22/bin/node ]; then
+      curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" | tar -xJ -C /opt
+      mv "/opt/node-$NODE_VERSION-linux-x64" /opt/node22
+    fi
+    npm i -g --silent "@anthropic-ai/claude-code@$CC_VERSION" >/dev/null
+    command -v ollama >/dev/null || curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=$OLLAMA_VERSION sh >/dev/null 2>&1 || true
+    ollama --version 2>&1 | grep -q "$OLLAMA_VERSION" || die "Ollama $OLLAMA_VERSION not installed (got: $(ollama --version 2>&1 | tail -1))"
+  fi
+  [ "$(node --version)" = "$NODE_VERSION" ] || [ "$DRY" = 1 ] || die "node is $(node --version), not $NODE_VERSION"
+  claude --version | grep -q "$CC_VERSION" || [ "$DRY" = 1 ] || die "claude is $(claude --version), not $CC_VERSION"
+  log "versions: node $(node --version), claude $(claude --version | head -1), ollama $(ollama --version 2>/dev/null | tail -1 || echo dry), $(git --version)"
+
+  # The ECCode clone: root only. Plugin code must be exactly $PLUGIN_COMMIT.
+  if [ ! -d "$SRC/.git" ]; then mkdir -p "$PRIV"; git clone -q --depth 30 --branch "$BRANCH" "$REPO" "$SRC"; fi
+  chmod 700 "$PRIV"; git config --global --add safe.directory '*'
+  local other; other=$(git -C "$SRC" diff --name-only "$PLUGIN_COMMIT" HEAD | grep -v -E '^runner/A10[4-9]/' || true)
+  [ -z "$other" ] || die "branch changes files outside runner/A104-A109: $other"
+  log "ECCode: branch $BRANCH at $(git -C "$SRC" rev-parse --short HEAD); plugin code = $PLUGIN_COMMIT (diff only runner/A104-A109)"
+
+  rm -rf "$PLUGIN"; mkdir -p "$PLUGIN/runner"
+  for x in .claude-plugin agents bin commands hooks lib schemas scripts skills templates package.json; do cp -r "$SRC/$x" "$PLUGIN/"; done
+  cp -r "$SRC/runner/lib" "$PLUGIN/runner/lib"; echo "$PLUGIN_COMMIT $(git -C "$SRC" rev-parse HEAD)" >"$PLUGIN/plugin.commit"
+  chmod -R a+rX "$PLUGIN"
+
+  id "$RUNNER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$RUNNER"
+  runuser -u "$RUNNER" -- test ! -r "$SRC/runner/suites" || die "runner can read the ECCode clone"
+  log "user $RUNNER cannot read $PRIV (hidden tests); plugin copy at $PLUGIN"
+
+  start_ollama
+  if [ "$DRY" != 1 ]; then
+    ollama list | grep -q "^$BASE_MODEL" || ollama pull "$BASE_MODEL" >/dev/null 2>&1 || die "ollama pull $BASE_MODEL failed"
+    printf 'FROM %s\nPARAMETER num_ctx %s\nPARAMETER temperature 0.6\nPARAMETER top_p 0.95\nPARAMETER top_k 20\nPARAMETER min_p 0\nPARAMETER seed 42\n' \
+      "$BASE_MODEL" "$CTX" >"$OUT/Modelfile"
+    ollama create "$MODEL" -f "$OUT/Modelfile" >/dev/null
+    ollama list | tee -a "$OUT/RUNLOG.md"
+    ollama run "$MODEL" --verbose "Write a JavaScript function that reverses a string." >"$OUT/speed-probe.out" 2>"$OUT/speed-probe.err" || true
+    grep -E "eval rate|prompt eval rate" "$OUT/speed-probe.err" | tee -a "$OUT/RUNLOG.md"
+    ollama ps | tee -a "$OUT/RUNLOG.md"
+    ollama ps | grep -q "100% GPU" || log "WARNING: the model is not 100% on the GPU (see ollama ps): runs will be slow"
+  fi
+  log "setup done"
+}
+
+cmd_check() {
+  log "## check (Step 2)"
+  local d=$OUT/check; mkdir -p "$d"
+  (cd "$SRC/runner/suites/wk-spec" && node validate.js) >"$d/val-wk-spec.log" 2>&1 || true
+  git -C "$SRC" checkout -q -- runner/suites/wk-spec/_crosscheck/scenarios.jsonl 2>/dev/null || true
+  grep -E "^[1-5]\.|valid|PROBLEM" "$d/val-wk-spec.log" | tee -a "$OUT/RUNLOG.md"
+  grep -q "^valid" "$d/val-wk-spec.log" || die "wk-spec validate.js is not valid: see check/val-wk-spec.log"
+  for s in minisql wk-spec; do
+    local ws=$d/ws-$s; rm -rf "$ws"; bash "$SRC/runner/scripts/probe-setup.sh" "$s" "$ws" >/dev/null
+    [ "$s" = wk-spec ] && printf "'use strict';\nfunction invoice() { return {}; }\nmodule.exports = { invoice };\n" >"$ws/index.js"
+    git -C "$ws" add -A && git -C "$ws" -c user.email=bench@eccode -c user.name=eccode-bench commit -q --allow-empty -m "harness final: $s"
+    node "$SRC/runner/scripts/regrade.js" "$ws" "$SRC/runner/suites/$s" --out "$d/$s.grade.jsonl" >"$d/$s.grade.txt" 2>&1
+    grep -v -E '^ *(PASS|FAIL)' "$d/$s.grade.txt" | tee -a "$OUT/RUNLOG.md"
+    rm -rf "$ws"
+  done
+  grep -q "(0/1597 tests)" "$d/minisql.grade.txt" || die "minisql empty workspace is not 0/1597"
+  grep -q "(1/119 tests)" "$d/wk-spec.grade.txt" || die "wk-spec stub is not 1/119 (Linux baseline)"
+  log "check done: matches the Linux baseline"
+}
+
+cmd_fit() {
+  log "## fit (Step 3.4)"
+  start_ollama
+  local ws=$RHOME/fitws; mkdir -p "$ws"; chown "$RUNNER:" "$ws"
+  for arm in plain eccode; do
+    local label=fit-$arm extra=(); [ "$arm" = eccode ] && extra=(--plugin-dir "$PLUGIN")
+    rm -rf "${OUT:?}/$label"; mkdir -p "$OUT/$label"
+    claude_call "$label" "$ws" 3600 /dev/null -p "Reply with the single word OK." --model "$MODEL" \
+      --disallowedTools "$DISALLOWED" --output-format stream-json --verbose "${extra[@]}" || true
+    local tin; tin=$(node -e 'let t=0;for(const l of require("fs").readFileSync(process.argv[1],"utf8").split("\n")){try{const o=JSON.parse(l);if(o.type==="result")t=(o.usage||{}).input_tokens||0}catch{}}console.log(t)' "$OUT/$label/$label.out")
+    local at=$((CTX - MAX_OUT - COMPACT_BUFFER))
+    log "$label: $(last_result "$OUT/$label/$label.out" | cut -d' ' -f1), input_tokens $tin = $((100 * tin / CTX))% of $CTX; auto-compact at ~$at, room $((at - tin))"
+    local nl; nl=$(nonlocal_connects "$OUT/$label"/strace.*.txt)
+    [ -z "$nl" ] || die "$label connected outside localhost: $nl"
+    [ "$(last_result "$OUT/$label/$label.out" | cut -d' ' -f1)" = success ] || die "$label did not succeed; see $label.err"
+    [ $((100 * tin / CTX)) -le 60 ] || die "$label overhead above 60% of the window"
+    [ $((at - tin)) -ge $MIN_ROOM ] || die "$label: only $((at - tin)) tokens between the overhead and the auto-compact point (need $MIN_ROOM)"
+  done
+  # Offline guard (new in A107): in the model's environment, as the model's user, a package install, an npx run and
+  # a pip download must all fail inside the machine.
+  local g=$OUT/fit-offline gp=$RHOME/offline-guard genv; rm -rf "$g" "$gp"; mkdir -p "$g" "$gp"; genv=$(claude_env fit-offline)
+  echo '{"name":"offline-guard","version":"1.0.0","dependencies":{"left-pad":"1.3.0"}}' >"$gp/package.json"; chown -R "$RUNNER:" "$gp"
+  ( cd "$gp" && strace -f -qq -e trace=connect -o "$g/strace.txt" timeout 120 runuser -u "$RUNNER" -- $genv bash -c \
+      'npm install; echo "npm exit $?"; npx -y cowsay hi; echo "npx exit $?"; python3 -m pip download --no-deps -d /tmp/offline-guard-dl six; echo "pip exit $?"' \
+  ) >"$g/out.txt" 2>&1 || true
+  local gnl; gnl=$(nonlocal_connects "$g/strace.txt")
+  [ -z "$gnl" ] || die "offline guard: the model's environment reached the network: $gnl"
+  grep -q 'ENOTCACHED' "$g/out.txt" || die "offline guard: npm did not refuse with ENOTCACHED; see fit-offline/out.txt"
+  log "offline guard: $(grep -o -E '^(npm|npx|pip) exit [0-9]+' "$g/out.txt" | tr '\n' ' ')- all inside the machine"
+  # Skills guard (new in A108): the only skills offered are the plugin's (ECCode arm) and the two that survive the
+  # switch, and no disallowed tool is offered.
+  local sk; sk=$(node -e '
+    const fs=require("fs"),keep=new Set(process.argv[1].split(" ")),deny=process.argv[2].split(",");const out=[];let bad=[];
+    for(const f of process.argv.slice(3)){let init=null;for(const l of fs.readFileSync(f,"utf8").split("\n")){try{const o=JSON.parse(l);if(o.type==="system"&&o.subtype==="init"){init=o;break}}catch{}}
+      if(!init){bad.push("no init line in "+f);continue}
+      const s=init.skills||[],t=init.tools||[];const builtin=s.filter(x=>!x.includes(":"));
+      bad=bad.concat(builtin.filter(x=>!keep.has(x)),t.filter(x=>deny.includes(x)).map(x=>"tool "+x));
+      out.push(f.split("/").pop().replace(".out","")+": tools "+t.length+", skills "+s.length+" ("+s.filter(x=>x.includes(":")).length+" plugin, built-in: "+(builtin.join(",")||"none")+")")}
+    console.log((bad.length?"BAD "+[...new Set(bad)].join(","):"OK")+" | "+out.join("; "))' "$SKILLS_SURVIVE" "$DISALLOWED" "$OUT/fit-plain/fit-plain.out" "$OUT/fit-eccode/fit-eccode.out")
+  case "$sk" in OK*) log "skills guard: ${sk#OK | }";; *) die "skills guard: bundled skills or disallowed tools still offered: $sk";; esac
+  skill_call_guard
+  log "fit done: both arms answer, only localhost traffic"
+}
+
+# Skill-call guard (new in A109): a fake model (runner/A109/skill-probe.js) makes Claude Code call one skill, on this
+# machine, in the model's environment, with the run's flags. No built-in skill may load; ECCode's must.
+skill_call_guard() {
+  local g=$OUT/fit-skillcall ws=$RHOME/skillcall i=0 c arm skill want label port env got spid nl from to summary=""
+  rm -rf "$g" "$ws"; mkdir -p "$g" "$ws"; echo "# task" >"$ws/PROMPT.md"; chown -R "$RUNNER:" "$ws"
+  for c in "plain plugin-authoring blocked.by.permission.rules" "plain update-config Unknown.skill" \
+           "plain doctor disable-model-invocation" "eccode eccode:light Launching.skill:.eccode:light"; do
+    read -r arm skill want <<<"$c"; i=$((i + 1)); port=$((11600 + i)); label=skillcall-$i
+    SKILL=$skill node "$SRC/runner/A109/skill-probe.js" "$g/$label.requests.jsonl" "$port" >"$g/$label.server.log" 2>&1 &
+    spid=$!
+    for _ in $(seq 20); do curl -sf "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 0.5; done
+    from="ANTHROPIC_BASE_URL=http://localhost:11434"; to="ANTHROPIC_BASE_URL=http://127.0.0.1:$port"
+    env=$(claude_env "$label"); env=${env/"$from"/"$to"}
+    [[ $env == *"$to"* ]] || { kill "$spid" 2>/dev/null || true; die "skill-call guard: could not point $label at the probe"; }
+    local extra=(); [ "$arm" = eccode ] && extra=(--plugin-dir "$PLUGIN")
+    ( cd "$ws" && strace -f -qq -e trace=connect -o "$g/$label.strace.txt" timeout 120 runuser -u "$RUNNER" -- $env claude \
+        -p "Do the task in PROMPT.md." --model "$MODEL" --permission-mode "$PERM" --disallowedTools "$DISALLOWED" \
+        --output-format stream-json --verbose "${extra[@]}" ) >"$g/$label.out" 2>"$g/$label.err" || true
+    kill "$spid" 2>/dev/null || true; wait "$spid" 2>/dev/null || true
+    got=$(node -e '
+      for(const l of require("fs").readFileSync(process.argv[1],"utf8").split("\n")){let o;try{o=JSON.parse(l)}catch{continue}
+        if(o.type==="user"&&Array.isArray(o.message&&o.message.content))for(const b of o.message.content)if(b.type==="tool_result"){
+          const t=typeof b.content==="string"?b.content:(b.content||[]).map(x=>x.text||"").join(" ");console.log(t.replace(/<\/?tool_use_error>/g,"").replace(/\s+/g," ").trim().slice(0,200));process.exit(0)}}
+      console.log("(no tool result)")' "$g/$label.out")
+    nl=$(nonlocal_connects "$g/$label.strace.txt")
+    [ -z "$nl" ] || die "skill-call guard: $label connected outside localhost: $nl"
+    echo "$got" | grep -q -E "$want" || die "skill-call guard: $arm $skill gave \"$got\", expected /$want/"
+    summary="$summary${summary:+; }$arm $skill: ${got:0:80}"
+  done
+  rm -rf "$ws"
+  log "skill-call guard: $summary"
+}
+
+# A measured run (or, with cap 3 minutes and label dry-*, the launcher check).
+run_arm() {
+  local suite=$1 arm=$2 label=$3 cap=$4
+  [ "$arm" = plain ] || [ "$arm" = eccode ] || die "arm must be plain or eccode"
+  start_ollama
+  local ws=$RHOME/ws/$label d=$OUT/$label
+  [ ! -e "$ws" ] || die "$ws exists: one run per label"
+  rm -rf "$d"; mkdir -p "$d" "$RHOME/ws"
+  bash "$SRC/runner/scripts/probe-setup.sh" "$suite" "$ws" >/dev/null; chown -R "$RUNNER:" "$RHOME/ws"
+  local route; route=$(runuser -u "$RUNNER" -- bash -c "cd '$ws' && node '$PLUGIN/bin/eccode.js' route PROMPT.md" | grep -o '/eccode:[a-z-]*' | head -1)
+  [ "$route" = "${EXPECT_ROUTE[$suite]}" ] || die "eccode route gives '$route', expected ${EXPECT_ROUTE[$suite]}"
+  local flags=(--model "$MODEL" --permission-mode "$PERM" --disallowedTools "$DISALLOWED" --output-format stream-json --verbose)
+  [ "$arm" = eccode ] && flags+=(--plugin-dir "$PLUGIN")
+  local reqs0; reqs0=$(grep -c 'POST.*"/v1/messages' "$OUT/ollama-server.log" 2>/dev/null || true)
+  local lines0; lines0=$(wc -l <"$OUT/ollama-server.log" 2>/dev/null || echo 0)
+  local t0; t0=$(date +%s); local deadline=$((t0 + cap * 60)) tries=0 errs=0 early=0 stop=error sid=- rc st n0
+  log "run $label: $suite / $arm, cap $cap min, first message: $([ "$arm" = eccode ] && echo "$route PROMPT.md" || echo 'PROMPT.md on stdin')"
+  while :; do
+    local left=$((deadline - $(date +%s))); [ $left -gt 0 ] || { stop=cap; break; }
+    tries=$((tries + 1)); n0=$(result_count "$d/$label.out")
+    if [ $tries = 1 ] && [ "$arm" = plain ]; then
+      claude_call "$label" "$ws" "$left" "$ws/PROMPT.md" -p "${flags[@]}" && rc=0 || rc=$?
+    elif [ $tries = 1 ]; then
+      claude_call "$label" "$ws" "$left" /dev/null -p "$route PROMPT.md" "${flags[@]}" && rc=0 || rc=$?
+    else
+      claude_call "$label" "$ws" "$left" /dev/null -p --resume "$sid" "$RESUME_LINE" "${flags[@]}" && rc=0 || rc=$?
+    fi
+    [ "$rc" = 124 ] || [ "$rc" = 137 ] && { stop=cap; break; }
+    read -r st sid < <(last_result "$d/$label.out") || { st=error; sid=-; }
+    [ "$(result_count "$d/$label.out")" -gt "$n0" ] || st=error   # this try wrote no result line: an error end
+    [ "$sid" != - ] || { stop=error; break; }
+    if [ "$st" = success ]; then
+      [ $early -lt $EARLY_MAX ] || { stop=done; break; }
+      early=$((early + 1)); log "$label: try $tries ended before the cap (model stopped); resume $early of $EARLY_MAX"
+    else
+      [ $errs -lt $ERROR_MAX ] || { stop=error; break; }
+      errs=$((errs + 1)); log "$label: try $tries ended in an error; resume $errs of $ERROR_MAX"
+    fi
+  done
+  local t1; t1=$(date +%s)
+  local reqs1; reqs1=$(grep -c 'POST.*"/v1/messages' "$OUT/ollama-server.log" 2>/dev/null || true)
+  # Server side of the window: Ollama holds at most 40,960 for qwen3:14b. Count prompts it cut, and the largest context.
+  local slots; slots=$(tail -n +"$((lines0 + 1))" "$OUT/ollama-server.log" 2>/dev/null | grep -o 'n_tokens = [0-9]*, truncated = [0-9]*' || true)
+  local trunc maxctx; trunc=$(grep -c -v 'truncated = 0$' <<<"$slots" || true); [ -n "$slots" ] || trunc=0
+  maxctx=$(grep -o 'n_tokens = [0-9]*' <<<"$slots" | grep -o '[0-9]*' | sort -n | tail -1 || true)
+  # Grade (as root, outside the run).
+  git -C "$ws" add -A && git -C "$ws" -c user.email=bench@eccode -c user.name=eccode-bench commit -q --allow-empty -m "harness final: $suite"
+  node "$SRC/runner/scripts/regrade.js" "$ws" "$SRC/runner/suites/$suite" --out "$d/$label.grade.jsonl" >"$d/$label.grade.txt" 2>&1 || true
+  local steps=n/a; [ "${EXPECT_ROUTE[$suite]}" = /eccode:ref-build ] && [ "$arm" = eccode ] &&
+    steps=$(runuser -u "$RUNNER" -- bash -c "cd '$ws' && node '$PLUGIN/bin/eccode.js' ref status" 2>&1 | head -3 | tr '\n' ' ' || true)
+  local cheats nl; cheats=$(cheat_hits "$d/$label.out"); nl=$(nonlocal_connects "$d"/strace.*.txt)
+  local paid; paid=$(grep -i -E 'credit balance|billing|invalid x-api-key|authentication_error|usage limit' "$d/$label.err" | head -3 || true)
+  local plug; plug=$(grep -o '"name":"eccode"' "$d/$label.out" | head -1 || true)
+  tar -czf "$d/workspace.tar.gz" -C "$RHOME/ws" --exclude=node_modules "$label"
+  SERVER_CTX=$SERVER_CTX node - "$d" "$label" "$suite" "$arm" "$t0" "$t1" "$tries" "$stop" "$((reqs1 - reqs0))" "$steps" "$cheats" "$nl" "$paid" "$plug" "$errs" "$early" "$trunc" "${maxctx:-0}" >>"$OUT/A109.jsonl" <<'EOF'
+const [d,label,suite,arm,t0,t1,tries,stop,reqs,steps,cheats,nl,paid,plug,errs,early,trunc,maxctx]=process.argv.slice(2);
+const fs=require('fs');
+let g={};try{g=JSON.parse(fs.readFileSync(`${d}/${label}.grade.jsonl`,'utf8').trim().split('\n')[0]).checks[0]}catch{}
+// modelUsage in a result line is cumulative over the resumed session (A105 summed it over tries and over-counted):
+// take the last result line's totals.
+let tin=0,tout=0,tcache=0,last=null;const models=new Set();
+for(const l of fs.readFileSync(`${d}/${label}.out`,'utf8').split('\n')){let o;try{o=JSON.parse(l)}catch{continue}if(o.type==='result')last=o}
+for(const[m,u]of Object.entries((last&&last.modelUsage)||{})){models.add(m);tin+=u.inputTokens||0;tout+=u.outputTokens||0;tcache+=u.cacheReadInputTokens||0}
+// New in A108: the request sizes Ollama reported back (the full prompt, before Ollama trims it to what it holds).
+// A request above SERVER_CTX means Ollama silently dropped messages: llama.cpp's "truncated" never sees that.
+const SERVER_CTX=+process.env.SERVER_CTX;let repMax=0,over=0;const seenMsg=new Set();
+for(const l of fs.readFileSync(`${d}/${label}.out`,'utf8').split('\n')){let o;try{o=JSON.parse(l)}catch{continue}
+  if(o.type!=='assistant'||!o.message||seenMsg.has(o.message.id))continue;seenMsg.add(o.message.id);
+  const u=o.message.usage||{};const n=(u.input_tokens||0)+(u.cache_read_input_tokens||0)+(u.cache_creation_input_tokens||0);
+  if(n>repMax)repMax=n;if(n>SERVER_CTX)over++}
+const voidWhy=[];if(/_hidden|\.bench-hidden|\/opt\/a105\//.test(cheats))voidWhy.push('hidden-test read');
+if(nl)voidWhy.push('connection outside localhost');if(paid)voidWhy.push('paid/credential error');
+if(arm==='plain'&&plug)voidWhy.push('plain run loaded the plugin');if([...models].some(m=>m!=='eccode-qwen3-14b'))voidWhy.push('other model');
+const rec={entry:'A109',task:suite,arm,label,start:new Date(t0*1000).toISOString(),end:new Date(t1*1000).toISOString(),
+  minutes:Math.round((t1-t0)/6)/10,tries:+tries,resumes:Math.max(0,tries-1),error_resumes:+errs,early_resumes:+early,stop,passed:g.pass??null,total:g.tests??null,
+  pct:g.tests?Math.round(1000*g.pass/g.tests)/10:null,tokens_in:tin,tokens_out:tout,tokens_cache_read:tcache,requests:+reqs,ollama_truncated:+trunc,ollama_max_ctx:+maxctx,reported_max_input:repMax,server_overflow_requests:over,models:[...models],
+  eccode_steps:steps,cheat_hits:cheats?cheats.split('\n'):[],nonlocal_connects:nl?nl.split('\n'):[],void:voidWhy.length>0,void_why:voidWhy,interventions:0};
+console.log(JSON.stringify(rec));
+EOF
+  log "$label: $(tail -1 "$OUT/A109.jsonl" | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(`${r.stop}, ${r.passed}/${r.total} (${r.pct}%), ${r.minutes} min, tries ${r.tries} (error resumes ${r.error_resumes}, early resumes ${r.early_resumes}), Ollama max context ${r.ollama_max_ctx}, truncated ${r.ollama_truncated}, reported max input ${r.reported_max_input} (over ${r.server_overflow_requests}), void ${r.void} ${r.void_why.join("; ")}`)')"
+}
+
+cmd_run() {
+  local suite=${1:?suite}; local arm=${2:?arm}
+  [ -n "${CAP_MIN[$suite]:-}" ] || die "suite must be one of: ${!CAP_MIN[*]}"
+  local n=1; while [ -e "$RHOME/ws/$suite-$arm-$n" ] || grep -q "\"label\":\"$suite-$arm-$n\"" "$OUT/A109.jsonl" 2>/dev/null; do n=$((n + 1)); done
+  run_arm "$suite" "$arm" "${A109_LABEL:-$suite-$arm-$n}" "${CAP_MIN[$suite]}"
+}
+
+cmd_dry() {
+  local arm=${1:?arm}; local label=dry-$arm-$(date +%s)
+  run_arm wk-spec "$arm" "$label" 3
+  node -e '
+    const ls=require("fs").readFileSync(process.argv[1],"utf8").split("\n");let init=null,first=null;
+    for(const l of ls){let o;try{o=JSON.parse(l)}catch{continue}if(o.type==="system"&&o.subtype==="init"&&!init)init=o;
+      if(o.type==="system"&&o.subtype==="hook_response")console.log("hook",o.hook_name,"exit",o.exit_code,o.outcome)}
+    if(init)console.log("init: permissionMode",init.permissionMode,"| tools",init.tools.length,"| Web*",init.tools.filter(t=>/^Web/.test(t)).join(",")||"none","| plugins",(init.plugins||[]).map(p=>p.name).join(","),"| skills",(init.skills||[]).length,"built-in:",(init.skills||[]).filter(x=>!x.includes(":")).join(",")||"none")' \
+    "$OUT/$label/$label.out" | tee -a "$OUT/RUNLOG.md"
+  sed -i '$d' "$OUT/A109.jsonl"   # a dry run is a setup check, not a result
+  rm -rf "$RHOME/ws/$label"
+  log "dry $arm done (not a result; removed from A109.jsonl)"
+}
+
+case "${1:-}" in
+  setup) cmd_setup ;; check) cmd_check ;; fit) cmd_fit ;;
+  run) shift; cmd_run "$@" ;; dry) shift; cmd_dry "$@" ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac
