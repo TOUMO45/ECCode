@@ -114,3 +114,8 @@ reviewers stayed far below Ollama's limit. The overflow count will show it if a 
 erased its own 357-line implementation with piecewise `Write` calls. The ECCode arm never read the spec in its main
 agent, and its reviewer's spec-based work stayed in a worktree. Under the rules, a pair under 5 points gets no
 second pair. The plan moves on to minisql.
+
+**Why the ECCode main agent skipped SPEC.md** (investigation, 16 Dec, no GPU): see
+`INVESTIGATION-A109-spec-skip.md`. Qwen3 14B never made more than one read before its first write in any of the
+14 saved streams. The ECCode arm's first message names `PROMPT.md` instead of carrying the brief, so that read
+went to PROMPT.md. Nothing changed for S4 and S5.
