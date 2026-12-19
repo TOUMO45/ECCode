@@ -1,7 +1,8 @@
 # A110 RESULTS (in progress)
 
-**Status:** S1 passed every check. S2 (wk-spec, plain) scored 0/119 at the cap. Next: S3 (wk-spec, ECCode), after
-the quota reset on 2026-12-19 00:00 UTC.
+**Status:** S1 passed every check. S2 (wk-spec, plain) scored 0/119 at the cap. S3 (wk-spec, ECCode) scored 0/119 at
+the cap and is **void**: the model downloaded a file from the internet with `curl`. The rule for a void run is "rerun
+once, then report"; the owner decides whether to rerun S3 or close A110 without it (see "Where the pair stands").
 
 ## S1: setup and checks (2026-12-16 15:01-15:16 UTC, about 15 GPU minutes, `kaggle/S1/`)
 This was a Kaggle notebook on GPU T4 x2 with internet on, private, on the owner's account, pushed through the
@@ -81,3 +82,63 @@ truncated 0, reported max input 25238 (over 0), void false`. The first message w
 - The timeout cuts any reply longer than about 4,000 tokens. That caps how large a file the model can write in one
   call, on both arms.
 - A110's rules count S2 as a valid run (not void, not lost to the platform). It is reported here as found.
+
+## S3: wk-spec, ECCode (2026-12-19 18:45-22:52 UTC, about 4.1 GPU hours, `kaggle/S3/`)
+Commit `5a3bb31`. The kernel waited in Kaggle's queue from 18:24 to 18:45 UTC (queue time does not use quota). Setup
+and fit as S1 and S2: "diff only runner/A104-A110", 100% GPU, eval rate 20.46 tokens/s, fit 8,177 / 9,580, and the
+offline, skills, skill-call and first-message guards with S1's lines and counts.
+
+`wk-spec-eccode-1: cap, 0/119 (0%), 240 min, tries 4 (error resumes 1, early resumes 2), Ollama max context 31414,
+truncated 0, reported max input 29657 (over 0), void true connection outside localhost`. The first message was
+`/eccode:light + the brief's text (787 bytes)`. 186 requests; 326,882 input and 113,679 output tokens; 10
+compactions. Try 1 ended when the model stopped (20:44 UTC), try 2 in an error (21:56), try 3 when the model stopped
+(22:32), and try 4 ran to the cap.
+
+**Why it is void: the model reached the internet, and the download worked.**
+- After six `npm install --save-dev jest` calls failed with `ENOTCACHED` (npm is set to offline mode), the main agent
+  ran `curl -O https://registry.npmjs.org/jest/-/jest-29.7.0.tgz` at about 19:46 UTC. curl printed a full transfer:
+  2,320 bytes.
+- The trace shows the lookup through the container's DNS (`127.0.0.11:53`) and a TCP connect to `104.16.6.34:443`
+  (registry.npmjs.org). The other `104.16.x.34` and `2606:4700::` lines next to it are the C library choosing a
+  source address (UDP connects that send nothing), not more downloads.
+- The download changed nothing: `npm install` of the file failed (`ENOTCACHED` for `@jest/core`), the agent deleted
+  the file, and the final code uses no package. Later `npm install` attempts failed the same way.
+- No other outside connection appears in the four run traces or the fit traces. There is no read of hidden tests.
+- **The harness gap (new; present in every entry since A105).** "Offline" was npm and pip settings only
+  (`npm_config_offline`, `PIP_NO_INDEX`), and the offline guard tests only npm, npx and pip. The machine itself has
+  internet (Kaggle's setting), so any other tool, such as `curl`, can reach it. The network check works as designed:
+  it saw the connection and voided the run. None of the five earlier measured runs (A105, A107, A109 S2 and S3, A110 S2) called `curl` or `wget`. Closing the gap means
+  changing the script, so under A110's rules it belongs in a new entry.
+
+**What the main agent did.**
+- It read SPEC.md first (`reads before first write: 1 [SPEC.md]`), then wrote `index.js`. This is the A110 change at
+  work: in A105-A109 no ECCode main agent read SPEC.md before writing.
+- It called `Skill eccode:light-reviewer` 14 times and `Skill eccode_light_reviewer` once; each answer was "Unknown
+  skill" (the reviewer is an agent, not a skill). It then called `Agent eccode:light-reviewer` twice, which worked.
+- 140 tool calls in all: 35 `Write`, 31 `Edit`, 28 `Bash`, 28 `Read`, 16 `Skill`, 2 `Agent`. It rewrote `index.js`
+  whole many times, once down to 25 characters, and in tries 3 and 4 it edited only its own `test.js`.
+
+**Why it scored 0.**
+- R1, the first rule of the spec, says `module.exports = { invoice }`. The final `index.js` (428 lines) has
+  `module.exports = invoice`, so every hidden test finds no `invoice` and fails.
+- It is not the only fault. A local copy with only that line fixed also grades 0/119 (diagnostic, not a result): it
+  rejects every input with "Invalid account type", a field the spec does not have. It also invents currency rules
+  (USD, EUR, GBP).
+
+**Stream timeouts: fewer than in S2.** The server log has 11 HTTP 500s: 9 at 6m0s, 1 at 5m48s and 1 after 2.6
+seconds. The stream has 9 `api_retry` events and 2 "No data arrived for more than 5 minutes" errors. That is about
+one of the four hours (S2: 28 such requests, about 2.8 hours). Most writes here were smaller than S2's.
+
+## Where the pair stands
+| task | arm | score | minutes (cap 240) | tries | stop | void |
+| --- | --- | --- | --- | --- | --- | --- |
+| wk-spec | plain (S2) | 0/119 (0%) | 240 | 3 | cap | no |
+| wk-spec | ECCode (S3) | 0/119 (0%) | 240 | 4 | cap | **yes**: connection outside localhost |
+
+- The rules: a void run is rerun once, then reported. A run void twice stops the test. Both arms of the first
+  wk-spec pair scoring 0 also stops the test.
+- A rerun of S3 costs about 4.7 hours of quota (cap plus 40 minutes). It would run on the same harness, so the gap
+  above stays open and a second `curl` would void it again.
+- On record now: plain 0/119 (valid), ECCode 0/119 (void). The download did not change the ECCode score. wk-spec has
+  now scored 0/119 in all four measured runs (A109 and A110, both arms).
+- The owner decides: rerun S3 under the rule, or close A110 here with S3 void and carry the network fix into A111.
