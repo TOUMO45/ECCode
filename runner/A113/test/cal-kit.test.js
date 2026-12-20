@@ -117,6 +117,19 @@ test('interfering: a bug that also breaks another bug\'s function is a PROBLEM n
   assert.match(r.stdout, /^PROBLEM .*B3/m);
 });
 
+test('pair: two bugs that cancel only when planted together, without the others, are a PROBLEM naming them', () => {
+  // Each bug also sets its marker p<k> in P. B3's bug leaves f3 right when B3 and B4 are the only bugs planted,
+  // so each bug alone, all bugs, and all but one bug all grade as they should; only the pair shows it.
+  const bugs = {};
+  for (let k = 1; k <= 6; k++) bugs[`B${k}`] = { edits: [...BUGS[`B${k}`].edits, { file: 'index.js', find: `p${k}: 0`, replace: `p${k}: 1` }] };
+  bugs.B3.edits[0] = { file: 'index.js', find: 'exports.f3 = (x) => x * 2;', replace: 'exports.f3 = (x) => (N === 2 && P.p4 ? x * 2 : x * 3);' };
+  const extraTop = 'const P = { p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0 };\nconst N = Object.values(P).reduce((a, b) => a + b, 0);';
+  const dir = makeMini({ index: { extraTop }, bugs });
+  const r = validate(dir);
+  assert.strictEqual(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^PROBLEM with B3, B4 planted/m);
+});
+
 test('hang: a file whose code loops forever still counts its 5 tests, as failed', () => {
   const dir = makeMini({ bugs: { B5: { edits: [{ file: 'index.js', find: 'exports.f5 = (x) => { return x * 2; };', replace: 'exports.f5 = (x) => { while (true) {} };' }] } } });
   process.env.CAL_FILE_TIMEOUT_MS = '3000';

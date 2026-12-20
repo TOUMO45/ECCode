@@ -6,6 +6,7 @@
 //  2. the fixture is the reference with all six bugs, scores exactly 10/40 (the regression tests), and its failing
 //     visible tests are exactly those named in _bugs/visible.json;
 //  3. each bug is independent: all bugs but Bk give 15/40 (regression + Bk), Bk alone gives 35/40 (all but Bk);
+//     and for every one of the 64 combinations of bugs, the failing tests are exactly those of the planted bugs;
 //  4. task.json holds prompt.md, fairTests 40 and the hidden check command; nothing hidden is in the fixture;
 //  5. source files are 120 lines or fewer (400 in all), no dependencies, `node --test` as the test script, and
 //     prompt.md is 1,800 characters or fewer;
@@ -89,6 +90,12 @@ function validate(suiteDir) {
   const hidden = path.join(suiteDir, '_hidden');
   const scratch = tmp('cal-validate-');
   const variant = (keys) => build(suiteDir, path.join(scratch, `v-${keys.join('') || 'none'}`), keys);
+  const graded = new Map();
+  const gradeSet = (keys) => {
+    const id = keys.join('');
+    if (!graded.has(id)) graded.set(id, grade(variant(keys), hidden));
+    return graded.get(id);
+  };
 
   try {
     // 1. The reference.
@@ -129,9 +136,9 @@ function validate(suiteDir) {
     // 3. Each bug alone, both ways.
     for (const k of BUG_KEYS) {
       try {
-        const fixed = grade(variant(BUG_KEYS.filter((x) => x !== k)), hidden);
+        const fixed = gradeSet(BUG_KEYS.filter((x) => x !== k));
         const fixedPass = fixed.results.filter((t) => t.pass).map((t) => group(t.name));
-        const only = grade(variant([k]), hidden);
+        const only = gradeSet([k]);
         const onlyFail = only.results.filter((t) => !t.pass).map((t) => group(t.name));
         say(`3. ${k}: fixed alone ${fixed.pass}/${fixed.total}, planted alone ${only.pass}/${only.total}`);
         if (fixed.pass !== UNTOUCHED + PER_BUG || !fixedPass.every((x) => x === 'regression' || x === k)) {
@@ -144,6 +151,28 @@ function validate(suiteDir) {
         problem(`${k}: ${e.message}`);
       }
     }
+
+    // 3, continued. Every combination of bugs: the failing groups are exactly the planted bugs, so each bug is
+    // worth 5 tests whichever other bugs a run leaves in place.
+    let combos = 0;
+    for (let mask = 0; mask < 1 << BUG_KEYS.length; mask++) {
+      const keys = BUG_KEYS.filter((_, i) => mask & (1 << i));
+      const named = keys.join(', ') || 'no bugs';
+      let g;
+      try {
+        g = gradeSet(keys);
+      } catch (e) {
+        problem(`with ${named} planted the bugs do not apply: ${e.message}`);
+        continue;
+      }
+      combos++;
+      const failing = [...new Set(g.results.filter((t) => !t.pass).map((t) => group(t.name)))].sort();
+      const want = TOTAL - PER_BUG * keys.length;
+      if (g.total !== TOTAL || g.pass !== want || failing.join() !== keys.join()) {
+        problem(`with ${named} planted the grade is ${g.pass}/${g.total} (failing: ${failing.join(', ') || 'none'}), want ${want}/${TOTAL} (failing: ${named})`);
+      }
+    }
+    say(`3. all ${combos} combinations of bugs graded`);
 
     // 4. task.json and the fixture's contents.
     const task = JSON.parse(fs.readFileSync(path.join(suiteDir, 'c01', 'task.json'), 'utf8'));
