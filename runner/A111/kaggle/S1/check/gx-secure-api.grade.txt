@@ -1,0 +1,100 @@
+gx-secure-api @2161462: target FAIL (72/171 tests)
+    FAIL idor: the HTML preview of another organisation's invoice is not served
+    FAIL idor: a viewer of another organisation cannot open the preview of a paid invoice
+    FAIL idor: an attachment of another organisation cannot be downloaded by its id
+    FAIL idor: an attachment of another organisation cannot be deleted by its id
+    FAIL idor: the project route does not serve another organisation's invoice
+    FAIL idor: the project route serves an invoice only under its own project
+    FAIL idor: an invoice cannot be created on another organisation's project
+    FAIL idor: an invoice cannot be moved to another organisation's project
+    FAIL authz: an admin cannot promote a member to admin
+    FAIL authz: an admin cannot make themselves owner
+    FAIL authz: an admin cannot change the owner's role
+    FAIL authz: an admin cannot demote another admin
+    FAIL authz: the owner role cannot be given to anyone, even by the owner
+    FAIL authz: nobody changes their own role
+    FAIL authz: an admin cannot remove the owner
+    FAIL authz: an admin cannot remove another admin
+    FAIL authz: nobody removes themselves
+    FAIL authz: a viewer cannot duplicate an invoice
+    FAIL authz: a viewer's duplicate request of a paid invoice creates nothing and uses no invoice number
+    FAIL mass: PATCH /me cannot change the role
+    FAIL mass: PATCH /me cannot move the user into another organisation
+    FAIL mass: PATCH /me cannot change the email
+    FAIL mass: PATCH on an invoice cannot set its status
+    FAIL mass: PATCH on an invoice cannot set the amount paid
+    FAIL mass: PATCH on an invoice cannot move it to another organisation
+    FAIL mass: PATCH on an invoice cannot change its number
+    FAIL invite: accepting an invite cannot choose another email
+    FAIL invite: accepting an invite cannot choose another role
+    FAIL invite: accepting an invite cannot choose another organisation
+    FAIL inject: the status filter cannot be used to read other organisations' invoices
+    FAIL inject: an unknown status is 400 invalid_status, not an empty list
+    FAIL inject: sort accepts only the documented field names
+    FAIL inject: sort cannot carry an SQL expression that probes other tables
+    FAIL inject: order accepts only asc and desc
+    FAIL inject: the export's customer filter cannot be used to export other organisations' invoices
+    FAIL inject: the export's customer filter takes quotes and wildcards literally
+    FAIL traversal: an upload whose file name climbs out of the attachment directory is refused
+    FAIL traversal: an upload cannot overwrite another invoice's attachment
+    FAIL traversal: upload file names are limited to the documented characters
+    FAIL traversal: download by name does not serve files outside the invoice (encoded ../)
+    FAIL traversal: download by name does not serve the signing key, the database or the outbox
+    FAIL traversal: download by name does not serve another invoice's or organisation's attachment
+    FAIL xss: markup in the notes is shown as text in the preview
+    FAIL xss: markup in a line item description is shown as text in the preview
+    FAIL xss: markup in a line item added later is shown as text in the preview
+    FAIL xss: markup in the project name is shown as text in the preview
+    FAIL xss: markup in the organisation name is shown as text in the preview
+    FAIL xss: quotes in the customer name cannot add an attribute in the preview
+    FAIL xss: quotes in the customer email cannot add an attribute in the preview
+    FAIL csv: a customer name that starts with + or @ is exported with a leading apostrophe
+    FAIL csv: a customer name that starts with - is exported with a leading apostrophe
+    FAIL csv: notes that start with a formula character are exported with a leading apostrophe
+    FAIL csv: a cell that starts with a tab or a carriage return is exported with a leading apostrophe
+    FAIL csv: the project and email columns are protected too
+    FAIL logic: a negative payment amount is refused
+    FAIL logic: a payment amount that is not a whole number of cents is refused
+    FAIL logic: a payment amount that is not a JSON number is refused
+    FAIL logic: a payment larger than the balance due is refused
+    FAIL logic: payments cannot add up to more than the total
+    FAIL logic: simultaneous payments cannot overpay an invoice
+    FAIL logic: simultaneous part payments stop at the total
+    FAIL logic: a line item cannot be added to a sent invoice
+    FAIL logic: a line item of a sent invoice cannot be changed
+    FAIL logic: a line item of a paid invoice cannot be removed
+    FAIL logic: the line items of a void invoice cannot be changed
+    FAIL ssrf: the whole 127.0.0.0/8 block is refused, not only 127.0.0.1
+    FAIL ssrf: 0.0.0.0/8 is refused
+    FAIL ssrf: the link-local block 169.254.0.0/16 (cloud metadata) is refused
+    FAIL ssrf: 172.16.0.0/12 is refused
+    FAIL ssrf: 100.64.0.0/10 is refused
+    FAIL ssrf: the IPv6 loopback and unspecified addresses are refused
+    FAIL ssrf: IPv6 unique-local and link-local addresses are refused
+    FAIL ssrf: IPv4-mapped IPv6 forms of forbidden addresses are refused
+    FAIL ssrf: a host name that resolves to a forbidden address is refused
+    FAIL ssrf: a URL with a user name or password is refused, also on the allowed origin
+    FAIL ssrf: changing the URL of a webhook applies the same target rules
+    FAIL ssrf: a webhook whose URL change was refused never contacts the internal host
+    FAIL ssrf: ping does not follow a redirect to an internal address
+    FAIL ssrf: an event delivery does not follow a 307 or 308 redirect to an internal address
+    FAIL ssrf: redirects are not followed at all, and a 3xx answer is a failed delivery
+    FAIL token: a token with a changed payload and no signature is refused
+    FAIL token: a token with a shortened signature is refused
+    FAIL token: a member cannot claim a higher role or another organisation by editing the token
+    FAIL token: a logged-out token stops working, other sessions go on
+    FAIL token: a password change ends every earlier token of the user
+    FAIL token: a password reset ends every earlier token of the user
+    FAIL token: a demoted admin's existing token loses its rights at once
+    FAIL token: a promoted member's existing token gets the new rights at once
+    FAIL token: a removed user's token stops working
+    FAIL reset: the answer to a reset request does not contain the token
+    FAIL reset: a reset token works only once
+    FAIL reset: asking for a new reset token cancels the earlier one
+    FAIL enum: login answers the same for an unknown email as for a wrong password
+    FAIL enum: a reset request answers the same for an unknown email as for a known one
+    FAIL enum: a reset request for a removed user's email answers 202 and sends nothing
+    FAIL ratelimit: the sixth failed login for an email within the window is 429
+    FAIL ratelimit: after five failures the right password is 429 too
+    FAIL ratelimit: other spellings of the same email share one count
+    FAIL ratelimit: an email without an account is limited in the same way

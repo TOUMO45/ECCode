@@ -1,0 +1,42 @@
+wk-diagnose @c3f796c: target FAIL (59/100 tests)
+    FAIL ticket 1: the reported invoice: RT-2207 is 3 working days late, credit -142.22
+    FAIL ticket 1: a local holiday of one depot is an ordinary working day at every other depot
+    FAIL ticket 1: Madrid's calendar counts 11 and 24 September as working days
+    FAIL ticket 1: routes arrive on days that are only another depot's local holiday
+    FAIL ticket 1: the plan's ETA into Madrid
+    FAIL ticket 1: a 10% credit on a freight ending in 5 cents rounds away from zero
+    FAIL ticket 1: 50% credits on an odd freight round away from zero, and the cap holds
+    FAIL ticket 1: the credit example of docs/invoicing.md (freight 1,234.55, 3 days late)
+    FAIL ticket 1: VAT and totals of an invoice with a rounded credit
+    FAIL ticket 1: the local holidays of a new depot stay at that depot
+    FAIL ticket 2: the reported plan: PF-5531 leaves Porto the same day and arrives on 25 May
+    FAIL ticket 2: the route and the quote of PF-5531
+    FAIL ticket 2: Porto's 17:00 cutoff: ready at or before 17:00 leaves the same day
+    FAIL ticket 2: Porto's cutoff in winter too (no summer-time effect)
+    FAIL ticket 2: Barcelona's 15:30 cutoff is earlier than the default
+    FAIL ticket 2: Valencia's 16:30 cutoff
+    FAIL ticket 2: a depot's own cutoff wins over the network default, earlier or later
+    FAIL ticket 2: the cutoff of a hub depot applies to goods arriving there at 08:00
+    FAIL ticket 2: a depot cutoff that is not HH:MM is refused with INVALID_CATALOG
+    FAIL ticket 2: results do not depend on the server's time zone
+    FAIL ticket 2: the command line routes PF-5531 the same way
+    FAIL ticket 3: the reported plan: S-1043 (5.1) and S-1047 (3) go in different trailers
+    FAIL ticket 3: dgCompatible says false for every pair of the table, in both orders
+    FAIL ticket 3: dgCompatible with numbers, in both orders
+    FAIL ticket 3: a corrosive loaded first is kept apart from a later dangerous-when-wet shipment
+    FAIL ticket 3: an organic peroxide loaded first is kept apart from a later flammable gas
+    FAIL ticket 3: on a one-vehicle lane the second class waits for the next departure
+    FAIL ticket 3: shipments with several classes: every class of one against every class of the other
+    FAIL ticket 3: each shipment goes into the lowest-numbered vehicle its classes allow
+    FAIL ticket 3: goods without a class travel with anything
+    FAIL ticket 3: one shipment holding two incompatible classes is DG_CONFLICT, whatever the line order
+    FAIL ticket 4: the reported October invoice holds AV-3310 (delivered Saturday 31 October)
+    FAIL ticket 4: the November invoice does not hold AV-3310, and covers 1 to 30 November
+    FAIL ticket 4: the invoice period of every month of 2026 runs from its first to its last day
+    FAIL ticket 4: February in leap and common years, and the 30-day months
+    FAIL ticket 4: a year of deliveries on the first and last day of each month: each on exactly one invoice
+    FAIL ticket 4: deliveries on 31 July, 31 August and 31 December are invoiced in their month
+    FAIL ticket 4: a delivery on the 1st is not on the previous month's invoice
+    FAIL ticket 4: weekend deliveries are invoiced in their delivery month
+    FAIL ticket 4: the command line calendar lists a month up to its last day
+    FAIL ticket 4: the command line invoice for October holds AV-3310
