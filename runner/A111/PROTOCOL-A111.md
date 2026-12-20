@@ -23,12 +23,39 @@ clearly higher than Qwen3 14B alone?
     tokens (about 5 minutes at 13 tokens/s) was cut: 28 requests, about 2.8 of the 4 hours
     (`runner/A110/RESULTS-A110.md`). 1,800,000 ms is the most Claude Code 2.1.346 allows. A reply is at most 8,192
     tokens, which takes under 30 minutes at the speeds seen so far.
+  - **a block on outside traffic for the model's user** (new on 2026-12-20, after A110 S3). In A110 S3, after npm
+    refused to install (offline mode), the model ran `curl` and downloaded a file from npm's registry. "Offline" had
+    meant npm and pip settings only; the Kaggle machine has internet. A probe on Kaggle (CPU kernel, 2026-12-20) found
+    the container without NET_ADMIN or SYS_ADMIN: iptables (nf_tables and legacy) answers "Permission denied", and
+    `unshare` (network namespaces) "Operation not permitted". So the block is in user space:
+    `runner/A111/netblock.c`, built at setup for the uid of user `runner` and listed in `/etc/ld.so.preload`, a
+    root-owned file the model's user cannot change. For that uid only, it refuses every `connect`, `sendto` and
+    `sendmsg` to an address outside loopback (127.0.0.0/8, ::1) and every `getaddrinfo` of a name other than
+    localhost, and logs each refusal to `/var/log/a111-netblock.log`. Root (setup, Ollama, grading) is not affected.
+  - **a network guard** in the fit step: as `runner`, in the model's environment, `curl` by name, by address and over
+    IPv6, Node's `https` and Python's `urllib` must all fail; each must leave a line in the block's log (4 or more in
+    all) and no connection may reach the kernel; Ollama must still answer on localhost. The fit step stops otherwise,
+    and also when the block is not in `/etc/ld.so.preload`. Root's own request to npm's registry is logged, to show
+    the machine itself has internet.
+  - two more record fields: `net_block` (`intact`, or what is wrong) and `blocked_attempts` (refusals during the run).
+  - the network check counts all of 127.0.0.0/8 as loopback, not only 127.0.0.1 (the container's DNS listens on
+    127.0.0.11).
 
-  This last change makes A111's runs differ from A110's, so A111 results and A110 results are not compared.
+  The stream timeout makes A111's runs differ from A110's, so A111 results and A110 results are not compared.
 
   Unchanged from A110: model, Modelfile, Ollama, Claude Code 2.1.346, plugin `6b0699b0`, offline packages, bundled
   skills off, the four guards (offline, skills, skill-call, first message), resumes (3 after an error end, 10 after an
-  early stop), the fit room rule, grading, the overflow rule and the void rule.
+  early stop), the fit room rule, grading and the overflow rule.
+- **Void rule (A111).** As A110 (hidden-test read, the plain run loaded the plugin, a connection outside loopback, a
+  paid or credential error, a model other than `eccode-qwen3-14b`), with two changes:
+  - "A connection outside loopback" means a `connect` to an outside address that reaches the kernel, as strace sees
+    it. With the block in place, such a connection has got past the block (a static binary or a raw system call).
+  - New: a run whose block is not intact at its end (`net_block` other than `intact`) is void.
+  - An attempt the block refused is not a connection: it is counted in `blocked_attempts` and reported, and does not
+    void the run. (In A110 S3 the same attempt reached npm's registry and voided the run.)
+  - The block does not cover a static binary, a raw system call or a service on loopback that fetches for the
+    caller (Ollama's own `pull`, as root, downloads model weights only). The first two reach the kernel and void the
+    run.
 - **The six tasks.** All are dependency-free and route to `/eccode:light`. Untouched scores were measured on Linux on
   16 Dec. Haiku scores about 100% on each (A90, A92, A101).
 
@@ -61,7 +88,9 @@ clearly higher than Qwen3 14B alone?
 - **A110's minisql pair is dropped.** The owner chose to screen tasks instead (16 Dec). A110 closes after its wk-spec
   pair.
 - **Order.** A111 is pushed only after A110 S3 (wk-spec ECCode) has run. A110's setup stops when the branch holds files
-  outside `runner/A104-A110`, so A111's files cannot be on the branch while A110 still runs.
+  outside `runner/A104-A110`, so A111's files cannot be on the branch while A110 still runs. A110 S3 ran on
+  2026-12-19 and was void (the `curl` download); the owner closed A110 on 2026-12-20 without the rerun
+  (`runner/A110/RESULTS-A110.md`).
 - **Launcher:** `runner/A111/a111-kaggle.sh`, at the commit that adds this file. Plan: `runner/A111/kaggle-plan.md`.
 
 ## Local evidence (no GPU; Claude Code 2.1.346 as user `runner`; fake Ollama from `runner/A104/dry/`)
@@ -73,3 +102,10 @@ clearly higher than Qwen3 14B alone?
 | Fit with the new setting | `stream idle timeout in the model's environment: CLAUDE_STREAM_IDLE_TIMEOUT_MS=1800000 (Claude Code's default is 300000)` |
 | Negative test: the setting left out of the model's environment | `STOP: the model's environment lacks CLAUDE_STREAM_IDLE_TIMEOUT_MS=1800000` |
 | Negative test: `screen wk-spec`, then `screen` with no task | `STOP: wk-spec is not a screen task (…)`, then `STOP: screen needs one or more of: …` |
+| Kaggle probe, CPU kernel (no GPU quota), 2026-12-20 | Root; CapEff `a80425fb` (no NET_ADMIN, no SYS_ADMIN). iptables 1.8.10 after `apt-get install`: nf_tables "Permission denied (you must be root)", legacy "can't initialize iptables table `filter'". `unshare -n` and `unshare -rn`: "Operation not permitted". Before any block, a plain user's `curl` to npm's registry: 200 over IPv4; IPv6 has no route. DNS is 127.0.0.11 |
+| Block alone, `LD_PRELOAD` for single commands as `runner` | `curl` by name: exit 6 "Could not resolve host"; by address and over IPv6: exit 7; Node: `ENOTFOUND` by name, `ENETUNREACH` by address; Python: "Name or service not known". `localhost` and 127.0.0.1 answer 200, for `runner` and for root. Every refusal logged |
+| `setup`, `fit` with the block (`/etc/ld.so.preload`) | `network block: /usr/local/lib/a111-netblock.so in /etc/ld.so.preload refuses connections and lookups outside loopback for uid 30033 (runner)`; `network guard: curl-name exit 6 curl-address exit 7 curl-ipv6 exit 7 node exit 1 python exit 1 - refused (4 in the block's log, none reached the kernel); localhost:11434 answers 200`. The fit calls and the skill-call and first-message guards (Claude Code as `runner`, with the block loaded) pass as before |
+| `screen wk-hostile` with a fake model that makes Claude Code run A110 S3's `curl` of the Jest package, then `curl` to npm's address, Node and Python | The tool result: `curl: (6) Could not resolve host`, `curl: (7) Failed to connect to 104.16.6.34`, `ENOTFOUND`, "Name or service not known"; no file written. Record: `net_block` intact, `blocked_attempts` 4, no connection in strace, `void false` |
+| Negative test: the same, plus a raw `connect` system call (Python `ctypes`) to 192.0.2.1, a documentation address | Not refused (it skips the library); strace sees it; `void true`, "connection outside localhost" |
+| Negative test: the block taken out of `/etc/ld.so.preload`, then `fit` | `STOP: network guard: the block is not in /etc/ld.so.preload` |
+| Negative test: the block taken out of `/etc/ld.so.preload`, then a screen run | `void true`, "network block not in /etc/ld.so.preload" |

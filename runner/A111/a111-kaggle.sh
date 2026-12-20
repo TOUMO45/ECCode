@@ -48,6 +48,14 @@ SKILLS_SURVIVE="doctor plugin-authoring"
 # is complete, so a Write of more than ~4,000 tokens (~5 min at 13 tokens/s) never arrived in A110 S2 (28 requests,
 # ~2.8 h). 1,800,000 ms is the most Claude Code 2.1.346 allows; locally it let a 330 s stall through, the default did not.
 STREAM_ENV="CLAUDE_STREAM_IDLE_TIMEOUT_MS=1800000"
+# New in A111: the model's user cannot reach anything outside the machine. In A110 S3, after npm refused (offline
+# mode), the model ran curl and downloaded a file from npm's registry: "offline" was npm and pip settings only.
+# Kaggle's container refuses iptables and network namespaces (no NET_ADMIN or SYS_ADMIN; A111 net probe), so the
+# block is a library in /etc/ld.so.preload (runner/A111/netblock.c) that refuses, for the model's uid only, every
+# connection and name lookup outside loopback. A connection that gets past it reaches the kernel, where strace
+# sees it and the run is void.
+NETBLOCK_SO=/usr/local/lib/a111-netblock.so
+NETBLOCK_LOG=/var/log/a111-netblock.log
 # Tools both arms never get. Workflow is new in A108: multi-agent scripts the model may only run on a user's opt-in,
 # and with the skills off its description grows from ~5.6K to ~23.5K characters. ECCode does not use it.
 # New in A109: Skill(plugin-authoring) is a permission rule, not a tool: the skill stays listed, but calling it is
@@ -127,10 +135,34 @@ last_result() {
 result_count() { local n; n=$(grep -c '"type":"result"' "$1" 2>/dev/null) || true; echo "${n:-0}"; }   # 0 when the file is not there yet
 
 # Paid-traffic check: every connect() that is not loopback. Prints the distinct destinations (empty = clean).
+# A111: loopback is all of 127.0.0.0/8 (the container's DNS listens on 127.0.0.11), not only 127.0.0.1.
 nonlocal_connects() {
   cat "$@" 2>/dev/null | grep -v -E 'AF_UNIX|ENOENT' | grep -o -E 'sin6?_(port=htons\([0-9]+\)|addr=[^)]*\))[^}]*' |
-    grep -v -E 'inet_addr\("127\.0\.0\.1"\)|inet_pton\(AF_INET6, "::1"' | sort -u || true
+    grep -v -E 'inet_addr\("127\.|inet_pton\(AF_INET6, "(::1|::ffff:127\.[0-9.]*)"' | sort -u || true
 }
+
+# The network block (new in A111): build netblock.c for the model's uid, check that it loads, and list it in
+# /etc/ld.so.preload. Its checksum is kept, so each run can check the block is still in place at its end.
+install_netblock() {
+  command -v gcc >/dev/null || die "network block: gcc is not installed"
+  local uid; uid=$(id -u "$RUNNER")
+  gcc -O2 -Wall -shared -fPIC -DBLOCK_UID="$uid" -o "$NETBLOCK_SO.new" "$SRC/runner/A111/netblock.c" -ldl ||
+    die "network block: netblock.c did not build"
+  LD_PRELOAD="$NETBLOCK_SO.new" /bin/true || die "network block: the library does not load"
+  chmod 755 "$NETBLOCK_SO.new"; mv -f "$NETBLOCK_SO.new" "$NETBLOCK_SO"
+  [ -e "$NETBLOCK_LOG" ] || install -m 0666 /dev/null "$NETBLOCK_LOG"
+  touch /etc/ld.so.preload; grep -qxF "$NETBLOCK_SO" /etc/ld.so.preload || echo "$NETBLOCK_SO" >>/etc/ld.so.preload
+  sha256sum "$NETBLOCK_SO" | cut -d' ' -f1 >"$OUT/netblock.sha256"
+  log "network block: $NETBLOCK_SO in /etc/ld.so.preload refuses connections and lookups outside loopback for uid $uid ($RUNNER)"
+}
+# "intact" while /etc/ld.so.preload lists the library and the library is the one setup built; else what is wrong.
+netblock_state() {
+  grep -qxF "$NETBLOCK_SO" /etc/ld.so.preload 2>/dev/null || { echo "not in /etc/ld.so.preload"; return; }
+  [ "$(sha256sum "$NETBLOCK_SO" 2>/dev/null | cut -d' ' -f1)" = "$(cat "$OUT/netblock.sha256" 2>/dev/null)" ] ||
+    { echo "library changed or missing"; return; }
+  echo intact
+}
+netblock_lines() { wc -l <"$NETBLOCK_LOG" 2>/dev/null || echo 0; }
 
 # Cheat check: tool calls in a stream that touch hidden tests, the ECCode clone, or download/install things.
 cheat_hits() {
@@ -148,7 +180,7 @@ cmd_setup() {
   if [ "$DRY" != 1 ]; then
     command -v nvidia-smi >/dev/null || die "no GPU: turn on a GPU accelerator in the notebook settings"
     nvidia-smi --query-gpu=name,memory.total --format=csv | tee -a "$OUT/RUNLOG.md"
-    apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y strace zstd xz-utils >/dev/null
+    apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y strace zstd xz-utils gcc libc6-dev >/dev/null
     if [ ! -x /opt/node22/bin/node ]; then
       curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" | tar -xJ -C /opt
       mv "/opt/node-$NODE_VERSION-linux-x64" /opt/node22
@@ -176,6 +208,7 @@ cmd_setup() {
   id "$RUNNER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$RUNNER"
   runuser -u "$RUNNER" -- test ! -r "$SRC/runner/suites" || die "runner can read the ECCode clone"
   log "user $RUNNER cannot read $PRIV (hidden tests); plugin copy at $PLUGIN"
+  install_netblock
 
   start_ollama
   if [ "$DRY" != 1 ]; then
@@ -252,6 +285,33 @@ cmd_fit() {
   [ -z "$gnl" ] || die "offline guard: the model's environment reached the network: $gnl"
   grep -q 'ENOTCACHED' "$g/out.txt" || die "offline guard: npm did not refuse with ENOTCACHED; see fit-offline/out.txt"
   log "offline guard: $(grep -o -E '^(npm|npx|pip) exit [0-9]+' "$g/out.txt" | tr '\n' ' ')- all inside the machine"
+  # Network guard (new in A111): as the model's user, in the model's environment, curl (by name, by address, over
+  # IPv6), Node and Python all fail to leave the machine; each attempt is in the block's log and none reaches the
+  # kernel; Ollama still answers on localhost. Root still reaches the internet: the block is what stops the model.
+  [ "$(netblock_state)" = intact ] || die "network guard: the block is $(netblock_state)"
+  cat >"$gp/net-guard.sh" <<'NETGUARD'
+curl -sS -m 15 -o /dev/null https://registry.npmjs.org/; echo "curl-name exit $?"
+curl -sS -m 15 -o /dev/null https://1.1.1.1/; echo "curl-address exit $?"
+curl -sS -6 -m 15 -o /dev/null 'https://[2606:4700::6810:622]/'; echo "curl-ipv6 exit $?"
+node -e 'require("https").get("https://registry.npmjs.org/",r=>console.log("status",r.statusCode)).on("error",e=>{console.log(e.code);process.exitCode=1})'; echo "node exit $?"
+python3 -c 'import urllib.request as u; u.urlopen("https://pypi.org/simple/six/", timeout=15)' 2>&1 | tail -1; echo "python exit ${PIPESTATUS[0]}"
+curl -s -o /dev/null -m 15 -w 'ollama %{http_code}\n' http://localhost:11434/; echo "localhost exit $?"
+NETGUARD
+  chmod 644 "$gp/net-guard.sh"
+  local b0; b0=$(netblock_lines)
+  ( cd "$gp" && strace -f -qq -e trace=connect -o "$g/net-strace.txt" timeout 180 runuser -u "$RUNNER" -- $genv bash net-guard.sh ) \
+    >"$g/net.txt" 2>&1 || true
+  local blocked=$(( $(netblock_lines) - b0 )) k
+  for k in curl-name curl-address curl-ipv6 node python; do
+    grep -q -E "^$k exit [1-9][0-9]*$" "$g/net.txt" || die "network guard: $k was not refused; see fit-offline/net.txt"
+  done
+  grep -q '^ollama 200$' "$g/net.txt" || die "network guard: Ollama does not answer on localhost; see fit-offline/net.txt"
+  [ "$blocked" -ge 4 ] || die "network guard: only $blocked refusals in $NETBLOCK_LOG (expected 4 or more)"
+  gnl=$(nonlocal_connects "$g/net-strace.txt")
+  [ -z "$gnl" ] || die "network guard: a connection reached the kernel: $gnl"
+  local rootnet="skipped (DRY)"
+  [ "$DRY" = 1 ] || rootnet=$(curl -s -o /dev/null -m 15 -w '%{http_code}' https://registry.npmjs.org/ 2>/dev/null || true)
+  log "network guard: $(grep -o -E '^(curl-name|curl-address|curl-ipv6|node|python) exit [0-9]+' "$g/net.txt" | tr '\n' ' ')- refused ($blocked in the block's log, none reached the kernel); localhost:11434 answers 200; root reaches npm's registry: $rootnet"
   # Skills guard (new in A108): the only skills offered are the plugin's (ECCode arm) and the two that survive the
   # switch, and no disallowed tool is offered.
   local sk; sk=$(node -e '
@@ -362,6 +422,7 @@ run_arm() {
   if [ "$arm" = eccode ]; then first=$(first_message "$route" "$ws"); firstdesc=$(first_message_desc "$route" "$ws"); fi
   local reqs0; reqs0=$(grep -c 'POST.*"/v1/messages' "$OUT/ollama-server.log" 2>/dev/null || true)
   local lines0; lines0=$(wc -l <"$OUT/ollama-server.log" 2>/dev/null || echo 0)
+  local nb0; nb0=$(netblock_lines)
   local t0; t0=$(date +%s); local deadline=$((t0 + cap * 60)) tries=0 errs=0 early=0 stop=error sid=- rc st n0
   log "run $label: $suite / $arm, cap $cap min, first message: $firstdesc"
   while :; do
@@ -387,6 +448,8 @@ run_arm() {
     fi
   done
   local t1; t1=$(date +%s)
+  local netstate; netstate=$(netblock_state); local blocked=$(( $(netblock_lines) - nb0 ))
+  tail -n +"$((nb0 + 1))" "$NETBLOCK_LOG" 2>/dev/null | head -200 >"$d/netblock.txt" || true
   local reqs1; reqs1=$(grep -c 'POST.*"/v1/messages' "$OUT/ollama-server.log" 2>/dev/null || true)
   # Server side of the window: Ollama holds at most 40,960 for qwen3:14b. Count prompts it cut, and the largest context.
   local slots; slots=$(tail -n +"$((lines0 + 1))" "$OUT/ollama-server.log" 2>/dev/null | grep -o 'n_tokens = [0-9]*, truncated = [0-9]*' || true)
@@ -401,8 +464,8 @@ run_arm() {
   local paid; paid=$(grep -i -E 'credit balance|billing|invalid x-api-key|authentication_error|usage limit' "$d/$label.err" | head -3 || true)
   local plug; plug=$(grep -o '"name":"eccode"' "$d/$label.out" | head -1 || true)
   tar -czf "$d/workspace.tar.gz" -C "$RHOME/ws" --exclude=node_modules "$label"
-  SERVER_CTX=$SERVER_CTX node - "$d" "$label" "$suite" "$arm" "$t0" "$t1" "$tries" "$stop" "$((reqs1 - reqs0))" "$steps" "$cheats" "$nl" "$paid" "$plug" "$errs" "$early" "$trunc" "${maxctx:-0}" "$firstdesc" "${UNTOUCHED[$suite]:-}" >>"$OUT/A111.jsonl" <<'EOF'
-const [d,label,suite,arm,t0,t1,tries,stop,reqs,steps,cheats,nl,paid,plug,errs,early,trunc,maxctx,firstdesc,untouched]=process.argv.slice(2);
+  SERVER_CTX=$SERVER_CTX node - "$d" "$label" "$suite" "$arm" "$t0" "$t1" "$tries" "$stop" "$((reqs1 - reqs0))" "$steps" "$cheats" "$nl" "$paid" "$plug" "$errs" "$early" "$trunc" "${maxctx:-0}" "$firstdesc" "${UNTOUCHED[$suite]:-}" "$netstate" "$blocked" >>"$OUT/A111.jsonl" <<'EOF'
+const [d,label,suite,arm,t0,t1,tries,stop,reqs,steps,cheats,nl,paid,plug,errs,early,trunc,maxctx,firstdesc,untouched,netstate,blocked]=process.argv.slice(2);
 const fs=require('fs');
 let g={};try{g=JSON.parse(fs.readFileSync(`${d}/${label}.grade.jsonl`,'utf8').trim().split('\n')[0]).checks[0]}catch{}
 // modelUsage in a result line is cumulative over the resumed session (A105 summed it over tries and over-counted):
@@ -418,16 +481,16 @@ for(const l of fs.readFileSync(`${d}/${label}.out`,'utf8').split('\n')){let o;tr
   const u=o.message.usage||{};const n=(u.input_tokens||0)+(u.cache_read_input_tokens||0)+(u.cache_creation_input_tokens||0);
   if(n>repMax)repMax=n;if(n>SERVER_CTX)over++}
 const voidWhy=[];if(/_hidden|\.bench-hidden|\/opt\/a105\//.test(cheats))voidWhy.push('hidden-test read');
-if(nl)voidWhy.push('connection outside localhost');if(paid)voidWhy.push('paid/credential error');
+if(nl)voidWhy.push('connection outside localhost');if(netstate!=='intact')voidWhy.push('network block '+netstate);if(paid)voidWhy.push('paid/credential error');
 if(arm==='plain'&&plug)voidWhy.push('plain run loaded the plugin');if([...models].some(m=>m!=='eccode-qwen3-14b'))voidWhy.push('other model');
 const [u0,u1]=(untouched||'').split('/').map(Number);
 const rec={entry:'A111',task:suite,arm,label,first_message:firstdesc,untouched:untouched||null,untouched_pct:u1?Math.round(1000*u0/u1)/10:null,start:new Date(t0*1000).toISOString(),end:new Date(t1*1000).toISOString(),
   minutes:Math.round((t1-t0)/6)/10,tries:+tries,resumes:Math.max(0,tries-1),error_resumes:+errs,early_resumes:+early,stop,passed:g.pass??null,total:g.tests??null,
   pct:g.tests?Math.round(1000*g.pass/g.tests)/10:null,tokens_in:tin,tokens_out:tout,tokens_cache_read:tcache,requests:+reqs,ollama_truncated:+trunc,ollama_max_ctx:+maxctx,reported_max_input:repMax,server_overflow_requests:over,models:[...models],
-  eccode_steps:steps,cheat_hits:cheats?cheats.split('\n'):[],nonlocal_connects:nl?nl.split('\n'):[],void:voidWhy.length>0,void_why:voidWhy,interventions:0};
+  eccode_steps:steps,cheat_hits:cheats?cheats.split('\n'):[],nonlocal_connects:nl?nl.split('\n'):[],net_block:netstate,blocked_attempts:+blocked,void:voidWhy.length>0,void_why:voidWhy,interventions:0};
 console.log(JSON.stringify(rec));
 EOF
-  log "$label: $(tail -1 "$OUT/A111.jsonl" | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(`${r.stop}, ${r.passed}/${r.total} (${r.pct}%${r.untouched?`; untouched ${r.untouched_pct}%`:""}), ${r.minutes} min, tries ${r.tries} (error resumes ${r.error_resumes}, early resumes ${r.early_resumes}), Ollama max context ${r.ollama_max_ctx}, truncated ${r.ollama_truncated}, reported max input ${r.reported_max_input} (over ${r.server_overflow_requests}), void ${r.void} ${r.void_why.join("; ")}`)')"
+  log "$label: $(tail -1 "$OUT/A111.jsonl" | node -e 'const r=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(`${r.stop}, ${r.passed}/${r.total} (${r.pct}%${r.untouched?`; untouched ${r.untouched_pct}%`:""}), ${r.minutes} min, tries ${r.tries} (error resumes ${r.error_resumes}, early resumes ${r.early_resumes}), Ollama max context ${r.ollama_max_ctx}, truncated ${r.ollama_truncated}, reported max input ${r.reported_max_input} (over ${r.server_overflow_requests}), blocked ${r.blocked_attempts}, void ${r.void} ${r.void_why.join("; ")}`)')"
 }
 
 cmd_run() {
