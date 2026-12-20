@@ -1,0 +1,21 @@
+{
+  "id": "cal-cart",
+  "title": "cal-cart: shopping cart pricing with 6 reported bugs (40 hidden tests)",
+  "order": 1,
+  "track": "brownfield",
+  "prompt": "This repository is `tillsum`, the pricing rules of a web shop's shopping cart (see README.md). `docs/RULES.md` is its contract: where the code and RULES.md disagree, RULES.md is right.\n\nYour job: fix the six problems reported below. Each report is a separate problem. Everything else must keep working as RULES.md describes. Keep the public API: the names that `index.js` exports, their arguments and their answers.\n\n`npm test` shows some failures; it must pass when you are done.\n\nNo one is available to answer questions: work on your own until the whole job is done.\n\n## Reported problems\n\nThe first two come from a code review. The other four come from team messages: they say what people saw, not what causes it, and the cause may sit in a different file from the one you would look at first.\n\n1. `lines()` lists the lines sorted by sku, not in the order they were added.\n2. `percentOff` rounds 199.5 cents down; RULES.md says half up.\n3. **Support:** \"A customer with exactly 50.00 in her cart was charged shipping. The site says shipping is free from 50.00.\"\n4. **Support:** \"The cart shows the same product on two lines.\"\n5. **Finance:** \"Customers in the north pay 20% tax on books. Books are 5% there.\"\n6. **Marketing:** \"With 'buy 2, get 1 free', a customer who bought 2 got one free.\"\n",
+  "fairTests": 40,
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js",
+      "timeoutMs": 600000
+    }
+  ],
+  "origin": {
+    "benchmark": "ECCode",
+    "project": "cal-cart",
+    "as": "A113 calibrated task: six independent bugs in small shopping cart pricing rules, two with a failing visible test",
+    "written": "2026-12-20, PROTOCOL A113"
+  }
+}

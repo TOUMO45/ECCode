@@ -1,0 +1,9 @@
+{
+  "edits": [
+    {
+      "file": "src/cart.js",
+      "find": "lines() {\n      return items.map(view);",
+      "replace": "lines() {\n      return [...items].sort((a, b) => (a.sku < b.sku ? -1 : 1)).map(view);"
+    }
+  ]
+}
