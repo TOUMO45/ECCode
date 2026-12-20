@@ -1,8 +1,9 @@
-# A110 RESULTS (in progress)
+# A110 RESULTS (closed)
 
-**Status:** S1 passed every check. S2 (wk-spec, plain) scored 0/119 at the cap. S3 (wk-spec, ECCode) scored 0/119 at
-the cap and is **void**: the model downloaded a file from the internet with `curl`. The rule for a void run is "rerun
-once, then report"; the owner decides whether to rerun S3 or close A110 without it (see "Where the pair stands").
+**Status: closed on 2026-12-20, by the owner's choice, without the rerun of S3.** S1 passed every check. S2 (wk-spec,
+plain) scored 0/119 at the cap. S3 (wk-spec, ECCode) scored 0/119 at the cap and is **void**: the model downloaded a
+file from the internet with `curl`. **Verdict: no comparable pair.** On record, both arms scored 0/119. The network
+fix goes into A111.
 
 ## S1: setup and checks (2026-12-16 15:01-15:16 UTC, about 15 GPU minutes, `kaggle/S1/`)
 This was a Kaggle notebook on GPU T4 x2 with internet on, private, on the owner's account, pushed through the
@@ -141,4 +142,18 @@ one of the four hours (S2: 28 such requests, about 2.8 hours). Most writes here 
   above stays open and a second `curl` would void it again.
 - On record now: plain 0/119 (valid), ECCode 0/119 (void). The download did not change the ECCode score. wk-spec has
   now scored 0/119 in all four measured runs (A109 and A110, both arms).
-- The owner decides: rerun S3 under the rule, or close A110 here with S3 void and carry the network fix into A111.
+- The owner chose, on 2026-12-20, to close A110 here with S3 void, without the rerun, and to carry the network fix
+  into A111.
+
+## Verdict
+- **No comparable pair.** The plain run is valid at 0/119; the ECCode run is void at 0/119. Under the A104 rules this
+  is neither a lift nor a measured "no lift". Skipping the rerun is a departure from the written rule ("rerun once,
+  then report"), made by the owner and recorded here.
+- **The A110 change did what it was for.** The ECCode main agent read SPEC.md before its first write, on the real
+  model, which no ECCode main agent did in A105-A109. It did not make the code score: the final file breaks R1, and
+  with R1 fixed it still scores 0.
+- **wk-spec is out of reach for this model, on both arms.** All four measured runs (A109 and A110, plain and ECCode)
+  scored 0/119. The next step is A111: a plain screen of easier tasks, to find two with room for a lift.
+- **Two harness lessons carry into A111.** The stream idle timeout (S2) is raised to 30 minutes. The machine is not
+  offline (S3): A111 must block outside traffic for the model's user, and its offline guard must prove it with a tool
+  other than npm and pip.
