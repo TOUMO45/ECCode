@@ -27,7 +27,7 @@ What the model did wrong in those runs, and how this design answers it:
 - A grade that gives partial credit: each bug is worth the same number of tests, and fixing one bug never
   depends on fixing another.
 - The same measurement as A104-A112 otherwise: the same model, Modelfile, harness, guards, void and floor rules,
-  and A104's lift rules for the pairs.
+  and A104's lift rules for the pairs, plus the owner's real-fix rule.
 - A pre-registered entry (A113) that runs a screen and then the pairs within this week's GPU quota.
 
 ## Non-goals
@@ -42,8 +42,9 @@ What the model did wrong in those runs, and how this design answers it:
   them, the comparison would be biased toward ECCode. The pairs run plain again.
 - **Changing a task after seeing a Qwen result in the same entry.** A change to a task, the harness or the rules
   after the first measured run starts a new entry.
-- **A "do nothing" win.** The untouched score is about 25%, below any qualifying plain score. An ECCode arm that
-  does nothing therefore scores below plain.
+- **A "do nothing" win.** The untouched score is about 25%, below any qualifying plain score. A new plain run in a
+  pair can still break the code. The real-fix rule (see "Sessions and rules") stops an ECCode run that changed
+  nothing from counting as a lift.
 - **Leaked hidden tests.** The hidden tests never enter the workspace. A read of `.bench-hidden` voids a run, as
   before.
 - **Personal data in the public repo** (owner names, the Kaggle account name, emails).
@@ -159,25 +160,31 @@ Two more checks follow:
   fewer than two qualify, stop and ask the owner.
 - **Pairs, as A104:** each pair is one plain run and one ECCode run on the same task, both new.
   - The first pair runs plain first on the first task and ECCode first on the second task.
-  - A second pair runs only when the first pair differs by 5 or more points either way, with the arm order
-    reversed.
-- **Verdicts, as A104:**
+  - **A real fix (the owner's rule, new in A113).** A pair counts **for ECCode** only when ECCode leads by 5 or
+    more points **and** the ECCode run itself scores at least untouched + 5 points (12/40 or more). A pair counts
+    **against ECCode** when plain leads by 5 or more points. Any other pair is **even**. This includes an ECCode run
+    that leads only because the plain run broke the code while ECCode changed nothing.
+  - A second pair runs only when the first pair counts for or against ECCode, with the arm order reversed.
+- **Verdicts, A104's with the real-fix rule:**
   - no room: plain scores 95% or more;
-  - clear lift: ECCode leads by 5 or more points in each of 2 pairs;
-  - signal: only one pair with 5 or more points;
-  - no lift: under 5 points, or ECCode lower;
+  - clear lift: both pairs count for ECCode;
+  - signal: one pair counts for ECCode;
+  - no lift: no pair counts for ECCode;
   - void: rerun once, then report.
 - **Verdicts are per task.** `RESULTS-A113.md` gives each task's verdict. A113 claims that ECCode lifts Qwen3 14B on
   small tasks only if both tasks show a clear lift. Otherwise it reports the two verdicts and makes no combined
   claim. S3 runs only for the tasks whose first pair calls for a second.
 - **Pairs and the floor:** A104's void rule applies to pair runs. A pair run with `server_overflow_requests` above 0
-  is reported and counted, not rerun. The open question below covers a pair run that scores below untouched.
+  is reported and counted, not rerun. A pair run below untouched is counted as it scored, under the real-fix
+  rule above.
 - **If Qwen scores 0 on all four in S1**, A113 stops there. The next step, the owner's, is a stronger model.
 
 ## Decided by the owner
 - Write new small tasks, not cut-down old ones (2026-12-20).
 - The design as written above, including the 45-minute cap, the plain-only screen, new plain runs in the pairs,
   and A104's lift rules.
+- A pair counts for ECCode only when the ECCode run itself fixed something, scoring 12/40 or more ("Require a real
+  fix", 2026-12-20).
 
 ## Settled after the builder check (the builder's calls; the owner can change them)
 - The suites live at `runner/suites/cal-*`, and the allow-list grows to match (see "Harness"). This document lives
@@ -185,11 +192,6 @@ Two more checks follow:
 - Ties in the choice are broken by screen order.
 - Verdicts are per task, and a combined claim needs a clear lift on both.
 - Overflow in a pair run is reported, not voided.
-
-## Open: the owner's
-- **A "lift" from doing nothing in a pair.** The pairs run plain again, and plain Qwen broke the code in 2 of 3
-  A112 runs. If a new plain run scores 0/40 and the ECCode run changes nothing (10/40), A104's rule as written
-  counts ECCode 25 points ahead.
 
 ## Left to the builder
 - Each domain's code, the choice of each bug within the three kinds, and the wording of reports and tests.
