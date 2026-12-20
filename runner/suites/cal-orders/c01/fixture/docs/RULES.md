@@ -49,3 +49,19 @@ the order (for `listOrders`, the page). On an error the body is `{ error: code }
   the first `offset` orders (default 0) and then holds at most `limit` orders (default 20, at most 100).
   `total` is the number of all orders. A `limit` that is not a whole number from 1 to 100, or an `offset` that
   is not a whole number of 0 or more, is 400 `invalid_page`.
+
+## Helpers
+
+`index.js` also exports the parts the handlers are built from. Each follows the rules above.
+
+- `createStore()` gives an empty store of records:
+  - `insert(rec)` saves a new record with the next id ("o1", "o2", ...) and returns it with its `id`;
+  - `get(id)` returns the record, or `null` if there is none with this id;
+  - `all()` returns all the records, in the order they were inserted;
+  - `replace(id, rec)` replaces the whole record, and `patch(id, fields)` changes only the given fields and keeps
+    the others. Both keep the `id` and return the new record, or `null` if there is none with this id.
+  - The store hands out copies: changing a record it returned does not change the store.
+- `isSku(s)`, `isQuantity(n)` and `isAddress(a)` are true for a SKU, a quantity and an address as described under
+  Values, and false for anything else. They never throw.
+- `lineTotal(unitCents, qty)` gives the amount of one line: `unitCents` times `qty`.
+- `sumCents(list)` gives the sum of a list of amounts, 0 for an empty list.

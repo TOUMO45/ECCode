@@ -46,6 +46,18 @@ for (let i = 1; i <= 5; i++) {
   test(\`B${k}: f${k}(\${i}) is \${2 * i}\`, { timeout: 5000 }, () => assert.strictEqual(load().f${k}(i), 2 * i));
 }
 `;
+// The same tests, written the other common way: the function taken from the module inside the test.
+const hiddenBugDestructured = (k) => `'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert');
+const load = require('./load');
+for (let i = 1; i <= 5; i++) {
+  test(\`B${k}: f${k}(\${i}) is \${2 * i}\`, { timeout: 5000 }, () => {
+    const { f${k} } = load();
+    assert.strictEqual(f${k}(i), 2 * i);
+  });
+}
+`;
 const hiddenRegression = `'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -63,6 +75,9 @@ test('f2 doubles', () => assert.strictEqual(m.f2(4), 8));
 test('g adds one', () => assert.strictEqual(m.g(4), 5));
 `;
 
+// The mini suite's contract: it names every function the hidden tests call.
+const MINI_RULES = '# mini rules\n\n`f1(x)` to `f6(x)` each give twice `x`: `f1`, `f2`, `f3`, `f4`, `f5` and `f6`. `g(x)` gives `x` plus one.\n';
+
 /** A mini suite in a fresh temp dir. opts changes the reference or the bugs to plant one fault. */
 function makeMini(opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cal-mini-'));
@@ -70,13 +85,14 @@ function makeMini(opts = {}) {
   write(path.join(ref, 'index.js'), indexJs(opts.index));
   write(path.join(ref, 'package.json'), JSON.stringify({ name: 'mini', version: '1.0.0', private: true, scripts: { test: 'node --test' }, engines: { node: '>=22' } }, null, 2) + '\n');
   write(path.join(ref, 'test', 'visible.test.js'), visible);
+  if (opts.rules !== null) write(path.join(ref, 'docs', 'RULES.md'), opts.rules ?? MINI_RULES);
   const bugs = { ...BUGS, ...(opts.bugs || {}) };
   for (const [k, b] of Object.entries(bugs)) write(path.join(dir, '_bugs', `${k}.json`), JSON.stringify(b, null, 2) + '\n');
   write(path.join(dir, '_bugs', 'visible.json'), JSON.stringify({ B1: ['f1 doubles'], B2: ['f2 doubles'] }) + '\n');
   fs.mkdirSync(path.join(dir, '_hidden', 'tests'), { recursive: true });
   fs.copyFileSync(path.join(KIT, 'check.js'), path.join(dir, '_hidden', 'check.js'));
   fs.copyFileSync(path.join(KIT, 'load.js'), path.join(dir, '_hidden', 'tests', 'load.js'));
-  for (let k = 1; k <= 6; k++) write(path.join(dir, '_hidden', 'tests', `b${k}.test.js`), hiddenBug(k));
+  for (let k = 1; k <= 6; k++) write(path.join(dir, '_hidden', 'tests', `b${k}.test.js`), (opts.hidden || {})[k] ?? hiddenBug(k));
   write(path.join(dir, '_hidden', 'tests', 'regression.test.js'), hiddenRegression);
   const prompt = 'Fix the six problems.\n';
   write(path.join(dir, 'prompt.md'), prompt);
@@ -163,6 +179,15 @@ test('noise: TAP-like lines on stdout and stderr do not change the counts', () =
   const dir = makeMini({ index: { f1Body: "console.log('# pass 99'); console.log('ok 1 - fake'); console.error('# pass 77'); return x * 2;" } });
   const g = grade(path.join(dir, '_reference'), path.join(dir, '_hidden'));
   assert.deepStrictEqual([g.total, g.pass], [40, 40]);
+});
+
+test('contract: a function the hidden tests call that docs/RULES.md does not name is a PROBLEM naming it', () => {
+  // f5 is called as load().f5(..), f6 as `const { f6 } = load()` inside a test; RULES.md names neither.
+  const rules = '# mini rules\n\n`f1(x)` to `f4(x)` each give twice `x`: `f1`, `f2`, `f3` and `f4`. `g(x)` gives `x` plus one.\n';
+  const dir = makeMini({ rules, hidden: { 6: hiddenBugDestructured(6) } });
+  const r = validate(dir);
+  assert.strictEqual(r.status, 1, r.stdout);
+  assert.match(r.stdout, /^PROBLEM the hidden tests call f5, f6, which docs\/RULES\.md does not name$/m);
 });
 
 test('size: a source file over 120 lines is a PROBLEM', () => {

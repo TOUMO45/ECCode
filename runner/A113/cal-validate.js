@@ -12,7 +12,9 @@
 //     prompt.md is 1,800 characters or fewer;
 //  6. _hidden/check.js and _hidden/tests/load.js are the kit's files, byte for byte;
 //  7. hidden test names are unique, grouped B1..B6 (5 each) and regression (10);
-//  8. the reference passes 40/40 under other time zones.
+//  8. the reference passes 40/40 under other time zones;
+//  9. the contract: each of the project's functions that a hidden test calls is named in docs/RULES.md (inside
+//     backticks), since the prompt says RULES.md wins over the code.
 // Grading copies the project to a temp dir with the suite's _hidden as .bench-hidden, as runner/scripts/regrade.js
 // does, and counts the "# tests" and "# pass" lines as regrade.js does. Prints `valid` last, or PROBLEM lines.
 const fs = require('node:fs');
@@ -33,6 +35,20 @@ const sum = (output, k) => {
 };
 const topLevel = (output) =>
   [...output.matchAll(/^(not ok|ok) \d+ - (.*)$/gm)].map((m) => ({ pass: m[1] === 'ok', name: m[2].replace(/\\#/g, '#') }));
+// Ways a suite's source defines a function: `function f(`, `exports.f =`, `const f = (..) =>`, a method `f(..) {`,
+// and a property `f: (..) =>`. Check 9 only asks RULES.md to name the names that both a hidden test calls and the
+// source defines, so a keyword such as `if (..) {` caught by the method pattern does no harm.
+const ID = '[A-Za-z_$][\\w$]*';
+const DEFINITIONS = [
+  new RegExp(`\\bfunction\\s+(${ID})\\s*\\(`, 'g'),
+  new RegExp(`\\bexports\\.(${ID})\\s*=`, 'g'),
+  new RegExp(`\\b(?:const|let|var)\\s+(${ID})\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|${ID}\\s*=>)`, 'g'),
+  new RegExp(`^\\s*(?:async\\s+)?(${ID})\\s*\\([^)]*\\)\\s*\\{`, 'gm'),
+  new RegExp(`\\b(${ID})\\s*:\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|${ID}\\s*=>)`, 'g'),
+];
+const CALLS = new RegExp(`\\.(${ID})\\s*\\(`, 'g');
+const DESTRUCTURED = /\{([^{}]*)\}\s*=\s*load\(\)/g;
+
 const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
 /** Grade a project with a suite's hidden dir, as regrade.js does. */
@@ -221,6 +237,35 @@ function validate(suiteDir) {
       const t = grade(ref, hidden, { TZ: tz });
       say(`8. reference under TZ=${tz}: ${t.pass}/${t.total}`);
       if (t.pass !== TOTAL || t.total !== TOTAL) problem(`the reference scores ${t.pass}/${t.total} under TZ=${tz}`);
+    }
+
+    // 9. The contract names every function of the project that the hidden tests call.
+    const rulesFile = path.join(ref, 'docs', 'RULES.md');
+    if (!fs.existsSync(rulesFile)) problem('the reference has no docs/RULES.md');
+    else {
+      const spans = fs.readFileSync(rulesFile, 'utf8').split('`').filter((_, i) => i % 2 === 1);
+      const inRules = (n) => spans.some((t) => new RegExp(`(^|[^\\w$])${n.replace(/\$/g, '\\$')}($|[^\\w$])`).test(t));
+      const defined = new Set();
+      for (const p of files(ref).filter((f) => f === 'index.js' || /^src\/[^/]+\.js$/.test(f))) {
+        const text = fs.readFileSync(path.join(ref, p), 'utf8');
+        for (const re of DEFINITIONS) for (const m of text.matchAll(re)) defined.add(m[1]);
+      }
+      const called = new Set();
+      const testsDir = path.join(hidden, 'tests');
+      for (const f of fs.readdirSync(testsDir).filter((x) => x.endsWith('.test.js'))) {
+        const text = fs.readFileSync(path.join(testsDir, f), 'utf8');
+        for (const m of text.matchAll(CALLS)) called.add(m[1]);
+        for (const m of text.matchAll(DESTRUCTURED)) {
+          for (const part of m[1].split(',')) {
+            const n = part.split(':')[0].trim();
+            if (n) called.add(n);
+          }
+        }
+      }
+      const used = [...called].filter((n) => defined.has(n)).sort();
+      const missing = used.filter((n) => !inRules(n));
+      say(`9. contract: docs/RULES.md names ${used.length - missing.length} of the ${used.length} functions the hidden tests call`);
+      if (missing.length) problem(`the hidden tests call ${missing.join(', ')}, which docs/RULES.md does not name`);
     }
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
