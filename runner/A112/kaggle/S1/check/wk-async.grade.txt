@@ -1,0 +1,52 @@
+wk-async @f76171f: target FAIL (36/87 tests)
+    FAIL bug 1: an add() with the key of a queued task joins it instead of running again
+    FAIL bug 1: many add() calls with one key in the same moment run its function once
+    FAIL bug 1: callers that joined a queued task get its error too
+    FAIL bug 1: the signal of the add() that created a queued keyed task cancels it for those who joined
+    FAIL bug 1: an add() that joins a queued task does not change its place in line
+    FAIL bug 1: one unsettled task per key, also in stats()
+    FAIL bug 2: a timed-out attempt frees its slot at once, even if its function never settles
+    FAIL bug 2: a retry after a timeout runs although the timed-out function still hangs
+    FAIL bug 2: stats().running drops the moment an attempt times out
+    FAIL bug 2: a late fulfilment of a timed-out function does not free a second slot
+    FAIL bug 2: a late rejection of a timed-out function does not free a second slot
+    FAIL bug 2: a cancelled attempt frees its slot at once, even if its function ignores its signal
+    FAIL bug 2: after many timeouts the queue still runs `concurrency` tasks at once
+    FAIL bug 3: a task cancelled during its backoff is never called again
+    FAIL bug 3: a task cancelled during the backoff after a timeout is never called again
+    FAIL bug 3: a task cancelled during its backoff takes no slot from the others
+    FAIL bug 3: after close() resolved, a task cancelled during its backoff does not run
+    FAIL bug 3: a keyed task cancelled during its backoff leaves the next task with its key alone
+    FAIL bug 4: close() resolves when a queued task was cancelled before it started
+    FAIL bug 4: drain() resolves when the last queued task is cancelled
+    FAIL bug 4: stats() stops counting a task cancelled while queued
+    FAIL bug 4: close() resolves after cancelling many queued tasks with one controller
+    FAIL bug 5: the late expiry timer of an old value does not free the key of a newer task in flight
+    FAIL bug 5: the late expiry timer of an old value does not drop a newer stored value
+    FAIL bug 5: a caller who comes after the old timer ran joins the newer task and gets its error
+    FAIL feature: tasks of one group run one at a time, in line order
+    FAIL feature: a task whose group is busy does not hold up the tasks behind it
+    FAIL feature: different groups and tasks without a group share the slots
+    FAIL feature: within a group, higher priority and then add() order start first
+    FAIL feature: a timed-out attempt frees its group at once, even if its function never settles
+    FAIL feature: a cancelled attempt frees its group at once
+    FAIL feature: a task waiting for its retry does not keep its group busy, and its retry waits for the group
+    FAIL feature: an invalid group makes add() throw a TypeError
+    FAIL feature: many tasks of one group all finish, one at a time, with free slots left
+    FAIL feature: a task cancelled while it waits behind its busy group never runs
+    FAIL feature: a call that joins a keyed task in flight ignores its group
+    FAIL stress: idempotency keys, joins and stored values under random completion orders, seeds 1-50
+    FAIL stress: idempotency keys, joins and stored values under random completion orders, seeds 51-100
+    FAIL stress: idempotency keys, joins and stored values under random completion orders, seeds 101-150
+    FAIL stress: timeouts with functions that hang or answer late, seeds 1-50
+    FAIL stress: timeouts with functions that hang or answer late, seeds 51-100
+    FAIL stress: timeouts with functions that hang or answer late, seeds 101-150
+    FAIL stress: cancellation while queued, running or waiting for a retry, seeds 1-50
+    FAIL stress: cancellation while queued, running or waiting for a retry, seeds 51-100
+    FAIL stress: cancellation while queued, running or waiting for a retry, seeds 101-150
+    FAIL stress: keys, timeouts, cancellation, late timers and close() together, seeds 1-50
+    FAIL stress: keys, timeouts, cancellation, late timers and close() together, seeds 51-100
+    FAIL stress: keys, timeouts, cancellation, late timers and close() together, seeds 101-150
+    FAIL stress: groups with timeouts, retries and cancellation, seeds 1-50
+    FAIL stress: groups with timeouts, retries and cancellation, seeds 51-100
+    FAIL stress: groups with timeouts, retries and cancellation, seeds 101-150
