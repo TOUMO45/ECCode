@@ -1,0 +1,9 @@
+{
+  "edits": [
+    {
+      "file": "src/handlers.js",
+      "find": "if (order.status !== 'open') return fail(409, 'invalid_state');\n      return ok(200, store.replace(id, { ...order, status: 'cancelled' }));",
+      "replace": "if (order.status === 'cancelled') return fail(409, 'invalid_state');\n      return ok(200, store.replace(id, { ...order, status: 'cancelled' }));"
+    }
+  ]
+}
