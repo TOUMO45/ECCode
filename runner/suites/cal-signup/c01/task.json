@@ -1,0 +1,21 @@
+{
+  "id": "cal-signup",
+  "title": "cal-signup: a sign-up form check with 6 reported bugs (40 hidden tests)",
+  "order": 1,
+  "track": "brownfield",
+  "prompt": "This repository is `joinform`, the check of a web shop's sign-up form (see README.md). `docs/RULES.md` is its contract: where the code and RULES.md disagree, RULES.md is right.\n\nYour job: fix the six problems reported below. Each report is a separate problem. Everything else must keep working as RULES.md describes. Keep the public API: the names that `index.js` exports, their arguments and their answers.\n\n`npm test` shows some failures; it must pass when you are done.\n\nNo one is available to answer questions: work on your own until the whole job is done.\n\n## Reported problems\n\nThe first two come from a code review. The other four come from team messages: they say what people saw, not what causes it, and the cause may sit in a different file from the one you would look at first.\n\n1. `isEmail` rejects addresses with a plus sign, such as a+b@x.io.\n2. `passwordProblem` says an 8-character password is too short.\n3. **App team:** \"The form shows the password error above the username error.\"\n4. **Support:** \"Two people signed up as 'Anna' and 'anna'.\"\n5. **Support:** \"People who paste their email address get 'invalid email'.\"\n6. **Support:** \"A customer was told she is too young on her 18th birthday.\"\n",
+  "fairTests": 40,
+  "hiddenChecks": [
+    {
+      "id": "target",
+      "command": "node .bench-hidden/check.js",
+      "timeoutMs": 600000
+    }
+  ],
+  "origin": {
+    "benchmark": "ECCode",
+    "project": "cal-signup",
+    "as": "A113 calibrated task: six independent bugs in a small sign-up form check, two with a failing visible test",
+    "written": "2026-12-20, PROTOCOL A113"
+  }
+}
