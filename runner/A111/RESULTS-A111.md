@@ -1,6 +1,8 @@
-# A111 RESULTS (open)
+# A111 RESULTS (closed)
 
-**Status: S1 done on 2026-12-20; S2 not started.** S1 screened wk-async, wk-diagnose and wk-env with plain Qwen3 14B,
+**Status: closed after S1 on 2026-12-20, by the owner's choice; S2 did not run.** The owner chose to fix the worktree
+problem first, in a new entry: A112 screens S2's three tasks with subagents kept in the graded workspace
+(`runner/A112/PROTOCOL-A112.md`). S1 screened wk-async, wk-diagnose and wk-env with plain Qwen3 14B,
 90 minutes each. **Each plain score equals its untouched score, so none of the three qualifies.** The network block
 held in all three runs. Not one stream timeout. New finding: the plain main agent of wk-async put all of its work into
 subagents with `isolation: "worktree"`, and none of that work reached the graded workspace (see "Worktrees").
@@ -85,8 +87,10 @@ fresh task workspace and graded with the same suite. None of this changes a reco
 - Of the other saved streams (A105-A110, measured and dry), only A108's dry ECCode run used a worktree subagent,
   and that subagent wrote nothing.
 
-## Where A111 stands
+## Where A111 stands (closed)
 - S1: 0 of 3 tasks qualify.
-- S2 (gx-secure-api, ledger-fix, wk-hostile) has not run. GPU quota left: 22 h 18 min on 2026-12-20 04:12 UTC;
-  S2 needs its cap plus 40 minutes (5.2 h).
-- If S2 also gives fewer than two qualifying tasks, the protocol says stop and ask the owner.
+- S2 (gx-secure-api, ledger-fix, wk-hostile) did not run. After S1's results (pushed at `5753797`), the owner chose to
+  close A111 and fix the worktree problem first. Those three tasks move to A112, with A111's rules and a hook that
+  drops `isolation` from subagent calls in both arms. A111 S1's tasks are not rerun there. The code that stayed in
+  worktrees would not have made any of them qualify (diagnostic grades above). A run with the hook could still have
+  gone another way; that is not measured.
