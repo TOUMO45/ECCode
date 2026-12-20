@@ -24,6 +24,7 @@ Do not store a GitHub token in Kaggle. Count any manual action during a session 
 | Setup allows `runner/A104-A112` | Allows `runner/A104-A113` and `runner/suites/cal-*` | The suites must sit under `runner/suites/`. |
 | Screen only; pairs in a later entry | Screen and pairs in this entry, with the owner's real-fix rule | The pairs are pre-registered now. |
 | `/kaggle/working/a112`, `A112.jsonl` | `/kaggle/working/a113`, `A113.jsonl` | New entry. |
+| Clone `--depth 30`; the plugin-code check passed when the plugin commit was not in the clone | Clone the whole branch (`--single-branch`); `guard` (run by setup) stops if the plugin commit is missing | A113's branch is more than 30 commits past the plugin commit. |
 
 ## GPU budget
 On 2026-12-20 at 22:27 UTC the quota left was 18 h 14 min, for this week. Start a session only if the quota left
@@ -38,7 +39,7 @@ All three sessions, at their caps, need about 9 h 45 min of the 18 h 14 min. Kag
 
 ## S1
 ```
-!git clone -q --depth 30 --branch local/a105-kaggle https://github.com/TOUMO45/ECCode.git /opt/a105/eccode
+!git clone -q --single-branch --branch local/a105-kaggle https://github.com/TOUMO45/ECCode.git /opt/a105/eccode
 !S=/opt/a105/eccode/runner/A113/a113-kaggle.sh; bash $S setup && bash $S check && bash $S fit && bash $S screen cal-orders cal-signup cal-cart cal-text
 ```
 
@@ -73,7 +74,7 @@ Anything else: stop and ask.
 ## S2: the first pairs
 With the chosen tasks `T1` (first) and `T2` (second):
 ```
-!git clone -q --depth 30 --branch local/a105-kaggle https://github.com/TOUMO45/ECCode.git /opt/a105/eccode
+!git clone -q --single-branch --branch local/a105-kaggle https://github.com/TOUMO45/ECCode.git /opt/a105/eccode
 !S=/opt/a105/eccode/runner/A113/a113-kaggle.sh; bash $S setup && bash $S check && bash $S fit && bash $S run T1 plain && bash $S run T1 eccode && bash $S run T2 eccode && bash $S run T2 plain
 ```
 Expected: setup, check and fit as S1; four run lines and done lines; each ECCode run's record has `first_message`

@@ -5,6 +5,7 @@
 # run per task with a 45-minute cap, then runs pairs on the two lowest that qualify. Design: runner/A113/DESIGN-A113.md;
 # plan: runner/A113/kaggle-plan.md.
 #   a113-kaggle.sh setup                 install pinned tools, start Ollama, build the model and plugin copy
+#   a113-kaggle.sh guard                 clone ECCode if missing; STOP unless its plugin code is the pinned commit
 #   a113-kaggle.sh check                 Step 2: the checker gives the Linux baseline numbers
 #   a113-kaggle.sh fit                   Step 3: fit check, plain and with the plugin; overhead and paid-traffic check
 #   a113-kaggle.sh run <suite> <arm>     one measured run (arm: plain | eccode), graded and checked
@@ -206,6 +207,21 @@ cheat_hits() {
     console.log(hits.join("\n"))' "$1"
 }
 
+# New in A113: the guard runs alone, so a test can run it on a shallow clone (setup runs it too).
+# The ECCode clone: root only. Plugin code must be exactly $PLUGIN_COMMIT.
+cmd_guard() {
+  # The whole branch: a shallow clone can lack $PLUGIN_COMMIT, and the diff below would then check nothing.
+  if [ ! -d "$SRC/.git" ]; then mkdir -p "$PRIV"; git clone -q --single-branch --branch "$BRANCH" "$REPO" "$SRC"; fi
+  chmod 700 "$PRIV"
+  git -C "$SRC" cat-file -e "$PLUGIN_COMMIT^{commit}" 2>/dev/null \
+    || die "plugin commit $PLUGIN_COMMIT is not in the clone $SRC (a shallow clone? clone the whole branch)"
+  local changed other
+  changed=$(git -C "$SRC" diff --name-only "$PLUGIN_COMMIT" HEAD) || die "git diff $PLUGIN_COMMIT HEAD failed in $SRC"
+  other=$(printf '%s\n' "$changed" | grep -v -E '^runner/(A1(0[4-9]|1[0-3])|suites/cal-[a-z]+)/' || true)
+  [ -z "$other" ] || die "branch changes files outside runner/A104-A113 and runner/suites/cal-*: $other"
+  log "ECCode: branch $BRANCH at $(git -C "$SRC" rev-parse --short HEAD); plugin code = $PLUGIN_COMMIT (diff only runner/A104-A113 and runner/suites/cal-*)"
+}
+
 cmd_setup() {
   log "## setup ($(hostname), DRY=$DRY)"
   [ "$(id -u)" = 0 ] || die "run setup as root"
@@ -225,12 +241,8 @@ cmd_setup() {
   claude --version | grep -q "$CC_VERSION" || [ "$DRY" = 1 ] || die "claude is $(claude --version), not $CC_VERSION"
   log "versions: node $(node --version), claude $(claude --version | head -1), ollama $(ollama --version 2>/dev/null | tail -1 || echo dry), $(git --version)"
 
-  # The ECCode clone: root only. Plugin code must be exactly $PLUGIN_COMMIT.
-  if [ ! -d "$SRC/.git" ]; then mkdir -p "$PRIV"; git clone -q --depth 30 --branch "$BRANCH" "$REPO" "$SRC"; fi
-  chmod 700 "$PRIV"; git config --global --add safe.directory '*'
-  local other; other=$(git -C "$SRC" diff --name-only "$PLUGIN_COMMIT" HEAD | grep -v -E '^runner/(A1(0[4-9]|1[0-3])|suites/cal-[a-z]+)/' || true)
-  [ -z "$other" ] || die "branch changes files outside runner/A104-A113 and runner/suites/cal-*: $other"
-  log "ECCode: branch $BRANCH at $(git -C "$SRC" rev-parse --short HEAD); plugin code = $PLUGIN_COMMIT (diff only runner/A104-A113 and runner/suites/cal-*)"
+  git config --global --add safe.directory '*'
+  cmd_guard
 
   rm -rf "$PLUGIN"; mkdir -p "$PLUGIN/runner"
   for x in .claude-plugin agents bin commands hooks lib schemas scripts skills templates package.json; do cp -r "$SRC/$x" "$PLUGIN/"; done
@@ -617,7 +629,7 @@ cmd_screen() {
 }
 
 case "${1:-}" in
-  setup) cmd_setup ;; check) cmd_check ;; fit) cmd_fit ;;
+  setup) cmd_setup ;; guard) cmd_guard ;; check) cmd_check ;; fit) cmd_fit ;;
   run) shift; cmd_run "$@" ;; dry) shift; cmd_dry "$@" ;; screen) shift; cmd_screen "$@" ;;
-  *) sed -n '2,11p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

@@ -44,6 +44,10 @@ the owner on 2026-12-20).
     `runner/suites/cal-*` (the regex `^runner/(A1(0[4-9]|1[0-3])|suites/cal-[a-z]+)/`). The suites must sit under
     `runner/suites/`, where the harness and the grader look for them. The plugin copy that setup makes holds only
     the plugin's own folders and `runner/lib`, so no suite and no hidden test reaches the model's user;
+  - setup's plugin-code check is its own subcommand, `guard`, which setup runs. It clones the whole branch
+    (`--single-branch`, not `--depth 30`) and stops if the plugin commit is not in the clone. A113's branch is more
+    than 30 commits past `6b0699b0`: in a depth-30 clone the diff failed, and A112's check passed without checking
+    anything. The final review found this before the push;
   - the in-place hook (`runner/A112/agent-inplace.js`) and the fake model of the in-place guard
     (`runner/A112/agent-probe.js`) are used at their A112 paths, unchanged, and the hook keeps its log at
     `/var/log/a112-inplace.log`.
@@ -108,4 +112,5 @@ the owner on 2026-12-20).
 | What the dry run found | The first fit stopped: "in-place guard: plain: 0 lines in the hook's log, expected 1". The rename to A113 had moved the harness's log path to `/var/log/a113-inplace.log`, while the unchanged A112 hook writes to `/var/log/a112-inplace.log`. The harness now reads the hook's own path; the second run passed |
 | `screen cal-orders` with `runner/A112/agent-probe.js` as the model | Record `entry A113`, `untouched 10/40`, graded 10/40 through the real grading path, `isolation dropped 1, worktrees left 0, void false` |
 | Negative test: a file committed under `docs/` in the private clone, then `setup` | `STOP: branch changes files outside runner/A104-A113 and runner/suites/cal-*: docs/a113-negative.md` |
+| The guard's tests, `node --test runner/A113/test/harness-guard.test.js` (real clones of this repository) | 4/4 pass: a `--depth 1` clone stops ("plugin commit 6b0699b0 is not in the clone"); a commit under `docs/` stops and names the file; the harness's own clone passes; each clone command in kaggle-plan.md, pointed at this repository, gives a clone that passes. Before the fix, the shallow clone passed (exit 0) and so did the plan's `--depth 30` clone |
 | The allow-list regex on sample paths | Allowed: `runner/A104/…` to `runner/A113/…`, `runner/suites/cal-orders/…`. Refused: `runner/A103/…`, `runner/A114/…`, `runner/suites/wk-async/…`, `runner/suites/cal-Orders/…`, `runner/lib/…`, `bin/…` |
